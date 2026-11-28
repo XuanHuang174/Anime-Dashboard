@@ -2077,9 +2077,10 @@ class UserJournalImportView(APIView):
                 curation_restore = curations.prepare_restore(request.user, validated_records, curation_backup)
                 # Whole restore rebuilds private row IDs. Invalidate any old
                 # prepared import before it can later apply to rebuilt records.
-                from .models import JournalImportPlan
+                from .models import JournalImportPlan, JournalPosterJob
                 from django.db.models import F
                 JournalImportPlan.objects.filter(user=request.user).update(status='invalid',paused=True,draft=[],pending={},revision=F('revision')+1)
+                JournalPosterJob.objects.filter(user=request.user,state__in=('pending','processing','failed')).update(state='skipped',error_code='removed',claim_id=None,lease_until=None)
                 from .watch_history import export_history, restore_history, observe_change, record_state
                 previous_history = {}
                 previous_by_key = {}

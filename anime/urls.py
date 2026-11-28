@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .resource_search import AnimeResourceSearchView
 from .rate_limit_views import RateLimitStatusView
+from .journal_poster_views import JournalPosterCollectionView, JournalPosterPreviewView, JournalPosterRunView
 from .tag_cleanup import TagCleanupViewSet
 from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
@@ -87,6 +88,9 @@ router.register(
 
 app_name = "anime_api"
 urlpatterns = [
+    path('journal-posters/', JournalPosterCollectionView.as_view()),
+    path('journal-posters/preview/', JournalPosterPreviewView.as_view()),
+    path('journal-posters/<uuid:job_id>/run/', JournalPosterRunView.as_view()),
     path('curations/', PrivateCurationView.as_view(), name='private-curations'),
     path('curations/<uuid:list_id>/', PrivateCurationView.as_view(), name='private-curation-detail'),
     path('curations/<uuid:list_id>/export/', CurationExportView.as_view(), name='private-curation-export'),

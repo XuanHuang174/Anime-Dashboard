@@ -48,3 +48,5 @@
 页面验收复用 `scripts/seed-import-f3-e2e.py`、`scripts/serve-import-f3-e2e.py`、`config.journal_polish_e2e_settings` 和忽略的本机 SQLite。执行脚本前为 `PLAYWRIGHT_MODULE` 指定本机测试包位置（如未安装为普通依赖）；不将测试凭据、日志、截图或数据库提交。F1—F3 文档中的验收结果属于各阶段历史，本次交互以此验收脚本为准。
 
 本次无新增模型、迁移、项目依赖或必需环境变量。先部署后端，再发布前端。新后端沿用 `journal.import-plan.v1`，`scan/` 增加可选 `retry_item_id`，`control/` 增加显式 `match`，并返回仍有效的 `retained_draft`；原有普通读取、应用和回执协议保留。
+
+后续海报托管与补存另见[导入海报说明](import-posters.md)，该后续改动需要迁移 `0040`。

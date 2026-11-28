@@ -62,6 +62,7 @@ export function importError(error) {
 }
 function validReceipt(data,body,id) {
   return data?.contract_version===CONTRACT&&data.plan_id===id&&natural(data.revision)&&data.revision>body.revision&&typeof data.replayed==='boolean'
+    && (data.poster_job_ids===undefined||Array.isArray(data.poster_job_ids)&&data.poster_job_ids.length<=body.decisions.length&&data.poster_job_ids.every(uuid))
     && Array.isArray(data.results)&&data.results.length===body.decisions.length&&new Set(data.results.map(row=>row.record_id)).size===data.results.length
     && data.results.every((row,i)=>row.item_id===body.decisions[i].item_id&&row.action===body.decisions[i].action&&natural(row.record_id)&&row.record_id>0&&Array.isArray(row.fields)
       && new Set(row.fields).size===row.fields.length&&row.fields.every(k=>Object.hasOwn(FIELD_LABELS,k)&&(row.action==='create'||body.decisions[i].fields?.includes(k)))
@@ -121,7 +122,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         if(!validPage(data,{id})||durable&&(data.lifecycle_version!==3||!Array.isArray(data.draft)||!Array.isArray(data.draft_items)))throw new Error('任务恢复资料不完整，请先更新后端并重试。')
         const byId=new Map((data.draft_items||[]).map(row=>[row.id,row])),choices={}
         for(const choice of data.draft||[]){const row=byId.get(choice.item_id);if(row&&!row.applied)choices[row.id]={row,choice}}
-        choiceSerial++;emit({plan:data,data,page:1,kind:'all',choices,pending:data.pending||null,receipt:data.latest_operation?.receipt||null,conflict:false,draftDirty:false,undoPending:null,quick:null,quickProgress:null,notice:'已恢复本人任务与服务端草稿，请核对后继续。'})
+        choiceSerial++;emit({plan:data,data,page:1,kind:'all',choices,pending:data.pending||null,receipt:data.latest_operation?.receipt||null,posterRequest:null,conflict:false,draftDirty:false,undoPending:null,quick:null,quickProgress:null,notice:'已恢复本人任务与服务端草稿，请核对后继续。'})
       }catch(e){fail(run,e)}finally{finish(run)}
     },
     async control(action,extra={}){
@@ -249,7 +250,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         const {data}=await client.post(`import-plans/${id}/apply/`,body,{timeout:120000})
         if(!current(run))return
         if(!validReceipt(data,body,id))throw new Error('应用回执不完整，请核对原操作；不要重复创建取舍。')
-        emit({plan:{...state.plan,revision:data.revision},pending:null,choices:{},draftDirty:false,receipt:data,notice:`已确认 ${data.results.length} 部作品的取舍。`,busy:'',...(!state.quickRunning?{quick:null}:{})})
+        emit({plan:{...state.plan,revision:data.revision},pending:null,choices:{},draftDirty:false,receipt:data,posterRequest:{ids:data.poster_job_ids||[],operation:data.operation_id},notice:`已确认 ${data.results.length} 部作品的取舍。`,busy:'',...(!state.quickRunning?{quick:null}:{})})
         try{onChanged()}catch{/* Successful writes remain successful if the outer view cannot refresh. */}
         await engine.read(state.page,state.kind)
       }catch(error){

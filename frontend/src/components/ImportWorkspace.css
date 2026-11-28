@@ -84,6 +84,11 @@
 .import-quick-meta .import-value { font-size:14px; }
 .import-match-list { display:grid; gap:10px; }
 .import-match-list > div { border-left:4px solid #4ecdc4; padding:10px; background:#e4f5ef; }
+.import-poster-panel { margin-top:20px; border:2px solid #111; border-left:5px solid #4ecdc4; padding:14px; background:white; }
+.import-poster-panel h3 { margin:0 0 8px; }
+.import-poster-panel > p { margin:10px 0; }
+.import-poster-panel ul { margin:0; padding:0; list-style:none; }
+.import-poster-panel li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 0; border-top:1px solid #ded8cf; font-size:14px; }
 .import-history { margin-top:20px; margin-bottom:0; }
 .import-kinds button,.import-muted,.import-selection span { font-size:14px; }
 .import-baseline { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; grid-column:1/-1; padding:8px; border-left:3px solid #d34564; background:#ffedf1; }

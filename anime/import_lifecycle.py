@@ -24,7 +24,8 @@ def capture(record):
 def guard(record):
     from recommendations.resolution import resolved_records
     identity=next(iter(resolved_records(record.user,record_id=record.pk)),None)
-    return p.digest([capture(record),identity,
+    from .journal_posters import guard_cover
+    return p.digest([guard_cover(record,capture(record)),identity,
         list(record.watch_rounds.order_by('number').values()),list(record.watch_events.order_by('revision').values()),
         list(UserAnimeTag.objects.filter(record=record).order_by('name').values()),
         list(CurationEntry.objects.filter(record=record).order_by('pk').values())])
@@ -175,6 +176,8 @@ def undo_operation(user,plan_id,raw):
         elif saved['created'] and (record.anime.is_active or record.watch_events.exists() or record.watch_rounds.exists() or WatchPlan.objects.filter(record=record).exists() or CurationEntry.objects.filter(record=record).exists()):reason='新增作品已有公开或关联记录，保留现状。'
         if reason:
             results.append({'record_id':saved['record_id'],'status':'skipped','reason':reason});continue
+        from .models import JournalPosterJob
+        JournalPosterJob.objects.filter(operation=operation,record=record,state__in=('pending','processing','failed')).update(state='skipped',error_code='cancelled',claim_id=None,lease_until=None)
         if saved['created']:
             with suppress_showcase_cleanup():record.delete()
             status='removed'

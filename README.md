@@ -310,6 +310,7 @@ SQLite 下的后端回归可以使用隔离配置运行；涉及 PostgreSQL 并�
   - [x] F2：[导入与同步工作区、Bangumi 选片及字段取舍、JSON 详细预览、资料整理入口和移动端交互](docs/import-sync-f2.md)。
   - [x] F3：[三方冲突、暂停继续、账号草稿、原请求恢复、条件撤销、结果下载与完整端到端验收](docs/import-sync-f3.md)。
   - [x] 导入体验优化：[快速新增、恢复后同步修复、旧记录明确匹配、单项重试、固定确认区与跨页交互](docs/import-sync-experience.md)。
+  - [x] 导入海报托管：[R2 媒体展示、已有记录补存、失败重试与同步／撤销／备份兼容](docs/import-posters.md)。
 - [ ] 创作者档案与关注。
 
 ## 反馈与致谢

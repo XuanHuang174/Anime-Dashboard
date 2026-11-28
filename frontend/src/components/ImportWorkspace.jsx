@@ -7,6 +7,7 @@ import ImportDifference,{ImportKinds,ImportPager} from './ImportDifference.jsx'
 import JsonImportPanel from './JsonImportPanel.jsx'
 import ImportTaskHistory from './ImportTaskHistory.jsx'
 import QuickImportPanel from './QuickImportPanel.jsx'
+import JournalPosterPanel from './JournalPosterPanel.jsx'
 import './ImportWorkspace.css'
 
 export default function ImportWorkspace({open,initialTab='bangumi',onClose,onChanged,onIdentity,onTags,cleanupDisabled}) {
@@ -70,5 +71,6 @@ export default function ImportWorkspace({open,initialTab='bangumi',onClose,onCha
     </section>
     <section hidden={tab!=='json'} aria-label="JSON 恢复差异"><JsonImportPanel footerTarget={jsonFooter} onChanged={onChanged} onRestored={()=>engine.reset()} onBusy={setJsonBusy} onDraft={setJsonDraft}/></section>
     <section hidden={tab!=='tools'} aria-label="资料整理入口"><p className="import-callout">资料整理独立保存，进入后仍需核对并确认。返回“导入与同步”可继续本次草稿；修改了已读取作品时，请重新读取来源再作取舍。</p><div className="import-tool-grid"><article><h3><i className="fa-solid fa-link" aria-hidden="true"/> 标准作品身份</h3><p>核对同名、季度和私人关联。身份未明确的作品不能直接同步。</p><button type="button" onClick={()=>manage(()=>onIdentity(null))}>核对标准作品</button></article><article><h3><i className="fa-solid fa-tags" aria-hidden="true"/> 私人标签整理</h3><p>沿用当前手账筛选范围，先预览再应用，保留自定义标记。</p><button type="button" disabled={cleanupDisabled} onClick={()=>manage(onTags)}>整理作品标签</button></article></div></section>
+    <section hidden={tab==='json'} aria-label="海报保存"><JournalPosterPanel active={open} requestIds={state.posterRequest?.ids} onChanged={onChanged}/></section>
   </CurationDialog>
 }

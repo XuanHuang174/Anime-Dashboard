@@ -991,6 +991,34 @@ class JournalImportOperation(models.Model):
         constraints = [models.UniqueConstraint(fields=('plan','operation_id'), name='import_operation_plan_uuid')]
 
 
+class JournalPosterJob(models.Model):
+    """Recoverable owner-only media work; never deletes shared/media objects."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    record = models.ForeignKey(UserAnimeRecord, null=True, on_delete=models.SET_NULL)
+    operation = models.ForeignKey(JournalImportOperation, null=True, on_delete=models.SET_NULL)
+    request_key = models.CharField(max_length=64)
+    batch_id = models.UUIDField(null=True)
+    source_url = models.URLField(max_length=1000)
+    expected_cover = models.CharField(max_length=64)
+    guard_image = models.JSONField(default=dict)
+    state = models.CharField(max_length=16, default='pending')
+    claim_id = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+    storage_name = models.CharField(max_length=1000, blank=True)
+    image_size = models.PositiveIntegerField(default=0)
+    uploaded_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=32, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('created_at','pk')
+        constraints = [models.UniqueConstraint(fields=('user','request_key'), name='poster_job_owner_request')]
+        indexes = [models.Index(fields=('user','state','created_at'), name='poster_job_owner_state')]
+
+
 class FeaturedQuickFilter(models.Model):
     """A global featured-column filter maintained by superusers."""
 

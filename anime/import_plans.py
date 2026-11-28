@@ -99,6 +99,13 @@ def limit(): return min(10000, settings.USER_ANIME_RECORD_LIMIT)
 def blank(value): return value is None or value == '' or value == []
 
 
+def equal_field(key,left,right):
+    if key=='poster_url' and isinstance(left,str) and isinstance(right,str):
+        from .journal_posters import canonical
+        if canonical(left) and canonical(left)==canonical(right):return True
+    return left==right
+
+
 def owner_lock(user):
     # Same owner mutex as curations; FK checks must be able to finish while a
     # concurrent history/record writer holds a record this transaction needs.
@@ -169,6 +176,9 @@ def local_values(record):
     result['bangumi_url']=record.private_bangumi_url
     image=m.get('poster_image')
     if image and image.name: result['poster_url']={'stored_image':image.name,'fallback_url':m['poster_url']}
+    from .journal_posters import logical_url
+    managed=logical_url(record)
+    if managed is not None:result['poster_url']=managed
     result.update({key:json_value(getattr(record,key)) for key in PERSONAL})
     return result
 
@@ -178,6 +188,8 @@ def context(user, lock=False):
     if lock: query=query.select_for_update(of=('self',))
     records=list(query.select_related('anime')[:limit()+1])
     if len(records)>limit(): raise PlanChanged('私人记录超过处理上限。')
+    from .journal_posters import preload
+    preload(records,user)
     from recommendations.resolution import resolved_records
     identities=resolved_records(user,max_rows=limit())
     return records,{row['pk']:row for row in identities}
@@ -219,12 +231,12 @@ def comparison(user, uid, source, records, identities):
     stored_base={'record_id':baseline.record_id,'source':baseline.source_values,'local':baseline.local_values} if baseline else None
     if detached: baseline=None
     before=local_values(record) if record else {}
-    fields=[{'field':key,'before':before.get(key),'after':value,'changed':before.get(key)!=value,'source_empty':blank(value),'default':'keep' if record else 'source'} for key,value in remote.items()]
+    fields=[{'field':key,'before':before.get(key),'after':value,'changed':not equal_field(key,before.get(key),value),'source_empty':blank(value),'default':'keep' if record else 'source'} for key,value in remote.items()]
     for field in fields:
         key=field['field']
         previous=baseline and key in baseline.source_values and key in baseline.local_values
-        local_changed=previous and before.get(key)!=baseline.local_values[key]
-        source_changed=previous and remote[key]!=baseline.source_values[key]
+        local_changed=previous and not equal_field(key,before.get(key),baseline.local_values[key])
+        source_changed=previous and not equal_field(key,remote[key],baseline.source_values[key])
         field.update(change_type='same' if not field['changed'] else 'first_review' if not previous else
             'conflict' if local_changed and source_changed else 'local_only' if local_changed else 'source_only' if source_changed else 'acknowledged',
             baseline_local=baseline.local_values[key] if previous else None,baseline_source=baseline.source_values[key] if previous else None)
@@ -361,7 +373,7 @@ def apply_plan(user, plan_id, raw):
         records,identities=context(user,lock=True)
         items={row.pk:row for row in plan.items.select_for_update().filter(pk__in=[d['item_id'] for d in data['decisions']])}
         if len(items)!=len(data['decisions']): raise serializers.ValidationError('所选作品不属于本人的该方案。')
-        outcomes=[];undo=[]
+        outcomes=[];undo=[];poster_jobs=[]
         from .import_lifecycle import capture, baseline_value, guard
         for decision in data['decisions']:
             item=items[decision['item_id']]
@@ -370,6 +382,8 @@ def apply_plan(user, plan_id, raw):
             if binding!=item.binding or kind!=item.kind: raise PlanChanged()
             action=decision['action'];remote=item.source['values'];before=local_values(record) if record else {}
             original=capture(record) if record else None
+            from .journal_posters import anchor,queue
+            poster_anchor=anchor(record) if record else {'value':None,'metadata':''}
             old_baseline=baseline_value(user,plan.source_uid,item.subject_id)
             if (record is None)!=(action=='create'): raise serializers.ValidationError('新增与更新取舍不匹配。')
             if set(decision['fields'])-set(remote): raise serializers.ValidationError('不能应用来源未提供的字段。')
@@ -393,13 +407,16 @@ def apply_plan(user, plan_id, raw):
                 for key,value in selected.items():
                     field='private_'+key if key in METADATA else key
                     setattr(record,field,value)
-                    if key=='poster_url': record.private_poster_image=None
+                    if key=='poster_url' and not value:record.private_poster_image=None
                 with watch_observation('collection_import'): record.save()
                 if action=='create':
                     from .tag_services import initialize_record_tag_colors
                     initialize_record_tag_colors(record=record,user=user)
                     from .showcase_services import publish_new_showcase_record
                     publish_new_showcase_record(record=record,created=True)
+            if selected.get('poster_url'):
+                poster_job=queue(record,selected['poster_url'],digest([str(data['operation_id']),str(item.pk),'poster']),anchor=poster_anchor)
+                if poster_job:poster_jobs.append(poster_job)
             JournalSyncBaseline.objects.update_or_create(user=user,source_uid=plan.source_uid,subject_id=item.subject_id,
                 defaults={'record':record,'source_values':remote,'local_values':{k:local_values(record)[k] for k in remote}})
             item.record=record;item.applied=True;item.save(update_fields=['record','applied'])
@@ -409,6 +426,8 @@ def apply_plan(user, plan_id, raw):
             outcomes.append({'item_id':str(item.pk),'record_id':record.pk,'action':action,'fields':list(selected)})
         if len(json.dumps(undo,ensure_ascii=False,default=str).encode())>MAX_BYTES:raise serializers.ValidationError('本批撤销依据超过 5MB，请减少单次作品数量。')
         plan.revision+=1;plan.pending={};plan.draft=[];plan.save(update_fields=['revision','pending','draft'])
-        receipt={'contract_version':CONTRACT,'plan_id':str(plan.pk),'operation_id':str(data['operation_id']),'revision':plan.revision,'results':outcomes,'replayed':False}
-        JournalImportOperation.objects.create(plan=plan,operation_id=data['operation_id'],request_hash=request_hash,receipt=receipt,undo_state=json_value(undo))
+        receipt={'contract_version':CONTRACT,'plan_id':str(plan.pk),'operation_id':str(data['operation_id']),'revision':plan.revision,'results':outcomes,'replayed':False,
+            'poster_job_ids':[str(job.pk) for job in poster_jobs]}
+        operation=JournalImportOperation.objects.create(plan=plan,operation_id=data['operation_id'],request_hash=request_hash,receipt=receipt,undo_state=json_value(undo))
+        for job in poster_jobs:job.operation=operation;job.save(update_fields=['operation'])
         return receipt
