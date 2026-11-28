@@ -2075,6 +2075,11 @@ class UserJournalImportView(APIView):
                 if confirmation and not valid_restore_token(confirmation, request.user, validated_records, imported_rating, curation_backup):
                     return Response({'detail': '手账或文件已变化，或确认已过期。请重新预览后再恢复。'}, status=409)
                 curation_restore = curations.prepare_restore(request.user, validated_records, curation_backup)
+                # Whole restore rebuilds private row IDs. Invalidate any old
+                # prepared import before it can later apply to rebuilt records.
+                from .models import JournalImportPlan
+                from django.db.models import F
+                JournalImportPlan.objects.filter(user=request.user).update(status='invalid',paused=True,draft=[],pending={},revision=F('revision')+1)
                 from .watch_history import export_history, restore_history, observe_change, record_state
                 previous_history = {}
                 previous_by_key = {}

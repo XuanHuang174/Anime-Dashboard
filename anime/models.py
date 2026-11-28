@@ -938,6 +938,9 @@ class JournalImportPlan(models.Model):
     payload_bytes = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
+    paused = models.BooleanField(default=False)
+    draft = models.JSONField(default=list)
+    pending = models.JSONField(default=dict)
 
     class Meta:
         ordering = ('-created_at',)
@@ -980,6 +983,9 @@ class JournalImportOperation(models.Model):
     request_hash = models.CharField(max_length=64)
     receipt = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+    undo_state = models.JSONField(default=list)
+    undo_id = models.UUIDField(null=True)
+    undo_receipt = models.JSONField(default=dict)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('plan','operation_id'), name='import_operation_plan_uuid')]

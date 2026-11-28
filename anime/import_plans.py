@@ -61,12 +61,14 @@ class Decision(Strict):
     action = serializers.ChoiceField(choices=('create','source','fill-empty','keep'))
     fields = serializers.ListField(child=serializers.ChoiceField(choices=FIELDS), max_length=len(FIELDS), default=list)
     clear_fields = serializers.ListField(child=serializers.ChoiceField(choices=FIELDS), max_length=len(FIELDS), default=list)
+    conflict_fields = serializers.ListField(child=serializers.ChoiceField(choices=FIELDS), max_length=len(FIELDS), default=list)
 
     def validate(self, data):
-        if len(set(data['fields']))!=len(data['fields']) or len(set(data['clear_fields']))!=len(data['clear_fields']):
+        if any(len(set(data[k]))!=len(data[k]) for k in ('fields','clear_fields','conflict_fields')):
             raise serializers.ValidationError('字段不能重复。')
         if set(data['clear_fields'])-set(data['fields']): raise serializers.ValidationError('清空确认须属于所选字段。')
-        if data['action'] in ('keep','create') and (data['fields'] or data['clear_fields']):
+        if set(data['conflict_fields'])-set(data['fields']): raise serializers.ValidationError('冲突确认须属于所选字段。')
+        if data['action'] in ('keep','create') and (data['fields'] or data['clear_fields'] or data['conflict_fields']):
             raise serializers.ValidationError('保留或新增按完整预览方案确认，不接受字段覆盖。')
         if data['action'] in ('source','fill-empty') and not data['fields']:
             raise serializers.ValidationError('请选择需要处理的字段。')
@@ -199,7 +201,16 @@ def comparison(user, uid, source, records, identities):
     record=exact[0] if exact else None
     before=local_values(record) if record else {}
     fields=[{'field':key,'before':before.get(key),'after':value,'changed':before.get(key)!=value,'source_empty':blank(value),'default':'keep' if record else 'source'} for key,value in remote.items()]
+    for field in fields:
+        key=field['field']
+        previous=baseline and key in baseline.source_values and key in baseline.local_values
+        local_changed=previous and before.get(key)!=baseline.local_values[key]
+        source_changed=previous and remote[key]!=baseline.source_values[key]
+        field.update(change_type='same' if not field['changed'] else 'first_review' if not previous else
+            'conflict' if local_changed and source_changed else 'local_only' if local_changed else 'source_only' if source_changed else 'acknowledged',
+            baseline_local=baseline.local_values[key] if previous else None,baseline_source=baseline.source_values[key] if previous else None)
     kind='new' if not record else 'changed' if any(f['changed'] for f in fields) else 'unchanged'
+    if record and any(f['change_type']=='conflict' for f in fields):kind='conflict'
     base={'source':baseline.source_values,'local':baseline.local_values} if baseline else None
     report={'fields':fields,'baseline':base,'first_review':base is None}
     binding=digest([record.pk if record else None,before,record.watch_revision if record else None,
@@ -212,10 +223,10 @@ def token(plan): return signing.dumps({'owner':plan.user_id,'plan':str(plan.pk),
 
 def plan_data(plan):
     counts=dict(Counter(plan.items.values_list('kind',flat=True)))
-    return {'contract_version':CONTRACT,'id':str(plan.pk),'source':'bangumi','uid':plan.source_uid,'status':plan.status,
+    return {'contract_version':CONTRACT,'lifecycle_version':3,'id':str(plan.pk),'source':'bangumi','uid':plan.source_uid,'status':plan.status,
             'total':plan.total,'cursor':plan.cursor,'revision':plan.revision,'counts':counts,
             'applied':plan.items.filter(applied=True).count(),'created_at':plan.created_at.isoformat(),'expires_at':plan.expires_at.isoformat(),
-            'token':token(plan) if plan.status=='ready' and plan.expires_at>timezone.now() else None}
+            'paused':plan.paused,'token':token(plan) if plan.status=='ready' and not plan.paused and plan.expires_at>timezone.now() else None}
 
 
 def create_plan(user, raw):
@@ -242,7 +253,7 @@ def scan_plan(user, plan_id, raw):
     serializer=Scan(data=raw);serializer.is_valid(raise_exception=True);cursor=serializer.validated_data['cursor']
     plan=get_object_or_404(JournalImportPlan,user=user,pk=plan_id);active(plan)
     if cursor<plan.cursor: return plan_data(plan)
-    if cursor!=plan.cursor or plan.status!='reading': raise PlanChanged()
+    if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
     payload=source_page(plan.source_uid,cursor)
     source=None;problem=None
     if payload['total']==plan.total:
@@ -251,7 +262,7 @@ def scan_plan(user, plan_id, raw):
     with transaction.atomic():
         owner_lock(user);plan=JournalImportPlan.objects.select_for_update().get(pk=plan.pk);active(plan)
         if cursor<plan.cursor: return plan_data(plan)
-        if cursor!=plan.cursor or plan.status!='reading': raise PlanChanged()
+        if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
         if payload['total']!=plan.total:
             plan.status='invalid';plan.revision+=1;plan.save();return plan_data(plan)
         records,identities=context(user)
@@ -272,18 +283,24 @@ def read_plan(user, plan_id, query):
     try: page=int(query.get('page',1));assert 1<=page<=10000
     except (ValueError,AssertionError): raise serializers.ValidationError('方案分页无效。') from None
     kind=query.get('kind','all')
-    if kind not in ('all','new','changed','unchanged','needs_review','failed'): raise serializers.ValidationError('差异分类无效。')
+    if kind not in ('all','new','changed','unchanged','conflict','needs_review','failed'): raise serializers.ValidationError('差异分类无效。')
     plan=get_object_or_404(JournalImportPlan,user=user,pk=plan_id)
     rows=plan.items.all()
     if kind!='all': rows=rows.filter(kind=kind)
-    return {**plan_data(plan),'page':page,'page_size':20,'count':rows.count(),'items':[
+    from .import_lifecycle import operation_data
+    latest=plan.operations.order_by('-created_at','-pk').first()
+    def item_data(row):return {'id':str(row.pk),'position':row.position,'subject_id':row.subject_id,'record_id':row.record_id,'kind':row.kind,
+        'source':row.source,'comparison':row.comparison,'applied':row.applied}
+    return {**plan_data(plan),'draft':plan.draft,'draft_items':[item_data(row) for row in plan.items.filter(pk__in=[d['item_id'] for d in plan.draft])],
+        'pending':plan.pending or None,'latest_operation':operation_data(latest) if latest else None,
+        'operations':[operation_data(op) for op in plan.operations.order_by('-created_at','-pk')[:10]],'page':page,'page_size':20,'count':rows.count(),'items':[
         {'id':str(row.pk),'position':row.position,'subject_id':row.subject_id,'record_id':row.record_id,'kind':row.kind,
          'source':row.source,'comparison':row.comparison,'applied':row.applied} for row in rows[(page-1)*20:page*20]]}
 
 
 def apply_plan(user, plan_id, raw):
     serializer=Apply(data=raw);serializer.is_valid(raise_exception=True);data=serializer.validated_data
-    request_hash=digest(data)
+    request_hash=digest({**data,'decisions':[{k:v for k,v in d.items() if k!='conflict_fields' or v} for d in data['decisions']]})
     with transaction.atomic():
         owner_lock(user);plan=get_object_or_404(JournalImportPlan.objects.select_for_update(),user=user,pk=plan_id)
         previous=plan.operations.filter(operation_id=data['operation_id']).first()
@@ -291,24 +308,30 @@ def apply_plan(user, plan_id, raw):
             if previous.request_hash!=request_hash: raise PlanChanged('同一操作编号不能复用为其他取舍。')
             return {**previous.receipt,'replayed':True}
         active(plan)
+        if plan.pending and digest(plan.pending)!=digest(json_value(raw)):raise PlanChanged('请先核对待确认的原操作。')
         try: proof=signing.loads(data['token'],salt=SALT,max_age=900)
         except signing.BadSignature: raise PlanChanged('确认依据已过期，请重新读取方案。') from None
-        if plan.status!='ready' or data['revision']!=plan.revision or proof!={'owner':user.pk,'plan':str(plan.pk),'revision':plan.revision}: raise PlanChanged()
+        if plan.status!='ready' or plan.paused or data['revision']!=plan.revision or proof!={'owner':user.pk,'plan':str(plan.pk),'revision':plan.revision}: raise PlanChanged()
         records,identities=context(user,lock=True)
         items={row.pk:row for row in plan.items.select_for_update().filter(pk__in=[d['item_id'] for d in data['decisions']])}
         if len(items)!=len(data['decisions']): raise serializers.ValidationError('所选作品不属于本人的该方案。')
-        outcomes=[]
+        outcomes=[];undo=[]
+        from .import_lifecycle import capture, baseline_value, guard
         for decision in data['decisions']:
             item=items[decision['item_id']]
             if item.applied or item.kind in ('needs_review','failed'): raise PlanChanged('该作品已处理或需先核对来源身份。')
             record,kind,report,binding=comparison(user,plan.source_uid,item.source,records,identities)
             if binding!=item.binding or kind!=item.kind: raise PlanChanged()
             action=decision['action'];remote=item.source['values'];before=local_values(record) if record else {}
+            original=capture(record) if record else None
+            old_baseline=baseline_value(user,plan.source_uid,item.subject_id)
             if (record is None)!=(action=='create'): raise serializers.ValidationError('新增与更新取舍不匹配。')
             if set(decision['fields'])-set(remote): raise serializers.ValidationError('不能应用来源未提供的字段。')
             selected=remote if action=='create' else {k:remote[k] for k in decision['fields'] if action=='source' or action=='fill-empty' and blank(before[k]) and not blank(remote[k])}
             if action=='source' and any(blank(v) and k not in decision['clear_fields'] for k,v in selected.items()):
                 raise serializers.ValidationError('采用来源空值需要逐字段明确确认清空。')
+            conflicts={f['field'] for f in report['fields'] if f['change_type']=='conflict'}
+            if set(selected)&conflicts-set(decision['conflict_fields']):raise serializers.ValidationError('双方均修改的字段需要单独确认覆盖。')
             merged={**before,**selected}
             if merged.get('total_eps',0) and merged.get('watched_eps',0)>merged['total_eps']: raise serializers.ValidationError('已看集数超过总集数，请核对所选进度字段；未自动截断。')
             from .watch_history import watch_observation
@@ -334,8 +357,12 @@ def apply_plan(user, plan_id, raw):
             JournalSyncBaseline.objects.update_or_create(user=user,source_uid=plan.source_uid,subject_id=item.subject_id,
                 defaults={'record':record,'source_values':remote,'local_values':{k:local_values(record)[k] for k in remote}})
             item.record=record;item.applied=True;item.save(update_fields=['record','applied'])
+            undo.append({'item_id':str(item.pk),'subject_id':item.subject_id,'record_id':record.pk,'before':original,
+                'after':guard(record),'baseline_before':old_baseline,'baseline_after':baseline_value(user,plan.source_uid,item.subject_id),
+                'fields':list(selected),'created':action=='create'})
             outcomes.append({'item_id':str(item.pk),'record_id':record.pk,'action':action,'fields':list(selected)})
-        plan.revision+=1;plan.save(update_fields=['revision'])
-        receipt={'contract_version':CONTRACT,'plan_id':str(plan.pk),'revision':plan.revision,'results':outcomes,'replayed':False}
-        JournalImportOperation.objects.create(plan=plan,operation_id=data['operation_id'],request_hash=request_hash,receipt=receipt)
+        if len(json.dumps(undo,ensure_ascii=False,default=str).encode())>MAX_BYTES:raise serializers.ValidationError('本批撤销依据超过 5MB，请减少单次作品数量。')
+        plan.revision+=1;plan.pending={};plan.draft=[];plan.save(update_fields=['revision','pending','draft'])
+        receipt={'contract_version':CONTRACT,'plan_id':str(plan.pk),'operation_id':str(data['operation_id']),'revision':plan.revision,'results':outcomes,'replayed':False}
+        JournalImportOperation.objects.create(plan=plan,operation_id=data['operation_id'],request_hash=request_hash,receipt=receipt,undo_state=json_value(undo))
         return receipt

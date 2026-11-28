@@ -66,7 +66,7 @@ try{
   const source=(await api(`import-plans/${f.plan_id}/`)).items[1]
   await api(`records/${source.record_id}/`,'patch',{review:'并发本地长评'})
   await dialog().getByRole('button',{name:'核对本次取舍',exact:true}).click();await dialog().getByRole('button',{name:'确认应用 1 部作品',exact:true}).click()
-  await dialog().getByRole('alert').waitFor();assert.match(await dialog().locator('footer').innerText(),/已选 1 \/ 50/)
+  await dialog().getByRole('alert').waitFor();await dialog().getByRole('button',{name:'核对结果并解除待确认',exact:true}).click();await dialog().getByText('原请求未应用，已阻止迟到写入，可重新核对后确认。',{exact:true}).waitFor();assert.match(await dialog().locator('footer').innerText(),/已选 1 \/ 50/)
   await dialog().getByRole('button',{name:'资料整理',exact:false}).click();await dialog().getByRole('button',{name:'核对标准作品',exact:true}).click()
   await dialog().waitFor({state:'hidden'});await page.getByRole('button',{name:/关闭/}).last().waitFor()
   await page.keyboard.press('Escape')

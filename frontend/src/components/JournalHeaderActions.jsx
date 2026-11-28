@@ -35,7 +35,7 @@ export default function JournalHeaderActions({ isPreviewMode, onReturnHome, onTo
                 onClick={run(onExport)}>{isExporting ? '正在导出…' : '📤 导出数据 (JSON)'}</button>
               <button type="button" className="journal-menu-item journal-menu-item--pink" disabled={isExporting || isImporting}
                 onClick={run(onImportBangumi ? () => onImportBangumi('json') : onImport)}>📥 JSON 恢复差异</button>
-              <button type="button" className="journal-menu-item" onClick={run(() => onImportBangumi?.('bangumi'))}>☁ 导入与同步<small>Bangumi 字段取舍 · JSON 恢复 · 资料整理</small></button>
+              <button type="button" className="journal-menu-item" onClick={run(() => onImportBangumi?.('bangumi'))}>☁ 导入与同步<small>从 Bangumi 导入收藏 · JSON 恢复 · 资料整理</small></button>
               <button type="button" className="journal-menu-item" onClick={run(onReviewIdentity)}><i className="fa-solid fa-link" aria-hidden="true" /> 核对标准作品</button>{csvButton}
               <button type="button" className="journal-menu-item" disabled={!onCleanTags || cleanupDisabled} onClick={run(onCleanTags)}>🧹 整理作品标签<small>先预览再应用 · 保留个人标记 · 可撤销</small></button>
               {ratingButton}

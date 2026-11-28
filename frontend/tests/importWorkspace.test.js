@@ -81,3 +81,52 @@ test('a newer plan version clears stale cross-page choices before another applic
   await engine.start('synthetic');engine.choose(item(1),{action:'keep'});revision=2;await engine.read()
   assert.deepEqual(engine.getSnapshot().choices,{});assert.match(engine.getSnapshot().notice,/版本已变化/)
 })
+
+function durableFixture(){
+  let saved=[],pending=null,revision=1,paused=false,serial=10;const calls=[]
+  const summary=()=>({...plan(1,revision),lifecycle_version:3,paused,token:paused?null:'proof'})
+  const client={get:async(path)=>({data:path==='import-plans/'?{contract_version:CONTRACT,page:1,page_size:10,count:1,results:[summary()]}:{...page(1,1,revision),...summary(),draft:saved,draft_items:[item(1)],pending,operations:[],latest_operation:null}}),
+    post:async(path,body)=>{calls.push({path,body:structuredClone(body)})
+      if(path.endsWith('/control/')){assert.equal(body.revision,revision);if(body.action==='draft'){saved=body.choices;revision++}if(body.action==='prepare')pending=body.request;if(body.action==='pause'){paused=true;revision++}if(body.action==='resume'){paused=false;revision++}if(body.action==='resolve'){pending=null;revision++;return {data:{...summary(),not_applied:true,resolved:null}}}return {data:summary()}}
+      if(path.endsWith('/apply/'))throw new Error('lost response')
+      return {data:summary()}
+    }}
+  const make=()=>createImportController({client,getSession:()=>1,makeId:()=>id(++serial),pause:async()=>{},durable:true})
+  return {make,calls,getPending:()=>pending}
+}
+test('durable draft is versioned and recovers after controller replacement without browser storage',async()=>{
+  const f=durableFixture(),first=f.make();await first.start('synthetic');first.choose(item(1),{action:'source',fields:['review'],clear_fields:['review'],conflict_fields:[]})
+  assert.equal(await first.saveDraft(),true);first.dispose()
+  const next=f.make();await next.load(id(1));assert.equal(Object.keys(next.getSnapshot().choices).length,1)
+  assert.equal(next.getSnapshot().choices[item(1).id].choice.action,'source');assert.equal(next.getSnapshot().draftDirty,false)
+  await next.control('pause');assert.equal(next.getSnapshot().plan.paused,true);await next.control('resume');assert.equal(next.getSnapshot().plan.paused,false)
+})
+test('durable preparation preserves original request across reload and result resolution cancels late write',async()=>{
+  const f=durableFixture(),first=f.make();await first.start('synthetic');first.choose(item(1),{action:'keep'});await first.apply()
+  assert.ok(f.getPending());const body=structuredClone(f.getPending());first.dispose()
+  const recovered=f.make();await recovered.load(id(1));assert.deepEqual(recovered.getSnapshot().pending,body)
+  await recovered.apply();const writes=f.calls.filter(c=>c.path.endsWith('/apply/'));assert.deepEqual(writes[0].body,writes[1].body)
+  await recovered.control('resolve',{operation_id:body.operation_id});assert.equal(recovered.getSnapshot().pending,null);assert.equal(f.getPending(),null)
+})
+test('three-way conflicts cannot be adopted without field-specific confirmation',()=>{
+  const row=item(1);row.comparison.fields[1].change_type='conflict'
+  const choice={action:'source',fields:['review'],clear_fields:['review']}
+  assert.equal(decisionFor(row,choice),null)
+  assert.deepEqual(decisionFor(row,{...choice,conflict_fields:['review']}).conflict_fields,['review'])
+  assert.deepEqual(decisionFor(row,{action:'keep'}),{item_id:row.id,action:'keep'})
+})
+
+test('confirmation freezes choices while its final durable draft is still being saved',async()=>{
+  const waiting=deferred();let revision=1,applied
+  const summary=()=>({...plan(1,revision),lifecycle_version:3})
+  const engine=createImportController({durable:true,getSession:()=>1,makeId:()=>id(9),client:{
+    get:async()=>({data:page(1,1,revision)}),post:async(path,body)=>{
+      if(body.action==='draft'){await waiting.promise;revision++;return {data:summary()}}
+      if(body.action==='prepare')return {data:summary()}
+      if(path.endsWith('/apply/')){applied=body;revision++;return {data:{contract_version:CONTRACT,plan_id:id(1),revision,replayed:false,results:[{...body.decisions[0],record_id:1,fields:[]}]}}}
+      return {data:summary()}
+    }}})
+  await engine.start('synthetic');engine.choose(item(1),{action:'keep'});const result=engine.apply()
+  assert.equal(engine.getSnapshot().busy,'applying');engine.choose(item(1),{action:'source',fields:['chinese_title']})
+  waiting.resolve();await result;assert.equal(applied.decisions[0].action,'keep')
+})

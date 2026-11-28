@@ -17,7 +17,13 @@ class PrivateImportView(APIView):
 
 
 class ImportPlanCollectionView(PrivateImportView):
-    http_method_names=('post','options')
+    http_method_names=('get','head','post','options')
+
+    @transaction.atomic
+    def get(self,request):
+        from .import_lifecycle import list_plans
+        plans.owner_lock(request.user)
+        return Response(list_plans(request.user,request.query_params))
 
     def post(self, request):
         if request.query_params: raise ValidationError('创建方案不接受筛选参数。')
@@ -57,3 +63,23 @@ class JournalRestoreDiffView(PrivateImportView):
     def post(self,request):
         from .journal_diff import restore_diff
         return Response(restore_diff(request))
+
+
+class ImportPlanControlView(PrivateImportView):
+    def post(self,request,plan_id):
+        if request.query_params:raise ValidationError('任务操作不接受筛选参数。')
+        from .import_lifecycle import control
+        return Response(control(request.user,plan_id,request.data))
+
+
+class ImportPlanUndoView(PrivateImportView):
+    def post(self,request,plan_id):
+        if request.query_params:raise ValidationError('撤销不接受筛选参数。')
+        from .import_lifecycle import undo_operation
+        return Response(undo_operation(request.user,plan_id,request.data))
+
+
+class ImportPlanReportView(PrivateImportView):
+    def get(self,request,plan_id):
+        from .import_lifecycle import result_report
+        return result_report(request.user,plan_id,request.query_params)
