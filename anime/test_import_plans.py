@@ -168,6 +168,20 @@ class ImportPlanTests(APITransactionTestCase):
         self.assertEqual(fields['review']['before'],'本地长评');self.assertEqual(fields['review']['after'],'恢复后的评价')
         self.assertTrue(response.data['restore']['token'])
 
+    def test_json_workspace_snapshot_is_stable_and_binds_local_state_and_restore(self):
+        record=self.work();raw=json.loads(self.client.get('/api/export/').content)
+        first=self.client.post('/api/import-plans/json-diff/',raw,format='json')
+        second=self.client.post('/api/import-plans/json-diff/?kind=unchanged',raw,format='json')
+        self.assertEqual(first.status_code,200,first.data);self.assertEqual(second.status_code,200,second.data)
+        self.assertEqual(first.data['snapshot'],second.data['snapshot'])
+        self.assertEqual(len(first.data['snapshot']),64)
+        record.review='预览后本地变化';record.save(update_fields=['review'])
+        current=self.client.post('/api/import-plans/json-diff/',raw,format='json')
+        self.assertNotEqual(current.data['snapshot'],first.data['snapshot'])
+        restored=self.client.post('/api/import/?confirm=true',{**raw,'confirmation_token':current.data['restore']['token']},format='json')
+        self.assertEqual(restored.status_code,200,restored.data)
+        self.assertEqual(UserAnimeRecord.objects.get().review,raw['records'][0]['review'])
+
     def test_keep_receipt_survives_expiry_and_deleted_baseline_is_not_a_new_import(self):
         record=self.work();plan=self.ready();body=self.body(plan,[self.decide(plan,'keep')])
         self.post(f"{plan['id']}/apply/",body)

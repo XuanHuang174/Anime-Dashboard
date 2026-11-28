@@ -7,7 +7,7 @@ from . import curations
 from .import_plans import CONTRACT, local_values, digest, json_value
 from .models import UserAnimeRecord
 from .serializers import JournalRecordImportSerializer
-from .journal_restore import restore_preview
+from .journal_restore import restore_preview, restore_binding
 
 
 def restore_diff(request):
@@ -70,4 +70,6 @@ def restore_diff(request):
         items += [{'record_id':r.pk,'kind':'removed','title':r.effective_anime_metadata()['chinese_title'],'fields':[]} for r in existing if r.pk not in matched]
         from collections import Counter
         counts=dict(Counter(item['kind'] for item in items));selected=[item for item in items if kind=='all' or item['kind']==kind]
-        return {'contract_version':CONTRACT,'source':'json','file_digest':digest(records),'restore':impacts,'counts':counts,'page':page,'page_size':20,'count':len(selected),'items':selected[(page-1)*20:page*20]}
+        return {'contract_version':CONTRACT,'source':'json','file_digest':digest(records),
+            'snapshot':digest(restore_binding(request.user,records,rating,backup)),
+            'restore':impacts,'counts':counts,'page':page,'page_size':20,'count':len(selected),'items':selected[(page-1)*20:page*20]}

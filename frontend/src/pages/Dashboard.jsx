@@ -11,7 +11,7 @@ import AnimeGrid from '../components/AnimeGrid.jsx'
 import AnimeList from '../components/AnimeList.jsx'
 import AddAnimeModal from '../components/AddAnimeModal.jsx'
 import BackToTop from '../components/BackToTop.jsx'
-import BangumiImportModal from '../components/BangumiImportModal.jsx'
+import ImportWorkspace from '../components/ImportWorkspace.jsx'
 import DashboardHeader from '../components/DashboardHeader.jsx'
 import JournalResourceSearch from '../components/JournalResourceSearch.jsx'
 import { downloadJournalCsv } from '../utils/journalCsv.js'
@@ -128,7 +128,8 @@ function Dashboard() {
   const [identityPanel, setIdentityPanel] = useState(null)
   const [identityRevision, setIdentityRevision] = useState(0)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [isBangumiImportOpen, setIsBangumiImportOpen] = useState(false)
+  const [isBangumiImportOpen, setIsBangumiImportOpen] = useState(false), [importTab,setImportTab] = useState('bangumi')
+  useEffect(()=>{setIsBangumiImportOpen(false)},[planSession])
   const [resourceSearch, setResourceSearch] = useState(null)
   const closeResourceSearch = useCallback(() => setResourceSearch(null), [])
   const openResourceSearch = (item) => setResourceSearch({
@@ -1079,7 +1080,7 @@ function Dashboard() {
         isPreviewMode={isPreviewMode}
         onTogglePreview={togglePreviewMode}
         onAddAnime={() => setIsAddModalOpen(true)}
-        onImportBangumi={() => setIsBangumiImportOpen(true)}
+        onImportBangumi={source => { setImportTab(source || 'bangumi'); setIsBangumiImportOpen(true) }}
         onReviewIdentity={() => { enterEditMode(); setIdentityPanel({ recordId: null }) }}
         onRatingPreferences={() => setIsRatingPreferencesOpen(true)}
         onCleanTags={() => setIsTagCleanupOpen(true)}
@@ -1360,12 +1361,15 @@ function Dashboard() {
             onRecordAdded={handleRecordAdded}
             showToast={showToast}
           />
-          <BangumiImportModal
-            isOpen={isBangumiImportOpen}
+          {!isAdminJournalReview && <ImportWorkspace key={`import:${planSession}`}
+            open={isBangumiImportOpen && isEditMode}
+            initialTab={importTab}
             onClose={() => setIsBangumiImportOpen(false)}
-            onCompleted={handleRecordsImported}
-            showToast={showToast}
-          />
+            onChanged={handleRecordsImported}
+            onIdentity={recordId=>setIdentityPanel({recordId:recordId||null})}
+            onTags={()=>setIsTagCleanupOpen(true)}
+            cleanupDisabled={isLoading || Boolean(error) || searchQuery.trim() !== debouncedSearchQuery}
+          />}
           {!isPreviewMode && (
             <QuickFilterEditorModal
               isOpen={isQuickFilterEditorOpen}
