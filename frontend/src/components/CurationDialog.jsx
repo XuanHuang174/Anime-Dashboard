@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { lockDialogBody } from '../utils/dialogBodyLock.js'
 
-export default function CurationDialog({ title, onClose, busy, children, footer, drawer = false, returnFocus, sticker = 'MY COLLECTION', closeLabel = '关闭片单面板', className = '', open = true }) {
+export default function CurationDialog({ title, onClose, busy, children, footer, drawer = false, returnFocus, sticker = 'MY COLLECTION', closeLabel = '关闭片单面板', className = '', open = true, closeOnBackdrop = true }) {
   const ref = useRef(null), titleId = useId()
   useEffect(() => {
     if (!open) return undefined
@@ -12,7 +12,7 @@ export default function CurationDialog({ title, onClose, busy, children, footer,
   return <dialog ref={ref} className={`watch-plans curation-dialog${drawer ? ' curation-drawer' : ''} ${className}`} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose() }}
     onPointerDown={event => { const box = ref.current.getBoundingClientRect(); ref.current.dataset.outside = String(event.target === ref.current && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) }}
-    onClick={event => { const box = ref.current.getBoundingClientRect(); if (!busy && ref.current.dataset.outside === 'true' && event.target === ref.current && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) onClose(); delete ref.current.dataset.outside }}
+    onClick={event => { const box = ref.current.getBoundingClientRect(); if (closeOnBackdrop && !busy && ref.current.dataset.outside === 'true' && event.target === ref.current && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) onClose(); delete ref.current.dataset.outside }}
     onKeyDown={event => {
       if (event.key === 'Escape') event.stopPropagation()
       if (event.key !== 'Tab') return

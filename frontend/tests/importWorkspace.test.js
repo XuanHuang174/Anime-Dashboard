@@ -130,3 +130,60 @@ test('confirmation freezes choices while its final durable draft is still being 
   assert.equal(engine.getSnapshot().busy,'applying');engine.choose(item(1),{action:'source',fields:['chinese_title']})
   waiting.resolve();await result;assert.equal(applied.decisions[0].action,'keep')
 })
+
+function quickFixture(total=54,{loseFirst=false,stopAfterBatch=false,reimport=false}={}) {
+  let revision=1,serial=2000,draft=[],pending=null,lost=false,engine
+  const applied=new Set(),writes=[],receipts=new Map()
+  const rows=Array.from({length:total},(_,i)=>({...item(i+1),kind:'new',record_id:null,comparison:{fields:[],reimport:reimport&&i===0}}))
+  const summary=()=>({...plan(total,revision),counts:{new:total},applied:applied.size,lifecycle_version:3,paused:false})
+  const client={get:async(path,{params={}}={})=>({data:{...summary(),page:params.page||1,page_size:20,count:total,
+    items:rows.slice(((params.page||1)-1)*20,(params.page||1)*20).map(row=>({...row,applied:applied.has(row.id)})),
+    draft,draft_items:draft.map(d=>rows.find(r=>r.id===d.item_id)),pending,operations:[]}}),post:async(path,body)=>{
+    if(body.action==='draft'){assert.equal(body.revision,revision);draft=body.choices;revision++;return {data:summary()}}
+    if(body.action==='prepare'){pending=structuredClone(body.request);return {data:summary()}}
+    if(path.endsWith('/apply/')){
+      writes.push(structuredClone(body))
+      if(receipts.has(body.operation_id))return {data:{...receipts.get(body.operation_id),replayed:true}}
+      assert.equal(body.revision,revision);assert.ok(body.decisions.length<=50)
+      const results=body.decisions.map(d=>{assert.equal(d.action,'create');assert.equal(applied.has(d.item_id),false);applied.add(d.item_id);return {...d,record_id:rows.findIndex(r=>r.id===d.item_id)+1,fields:['chinese_title']}})
+      revision++;pending=null;draft=[]
+      const data={contract_version:CONTRACT,plan_id:id(1),operation_id:body.operation_id,revision,replayed:false,results};receipts.set(body.operation_id,data)
+      if(stopAfterBatch)engine.stopQuick()
+      if(loseFirst&&!lost){lost=true;throw new Error('committed response lost')}
+      return {data}
+    }
+    return {data:summary()}
+  }}
+  const make=()=>{engine=createImportController({client,durable:true,getSession:()=>1,makeId:()=>id(++serial),pause:async()=>{}});return engine}
+  return {make,rows,writes,applied,changeRevision:()=>revision++}
+}
+
+test('quick import freezes all pages, excludes removed works by default and applies in bounded batches',async()=>{
+  const f=quickFixture(54,{reimport:true}),engine=f.make();await engine.start('synthetic');await engine.previewQuick()
+  assert.equal(f.writes.length,0);assert.equal(engine.getSnapshot().quick.rows.length,54)
+  assert.deepEqual(engine.getSnapshot().quick.excluded,[f.rows[0].id])
+  engine.chooseQuick(f.rows[1].id,false);await engine.applyQuick()
+  assert.deepEqual(f.writes.map(w=>w.decisions.length),[50,2]);assert.equal(f.applied.size,52)
+  assert.equal(f.applied.has(f.rows[0].id),false);assert.equal(f.applied.has(f.rows[1].id),false)
+  assert.deepEqual(engine.getSnapshot().quickProgress,{done:52,total:52})
+})
+
+test('quick import stops on lost receipt, replays the original operation, then requires confirmation for remainder',async()=>{
+  const f=quickFixture(54,{loseFirst:true}),engine=f.make();await engine.start('synthetic');await engine.previewQuick();await engine.applyQuick()
+  assert.equal(f.writes.length,1);assert.equal(f.applied.size,50);assert.ok(engine.getSnapshot().pending)
+  await engine.apply();assert.deepEqual(f.writes[0],f.writes[1]);assert.equal(f.applied.size,50)
+  await engine.previewQuick();assert.equal(engine.getSnapshot().quick.rows.length,4);assert.equal(f.writes.length,2)
+  await engine.applyQuick();assert.equal(f.applied.size,54)
+})
+
+test('quick import pauses after the current batch and reload never starts writes',async()=>{
+  const f=quickFixture(54,{stopAfterBatch:true}),engine=f.make();await engine.start('synthetic');await engine.previewQuick();await engine.applyQuick()
+  assert.equal(f.applied.size,50);assert.equal(f.writes.length,1)
+  engine.dispose();const recovered=f.make();await recovered.load(id(1));await recovered.previewQuick()
+  assert.equal(recovered.getSnapshot().quick.rows.length,4);assert.equal(f.writes.length,1)
+})
+
+test('quick summary rejects version changes across pages before any import',async()=>{
+  const f=quickFixture(),engine=f.make();await engine.start('synthetic');f.changeRevision();await engine.previewQuick()
+  assert.equal(engine.getSnapshot().quick,null);assert.match(engine.getSnapshot().error,/变化/);assert.equal(f.writes.length,0)
+})

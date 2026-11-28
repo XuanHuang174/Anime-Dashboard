@@ -56,15 +56,17 @@ class DraftChoice(p.Strict):
 
 
 class Control(p.Strict):
-    action=serializers.ChoiceField(choices=('pause','resume','draft','prepare','resolve','refresh'))
+    action=serializers.ChoiceField(choices=('pause','resume','draft','prepare','resolve','refresh','match'))
     revision=serializers.IntegerField(min_value=0)
     choices=DraftChoice(many=True,max_length=50,required=False)
     request=serializers.DictField(required=False)
     item_ids=serializers.ListField(child=serializers.UUIDField(),min_length=1,max_length=20,required=False)
     operation_id=serializers.UUIDField(required=False)
+    item_id=serializers.UUIDField(required=False)
+    record_id=serializers.IntegerField(min_value=1,required=False)
 
     def validate(self,data):
-        allowed={'draft':{'choices'},'prepare':{'request'},'refresh':{'item_ids'},'resolve':{'operation_id'}}.get(data['action'],set())
+        allowed={'draft':{'choices'},'prepare':{'request'},'refresh':{'item_ids'},'resolve':{'operation_id'},'match':{'item_id','record_id'}}.get(data['action'],set())
         if set(data)-{'action','revision'}-allowed or allowed-set(data):raise serializers.ValidationError('任务操作包含缺失或不适用的字段。')
         return data
 
@@ -104,22 +106,35 @@ def control(user,plan_id,raw):
         if len(json.dumps(data['request'],ensure_ascii=False).encode())>65536:raise serializers.ValidationError('应用请求过大。')
         if plan.operations.filter(operation_id=request.validated_data['operation_id']).exists():raise p.PlanChanged('该操作已经应用，请重新读取回执。')
         plan.pending=data['request']
-    elif action=='refresh':
+    elif action in ('refresh','match'):
         p.active(plan)
         if plan.paused or plan.status!='ready':raise p.PlanChanged()
-        ids=data['item_ids'];items=list(plan.items.filter(pk__in=ids,applied=False))
+        ids=data['item_ids'] if action=='refresh' else [data['item_id']];items=list(plan.items.filter(pk__in=ids,applied=False))
         if len(items)!=len(set(ids)) or len(ids)!=len(set(ids)):raise serializers.ValidationError('请选择本人的未处理方案项。')
         records,identities=p.context(user,lock=True)
+        changed=set()
+        if action=='match':
+            item=items[0]
+            if item.kind!='needs_review' or not item.source:raise p.PlanChanged()
+            _,kind,report,binding=p.comparison(user,plan.source_uid,item.source,records,identities)
+            allowed={row['record_id'] for row in report.get('candidates',[]) if row.get('can_match')}
+            if kind!='needs_review' or binding!=item.binding or data['record_id'] not in allowed:raise p.PlanChanged('候选作品或身份已变化，请刷新本页后重新确认。')
+            record=next(r for r in records if r.pk==data['record_id'])
+            record.verified_bangumi_id=item.source['subject_id']
+            record.save(update_fields=['verified_bangumi_id'])
+            records,identities=p.context(user,lock=True)
         for item in items:
             if not item.source:continue
+            if item.kind=='failed':continue
             record,kind,report,binding=p.comparison(user,plan.source_uid,item.source,records,identities)
+            if binding!=item.binding or kind!=item.kind:changed.add(str(item.pk))
             item.record=record;item.kind=kind;item.comparison=p.json_value(report);item.binding=binding;item.save()
         # Recalculate exact persisted payload bounds, never silently drop fields.
         size=sum(len(json.dumps([row.source,row.comparison],ensure_ascii=False).encode()) for row in plan.items.all())
         if size>p.MAX_BYTES:raise serializers.ValidationError('更新后的差异超过 5MB，请重新读取较少的作品。')
-        plan.payload_bytes=size;plan.draft=[];plan.revision+=1
+        plan.payload_bytes=size;plan.draft=[d for d in plan.draft if d['item_id'] not in changed];plan.revision+=1
     plan.save()
-    return p.plan_data(plan)
+    return {**p.plan_data(plan),'retained_draft':plan.draft}
 
 
 def list_plans(user,query):

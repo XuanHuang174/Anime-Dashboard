@@ -1,6 +1,6 @@
 export const CONTRACT = 'journal.import-plan.v1'
 export const FIELD_LABELS = { chinese_title:'中文名称', japanese_title:'日文名称', airing_period:'放送季度', studio:'制作公司', episodes:'话数情况', description:'剧情简介', poster_url:'海报地址', bangumi_url:'Bangumi 链接', base_tags:'题材标签', personal_score:'个人评分', watch_status:'观看状态', watched_eps:'已看集数', total_eps:'总集数', review:'个人评价', custom_tags:'自定义标签', tag_colors:'标签配色', baike_url:'百科链接', watch_history:'观看历程', watch_plan:'观看计划' }
-export const KIND_LABELS = {all:'全部',new:'新增',changed:'有差异',conflict:'双侧冲突',unchanged:'无变化',needs_review:'需核对身份',failed:'读取失败',removed:'将移除'}
+export const KIND_LABELS = {all:'全部',new:'新增',changed:'有差异',conflict:'双方均修改',unchanged:'无变化',needs_review:'待确认匹配',failed:'读取失败',removed:'将移除'}
 export const CHANGE_LABELS = {same:'一致',first_review:'首次核对',source_only:'仅来源变化',local_only:'仅本地变化',conflict:'双方均修改',acknowledged:'已确认保留差异'}
 const kinds = ['new','changed','conflict','unchanged','needs_review','failed']
 const natural = n => Number.isSafeInteger(n) && n >= 0
@@ -72,7 +72,7 @@ function validReceipt(data,body,id) {
 // writes retain their exact body/UUID until the original operation is checked.
 export function createImportController({client,getSession,makeId=()=>crypto.randomUUID(),pause=ms=>new Promise(r=>setTimeout(r,ms)),onChanged=()=>{},durable=false}) {
   const listeners=new Set(), owner=getSession()
-  let state={plan:null,data:null,page:1,kind:'all',choices:{},busy:'',error:'',notice:'',pending:null,receipt:null,createRequest:null,conflict:false,draftDirty:false,draftSaving:false,tasks:null,undoPending:null}, generation=0, abort=null, disposed=false,draftJob=null,choiceSerial=0,applying=false
+  let state={plan:null,data:null,page:1,kind:'all',choices:{},busy:'',error:'',notice:'',pending:null,receipt:null,createRequest:null,conflict:false,draftDirty:false,draftSaving:false,tasks:null,undoPending:null,quick:null,quickRunning:false,quickProgress:null}, generation=0, abort=null, disposed=false,draftJob=null,choiceSerial=0,applying=false,quickStop=false
   const emit=patch=>{state={...state,...patch};listeners.forEach(fn=>fn())}
   const current=run=>!disposed&&owner===getSession()&&generation===run
   const begin=busy=>{abort?.abort();abort=new AbortController();const run=++generation;emit({busy,error:''});return run}
@@ -83,7 +83,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
     activate(){disposed=false},
     dispose(){disposed=true;generation++;abort?.abort()},
     stop(){if(state.busy==='applying')return;generation++;abort?.abort();emit({busy:''})},
-    reset(){if(state.pending||state.busy||state.draftSaving)return false;choiceSerial++;emit({plan:null,data:null,choices:{},page:1,kind:'all',error:'',notice:'',receipt:null,createRequest:null,conflict:false,draftDirty:false,undoPending:null});return true},
+    reset(){if(state.pending||state.busy||state.draftSaving||state.quickRunning)return false;choiceSerial++;emit({plan:null,data:null,choices:{},page:1,kind:'all',error:'',notice:'',receipt:null,createRequest:null,conflict:false,draftDirty:false,undoPending:null,quick:null,quickProgress:null});return true},
     choose(row,choice){if(state.busy||state.pending||!current(generation))return;const choices={...state.choices};if(choice)choices[row.id]={row,choice};else delete choices[row.id];choiceSerial++;emit({choices,error:'',draftDirty:durable})},
     clear(){if(!state.busy&&!state.pending){choiceSerial++;emit({choices:{},error:'',draftDirty:durable})}},
     discardLocalDraft(){if(!state.busy&&!state.pending&&!state.draftSaving){choiceSerial++;emit({choices:{},draftDirty:false,error:''})}},
@@ -121,7 +121,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         if(!validPage(data,{id})||durable&&(data.lifecycle_version!==3||!Array.isArray(data.draft)||!Array.isArray(data.draft_items)))throw new Error('任务恢复资料不完整，请先更新后端并重试。')
         const byId=new Map((data.draft_items||[]).map(row=>[row.id,row])),choices={}
         for(const choice of data.draft||[]){const row=byId.get(choice.item_id);if(row&&!row.applied)choices[row.id]={row,choice}}
-        choiceSerial++;emit({plan:data,data,page:1,kind:'all',choices,pending:data.pending||null,receipt:data.latest_operation?.receipt||null,conflict:false,draftDirty:false,undoPending:null,notice:'已恢复本人任务与服务端草稿，请核对后继续。'})
+        choiceSerial++;emit({plan:data,data,page:1,kind:'all',choices,pending:data.pending||null,receipt:data.latest_operation?.receipt||null,conflict:false,draftDirty:false,undoPending:null,quick:null,quickProgress:null,notice:'已恢复本人任务与服务端草稿，请核对后继续。'})
       }catch(e){fail(run,e)}finally{finish(run)}
     },
     async control(action,extra={}){
@@ -130,12 +130,62 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
       const run=begin('controlling'),id=state.plan.id
       try{const {data}=await client.post(`import-plans/${id}/control/`,{action,revision:state.plan.revision,...extra});if(!current(run))return
         if(!validPlan(data)||data.id!==id)throw new Error('任务操作回执不完整，请重新打开任务核对。')
-        emit({plan:data,busy:'',...(action==='refresh'?{choices:{},draftDirty:false,conflict:false}:{}),...(action==='resolve'?{pending:null,receipt:data.resolved||null,notice:data.not_applied?'原请求未应用，已阻止迟到写入，可重新核对后确认。':'已核对原应用回执。'}:{})})
+        const retained=new Set((data.retained_draft||[]).map(d=>d.item_id))
+        emit({plan:data,busy:'',quick:null,...(['refresh','match'].includes(action)?{choices:Object.fromEntries(Object.entries(state.choices).filter(([id])=>retained.has(id))),draftDirty:false,conflict:false,notice:action==='match'?'已确认作品匹配，请核对更新摘要；手账内容保持原样。':'已刷新比较，仍有效的跨页选择已保留。'}:{}),...(action==='resolve'?{pending:null,receipt:data.resolved||null,notice:data.not_applied?'原请求未应用，已阻止迟到写入，可重新核对后确认。':'已核对原应用回执。'}:{})})
+        if(action==='match')onChanged()
         if(action==='resolve'&&data.resolved){emit({choices:{},draftDirty:false});onChanged()}
         await engine.read()
       }catch(e){fail(run,e)}finally{finish(run)}
     },
     async pause(){engine.stop();if(!await engine.saveDraft())return;await engine.control('pause')},
+    stopQuick(){quickStop=true;emit({notice:'将在当前批次完成后暂停；剩余作品不会自动导入。'})},
+    chooseQuick(id,checked){if(state.quick&&!state.busy&&!state.quickRunning&&!state.pending){const excluded=new Set(state.quick.excluded);if(checked)excluded.delete(id);else excluded.add(id);emit({quick:{...state.quick,excluded:[...excluded]}})}},
+    async previewQuick(){
+      if(state.busy||state.quickRunning||state.pending||!state.plan?.token||state.plan.paused||!current(generation))return
+      if(!await engine.saveDraft())return
+      const run=begin('quick-reading'),plan=state.plan,rows=[]
+      try{
+        for(let page=1;;page++){
+          const {data}=await client.get(`import-plans/${plan.id}/`,{params:{page,kind:'new'},signal:abort.signal})
+          if(!current(run))return
+          if(!validPage(data,{id:plan.id,page,kind:'new'})||data.revision!==plan.revision)throw new Error('收藏比较已变化，请刷新任务后重新查看快速导入摘要。')
+          rows.push(...data.items.filter(row=>!row.applied))
+          if(page*20>=data.count)break
+        }
+        emit({quick:{planId:plan.id,revision:plan.revision,rows,excluded:rows.filter(r=>r.comparison.reimport).map(r=>r.id)},quickProgress:null})
+      }catch(e){fail(run,e)}finally{finish(run)}
+    },
+    async applyQuick(){
+      if(state.busy||state.quickRunning||state.pending||state.conflict||state.undoPending||!state.plan?.token||state.plan.paused||!state.quick||state.quick.planId!==state.plan.id||state.quick.revision!==state.plan.revision||!current(generation))return
+      const rows=state.quick.rows.filter(row=>!state.quick.excluded.includes(row.id))
+      if(!rows.length)return
+      const ownerPlan=state.plan.id;quickStop=false;emit({quickRunning:true,quickProgress:{done:0,total:rows.length}})
+      try{
+        for(let start=0;start<rows.length;start+=50){
+          if(quickStop||!current(generation)||state.plan?.id!==ownerPlan||state.pending||state.error)break
+          const batch=rows.slice(start,start+50)
+          choiceSerial++;emit({choices:Object.fromEntries(batch.map(row=>[row.id,{row,choice:{action:'create',fields:[],clear_fields:[]}}])),draftDirty:durable})
+          await engine.apply()
+          if(!current(generation)||state.pending||state.error||!state.receipt)break
+          emit({quickProgress:{done:start+batch.length,total:rows.length}})
+        }
+      }finally{
+        if(!disposed&&owner===getSession()){
+          const done=state.quickProgress?.done||0
+          emit({quickRunning:false,quick:null,notice:state.pending?'本批结果待核对，请先检查上次提交结果，再确认剩余导入。':`本次已导入 ${done} / ${rows.length} 部新作品${done<rows.length?'，剩余作品可重新查看摘要后继续':'。已有手账内容保持原样。'}`})
+        }
+      }
+    },
+    async retryFailed(row){
+      if(state.busy||state.pending||state.quickRunning||!state.plan||!current(generation)||!await engine.saveDraft())return
+      const run=begin('retrying'),id=state.plan.id
+      try{
+        const {data}=await client.post(`import-plans/${id}/scan/`,{cursor:row.position,retry_item_id:row.id},{signal:abort.signal,timeout:120000})
+        if(!current(run))return
+        if(!validPlan(data)||data.id!==id)throw new Error('重试回执不完整，请重新打开任务。')
+        emit({plan:data,busy:'',quick:null});await engine.read()
+      }catch(e){fail(run,e)}finally{finish(run)}
+    },
     async undo(operationId){
       if(state.busy||state.draftSaving||state.pending||!state.plan||!current(generation))return
       if(!await engine.saveDraft())return
@@ -153,7 +203,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         const {data}=await client.post('import-plans/',body,{signal:abort.signal,timeout:120000})
         if(!current(run))return
         if(!validPlan(data)||data.uid!==body.uid||durable&&data.lifecycle_version!==3)throw new Error('来源方案返回不完整，请更新后端；保留原读取请求供核对。')
-        emit({plan:data,data:null,choices:{},page:1,kind:'all',createRequest:null,busy:''})
+        emit({plan:data,data:null,choices:{},page:1,kind:'all',createRequest:null,busy:'',quick:null,quickProgress:null})
         await engine.scan()
       }catch(error){fail(run,error)}finally{finish(run)}
     },
@@ -182,7 +232,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         if(!current(run))return
         if(!validPage(data,{id,page,kind}))throw new Error('差异分页不完整，请重新读取；尚未应用。')
         const changed=state.plan.revision!==data.revision
-        emit({plan:data,data,page,kind,...(changed?{choices:{},notice:'方案版本已变化，请按最新结果重新选择。'}:{})})
+        emit({plan:data,data,page,kind,...(changed?{choices:{},quick:null,notice:'方案版本已变化，请按最新结果重新选择。'}:{})})
       }catch(error){fail(run,error)}finally{finish(run)}
     },
     async apply(){
@@ -199,7 +249,7 @@ export function createImportController({client,getSession,makeId=()=>crypto.rand
         const {data}=await client.post(`import-plans/${id}/apply/`,body,{timeout:120000})
         if(!current(run))return
         if(!validReceipt(data,body,id))throw new Error('应用回执不完整，请核对原操作；不要重复创建取舍。')
-        emit({plan:{...state.plan,revision:data.revision},pending:null,choices:{},draftDirty:false,receipt:data,notice:`已确认 ${data.results.length} 部作品的取舍。`,busy:''})
+        emit({plan:{...state.plan,revision:data.revision},pending:null,choices:{},draftDirty:false,receipt:data,notice:`已确认 ${data.results.length} 部作品的取舍。`,busy:'',...(!state.quickRunning?{quick:null}:{})})
         try{onChanged()}catch{/* Successful writes remain successful if the outer view cannot refresh. */}
         await engine.read(state.page,state.kind)
       }catch(error){

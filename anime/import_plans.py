@@ -54,6 +54,7 @@ class Create(Strict):
 
 class Scan(Strict):
     cursor = serializers.IntegerField(min_value=0, max_value=10000)
+    retry_item_id = serializers.UUIDField(required=False)
 
 
 class Decision(Strict):
@@ -193,12 +194,30 @@ def comparison(user, uid, source, records, identities):
         if sid in evidence:
             valid=(row['identity_state'] in ('linked','not_in_catalog') and (row.get('resolved_bangumi_id')==sid or row['identity_state']=='not_in_catalog' and not row.get('identity_override__enabled')))
             (exact if valid else suspect).append(record)
-        elif names.intersection({normalized_title(v) for v in (record.effective_anime_metadata()['chinese_title'],record.effective_anime_metadata()['japanese_title'])}): suspect.append(record)
+        elif not evidence and names.intersection({normalized_title(v) for v in (record.effective_anime_metadata()['chinese_title'],record.effective_anime_metadata()['japanese_title'])}): suspect.append(record)
     baseline=JournalSyncBaseline.objects.filter(user=user,source_uid=uid,subject_id=sid).first()
+    if len(exact)==1:
+        suspect=[r for r in suspect if sid in {identities[r.pk].get(k) for k in ('verified_bangumi_id','anime__bgm_id','recommendation_identity__catalog_anime__bangumi_id','identity_override__target__bangumi_id')}]
     legacy_shared = not exact and Anime.objects.filter(**{k:remote[k] for k in ('chinese_title','japanese_title','airing_period')}).exclude(bgm_id=sid).exists()
-    if len(exact)>1 or suspect or legacy_shared or baseline and (not exact or baseline.record_id!=exact[0].pk):
-        return None,'needs_review',{'reason':'作品身份、季度、私人关联或已移除的同步记录需要核对。','fields':[]},digest(['needs_review'])
+    if len(exact)>1 or suspect or legacy_shared:
+        candidates=[]
+        for record in exact+suspect:
+            row=identities[record.pk]
+            metadata=record.effective_anime_metadata()
+            evidence={row.get(k) for k in ('verified_bangumi_id','anime__bgm_id','recommendation_identity__catalog_anime__bangumi_id','identity_override__target__bangumi_id')}-{None}
+            candidates.append({'record_id':record.pk,'title':metadata['chinese_title'],'japanese_title':metadata['japanese_title'],
+                'airing_period':metadata['airing_period'],'can_match':not exact and not evidence and not row.get('identity_override__enabled')})
+        linked=exact+suspect
+        reason='发现可能重复或尚未确认来源的手账记录，请确认作品匹配。' if linked else '来源与现有公共作品资料不一致，暂不能新增；请稍后核对标准作品资料。'
+        return linked[0] if len(linked)==1 else None,'needs_review',{'reason':reason,'candidates':candidates,'fields':[]},digest([
+            sid,[(r.pk,local_values(r),identities[r.pk]) for r in linked],baseline.record_id if baseline else None])
     record=exact[0] if exact else None
+    # Whole-file restore intentionally recreates private record IDs. A detached
+    # baseline is not evidence of an identity conflict and must never be reused
+    # to classify a restored user's edits as a three-way overwrite.
+    detached=bool(baseline and (record is None or baseline.record_id!=record.pk))
+    stored_base={'record_id':baseline.record_id,'source':baseline.source_values,'local':baseline.local_values} if baseline else None
+    if detached: baseline=None
     before=local_values(record) if record else {}
     fields=[{'field':key,'before':before.get(key),'after':value,'changed':before.get(key)!=value,'source_empty':blank(value),'default':'keep' if record else 'source'} for key,value in remote.items()]
     for field in fields:
@@ -212,9 +231,9 @@ def comparison(user, uid, source, records, identities):
     kind='new' if not record else 'changed' if any(f['changed'] for f in fields) else 'unchanged'
     if record and any(f['change_type']=='conflict' for f in fields):kind='conflict'
     base={'source':baseline.source_values,'local':baseline.local_values} if baseline else None
-    report={'fields':fields,'baseline':base,'first_review':base is None}
+    report={'fields':fields,'baseline':base,'first_review':base is None,'baseline_reset':detached and record is not None,'reimport':detached and record is None}
     binding=digest([record.pk if record else None,before,record.watch_revision if record else None,
-        record.custom_tags if record else None,identities.get(record.pk) if record else None,base])
+        record.custom_tags if record else None,identities.get(record.pk) if record else None,stored_base if detached else base])
     return record,kind,report,binding
 
 
@@ -251,29 +270,56 @@ def create_plan(user, raw):
 
 def scan_plan(user, plan_id, raw):
     serializer=Scan(data=raw);serializer.is_valid(raise_exception=True);cursor=serializer.validated_data['cursor']
+    retry_id=serializer.validated_data.get('retry_item_id')
     plan=get_object_or_404(JournalImportPlan,user=user,pk=plan_id);active(plan)
-    if cursor<plan.cursor: return plan_data(plan)
-    if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
+    if retry_id:
+        retry=get_object_or_404(JournalImportItem,plan=plan,pk=retry_id,position=cursor,kind='failed',applied=False)
+        if plan.status!='ready' or plan.paused or plan.pending:raise PlanChanged()
+    else:
+        if cursor<plan.cursor: return plan_data(plan)
+        if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
+    version=plan.revision
     payload=source_page(plan.source_uid,cursor)
+    hint={}
+    if payload['data']:
+        collection=payload['data'][0]
+        if isinstance(collection,dict):
+            subject=collection.get('subject') or {}
+            if isinstance(subject,dict):
+                sid=collection.get('subject_id',subject.get('id'))
+                hint={'subject_id':sid if type(sid) is int and 1<=sid<=2147483647 else None,'values':{
+                    'chinese_title':str(subject.get('name_cn') or subject.get('name') or '')[:255],
+                    'japanese_title':str(subject.get('name') or '')[:255]}}
+    if retry_id and (not retry.source.get('subject_id') or hint.get('subject_id')!=retry.source['subject_id']):
+        raise PlanChanged('来源该位置的作品已变化，无法单项重试，请重新读取收藏。')
     source=None;problem=None
     if payload['total']==plan.total:
         try: source=normalize_source(payload['data'][0])
         except (serializers.ValidationError,ValueError,TypeError,MetadataScraperError): problem='来源字段或详情读取失败，未截断、未写入手账。'
     with transaction.atomic():
         owner_lock(user);plan=JournalImportPlan.objects.select_for_update().get(pk=plan.pk);active(plan)
-        if cursor<plan.cursor: return plan_data(plan)
-        if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
+        if retry_id:
+            retry=get_object_or_404(JournalImportItem,plan=plan,pk=retry_id,position=cursor,kind='failed',applied=False)
+            if plan.revision!=version or plan.status!='ready' or plan.paused or plan.pending:raise PlanChanged()
+        else:
+            if cursor<plan.cursor: return plan_data(plan)
+            if cursor!=plan.cursor or plan.status!='reading' or plan.paused: raise PlanChanged()
         if payload['total']!=plan.total:
             plan.status='invalid';plan.revision+=1;plan.save();return plan_data(plan)
         records,identities=context(user)
-        if source and plan.items.filter(subject_id=source['subject_id']).exists():
+        if source and plan.items.filter(subject_id=source['subject_id']).exclude(pk=retry_id).exists():
             plan.status='invalid';plan.revision+=1;plan.save();return plan_data(plan)
         record,kind,report,binding=comparison(user,plan.source_uid,source,records,identities) if source else (None,'failed',{'reason':problem,'fields':[]},'')
-        size=len(json.dumps([source,report],ensure_ascii=False,default=str).encode())
-        if plan.payload_bytes+size>MAX_BYTES: raise serializers.ValidationError('导入方案超过 5MB 上限，请减少来源范围。')
-        JournalImportItem.objects.create(plan=plan,position=cursor,subject_id=source['subject_id'] if source else None,record=record,
-            kind=kind,source=source or {},comparison=json_value(report),binding=binding)
-        plan.cursor+=1;plan.revision+=1;plan.payload_bytes+=size
+        saved_source=source or hint
+        size=len(json.dumps([saved_source,report],ensure_ascii=False,default=str).encode())
+        previous_size=len(json.dumps([retry.source,retry.comparison],ensure_ascii=False,default=str).encode()) if retry_id else 0
+        if plan.payload_bytes+size-previous_size>MAX_BYTES: raise serializers.ValidationError('导入方案超过 5MB 上限，请减少来源范围。')
+        values=dict(subject_id=source['subject_id'] if source else None,record=record,kind=kind,source=saved_source,comparison=json_value(report),binding=binding)
+        if retry_id:
+            for key,value in values.items():setattr(retry,key,value)
+            retry.save()
+        else:JournalImportItem.objects.create(plan=plan,position=cursor,**values)
+        plan.cursor+=0 if retry_id else 1;plan.revision+=1;plan.payload_bytes+=size-previous_size
         if plan.cursor==plan.total: plan.status='ready'
         plan.save();return plan_data(plan)
 

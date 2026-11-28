@@ -1,5 +1,6 @@
 import copy
 import json
+from decimal import Decimal
 from uuid import uuid4
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ class ImportPlanTests(APITransactionTestCase):
         self.collections=[self.collection(900001)]
         self.fetch=patch('anime.import_plans.MetadataScraper.get_user_anime_collections',side_effect=lambda uid,offset,limit:{'total':len(self.collections),'data':self.collections[offset:offset+limit]})
         self.details=patch('anime.import_plans.MetadataScraper.get_bangumi_details',side_effect=lambda sid:{'bangumi_id':sid,'chinese_title':f'来源作品 {sid}','japanese_title':f'Source {sid}','airing_period':'2026-01','studio':'来源公司','episodes':'12','description':'来源剧情','poster_url':''})
-        self.fetch.start();self.details.start();self.addCleanup(self.fetch.stop);self.addCleanup(self.details.stop)
+        self.fetch.start();self.details_mock=self.details.start();self.addCleanup(self.fetch.stop);self.addCleanup(self.details.stop)
 
     def collection(self,sid):
         return {'subject_id':sid,'subject':{'id':sid,'name_cn':f'来源作品 {sid}','name':f'Source {sid}','eps':12},'type':3,'ep_status':4,'rate':8,'comment':'来源短评','tags':['日常']}
@@ -182,12 +183,16 @@ class ImportPlanTests(APITransactionTestCase):
         self.assertEqual(restored.status_code,200,restored.data)
         self.assertEqual(UserAnimeRecord.objects.get().review,raw['records'][0]['review'])
 
-    def test_keep_receipt_survives_expiry_and_deleted_baseline_is_not_a_new_import(self):
+    def test_keep_receipt_survives_expiry_and_removed_work_requires_explicit_reimport(self):
         record=self.work();plan=self.ready();body=self.body(plan,[self.decide(plan,'keep')])
         self.post(f"{plan['id']}/apply/",body)
         with patch('django.core.signing.time.time',return_value=9999999999):self.assertTrue(self.post(f"{plan['id']}/apply/",body)['replayed'])
         record.delete()
-        plan=self.ready();self.assertEqual(plan['counts'],{'needs_review':1})
+        plan=self.ready();self.assertEqual(plan['counts'],{'new':1})
+        self.assertTrue(plan['items'][0]['comparison']['reimport'])
+        self.assertEqual(UserAnimeRecord.objects.filter(user=self.user).count(),0)
+        self.apply(plan,self.decide(plan,'create'))
+        self.assertEqual(UserAnimeRecord.objects.filter(user=self.user).count(),1)
 
     def test_effective_alias_is_respected_and_conflicting_or_stale_alias_is_blocked(self):
         record=self.work()
@@ -257,3 +262,109 @@ class ImportPlanTests(APITransactionTestCase):
         self.assertEqual(response.status_code,200,response.data)
         fields={r['field']:r for r in response.data['items'][0]['fields']}
         self.assertTrue(fields['tag_colors']['changed']);self.assertTrue(fields['baike_url']['changed'])
+
+    def test_restore_then_new_import_rebinds_baseline_without_overwriting_private_values(self):
+        record=self.work();plan=self.ready();self.apply(plan,self.decide(plan,'keep'))
+        raw=json.loads(self.client.get('/api/export/').content)
+        restored=self.client.post('/api/import/',raw,format='json');self.assertEqual(restored.status_code,200,restored.data)
+        current=UserAnimeRecord.objects.get(user=self.user)
+        self.assertNotEqual(record.pk,current.pk);self.assertIsNone(JournalSyncBaseline.objects.get().record_id)
+        before=current.review;plan=self.ready();row=plan['items'][0]
+        self.assertEqual(row['record_id'],current.pk);self.assertEqual(row['kind'],'changed')
+        self.assertTrue(row['comparison']['baseline_reset']);self.assertTrue(row['comparison']['first_review'])
+        self.assertFalse(any(f['change_type']=='conflict' for f in row['comparison']['fields']))
+        self.apply(plan,self.decide(plan,'keep'));current.refresh_from_db()
+        self.assertEqual(current.review,before);self.assertEqual(JournalSyncBaseline.objects.get().record_id,current.pk)
+        self.assertFalse(self.ready()['items'][0]['comparison']['baseline_reset'])
+
+    def test_unchanged_existing_baseline_preserves_previous_plan_binding_contract(self):
+        from .import_plans import context,local_values,digest
+        record=self.work();plan=self.ready();self.apply(plan,self.decide(plan,'keep'))
+        plan=self.ready();record.refresh_from_db();_,identities=context(self.user)
+        baseline=JournalSyncBaseline.objects.get()
+        old_binding=digest([record.pk,local_values(record),record.watch_revision,record.custom_tags,identities[record.pk],
+            {'source':baseline.source_values,'local':baseline.local_values}])
+        self.assertEqual(JournalImportItem.objects.get(pk=plan['items'][0]['id']).binding,old_binding)
+        self.apply(plan,self.decide(plan,'keep'))
+
+    def test_empty_restore_does_not_permanently_block_explicit_reimport(self):
+        plan=self.ready();self.apply(plan,self.decide(plan,'create'))
+        response=self.client.post('/api/import/',{'records':[]},format='json');self.assertEqual(response.status_code,200,response.data)
+        plan=self.ready();self.assertEqual(plan['counts'],{'new':1})
+        self.assertTrue(plan['items'][0]['comparison']['reimport'])
+        self.assertEqual(UserAnimeRecord.objects.filter(user=self.user).count(),0)
+        self.apply(plan,self.decide(plan,'create'))
+        self.assertEqual(UserAnimeRecord.objects.filter(user=self.user).count(),1)
+
+    def test_known_other_bangumi_id_is_not_a_title_only_conflict(self):
+        record=self.work(900002)
+        record.private_chinese_title='来源作品 900001';record.private_japanese_title='Source 900001';record.save()
+        self.assertEqual(self.ready()['counts'],{'new':1})
+
+    def test_unverified_legacy_match_is_scoped_explicit_and_preserves_content(self):
+        record=self.work();Anime.objects.filter(pk=record.anime_id).update(bgm_id=None)
+        plan=self.ready();row=plan['items'][0]
+        self.assertEqual(row['kind'],'needs_review');self.assertEqual(row['record_id'],record.pk)
+        self.assertTrue(row['comparison']['candidates'][0]['can_match'])
+        foreign=UserAnimeRecord.objects.create(user=self.other,anime=record.anime)
+        self.post(f"{plan['id']}/control/",{'action':'match','revision':plan['revision'],'item_id':row['id'],'record_id':foreign.pk},409)
+        self.post(f"{plan['id']}/control/",{'action':'match','revision':plan['revision'],'item_id':row['id'],'record_id':record.pk})
+        record.refresh_from_db();self.assertEqual(record.verified_bangumi_id,900001)
+        self.assertEqual(record.review,'本地长评');self.assertEqual(record.personal_score,Decimal('9.5'))
+        self.assertEqual(self.read(plan)['items'][0]['kind'],'changed')
+
+    def test_match_rejects_changed_candidate(self):
+        record=self.work();Anime.objects.filter(pk=record.anime_id).update(bgm_id=None)
+        plan=self.ready();row=plan['items'][0]
+        record.review='候选记录后来修改';record.save()
+        self.post(f"{plan['id']}/control/",{'action':'match','revision':plan['revision'],'item_id':row['id'],'record_id':record.pk},409)
+        record.refresh_from_db();self.assertIsNone(record.verified_bangumi_id)
+
+    def test_explicit_identity_unlink_cannot_be_bypassed_by_source_matching(self):
+        from recommendations.models import RecommendationIdentityOverride
+        record=self.work();Anime.objects.filter(pk=record.anime_id).update(bgm_id=None)
+        RecommendationIdentityOverride.objects.create(record=record,enabled=True,target=None,record_fingerprint='explicit',catalog_fingerprint='')
+        plan=self.ready();row=plan['items'][0]
+        self.assertEqual(row['kind'],'needs_review');self.assertFalse(row['comparison']['candidates'][0]['can_match'])
+        self.post(f"{plan['id']}/control/",{'action':'match','revision':plan['revision'],'item_id':row['id'],'record_id':record.pk},409)
+
+    def test_old_backup_without_identity_reference_can_match_source_and_keep_private_values(self):
+        self.work();plan=self.ready();self.apply(plan,self.decide(plan,'keep'))
+        raw=json.loads(self.client.get('/api/export/').content)
+        raw['records'][0]['anime'].pop('identity_reference',None)
+        raw['records'][0]['anime'].pop('identity_correction',None)
+        raw['records'][0]['anime']['chinese_title']='旧备份中自行修改的名称'
+        restored=self.client.post('/api/import/',raw,format='json');self.assertEqual(restored.status_code,200,restored.data)
+        plan=self.ready();row=plan['items'][0]
+        self.assertEqual(row['kind'],'needs_review');self.assertTrue(row['comparison']['candidates'][0]['can_match'])
+        record=UserAnimeRecord.objects.get(user=self.user)
+        self.post(f"{plan['id']}/control/",{'action':'match','revision':plan['revision'],'item_id':row['id'],'record_id':record.pk})
+        plan=self.read(plan);self.apply(plan,self.decide(plan,'keep'));record.refresh_from_db()
+        self.assertEqual(record.review,'本地长评');self.assertEqual(record.private_chinese_title,'旧备份中自行修改的名称')
+
+    def test_retry_failed_item_keeps_source_identity_and_does_not_write_journal(self):
+        self.details_mock.side_effect=MetadataScraperError('synthetic outage')
+        plan=self.ready();row=plan['items'][0]
+        self.assertEqual(row['kind'],'failed');self.assertEqual(row['source']['subject_id'],900001)
+        self.assertEqual(row['source']['values']['chinese_title'],'来源作品 900001')
+        self.details_mock.side_effect=lambda sid:{'bangumi_id':sid,'chinese_title':f'来源作品 {sid}','japanese_title':f'Source {sid}','airing_period':'2026-01'}
+        self.post(f"{plan['id']}/scan/",{'cursor':0,'retry_item_id':row['id']})
+        updated=self.read(plan);self.assertEqual(updated['counts'],{'new':1});self.assertEqual(updated['cursor'],1)
+        self.assertEqual(updated['items'][0]['id'],row['id']);self.assertFalse(UserAnimeRecord.objects.filter(user=self.user).exists())
+
+    def test_retry_rejects_changed_source_position_and_foreign_task(self):
+        self.details_mock.side_effect=MetadataScraperError('synthetic outage')
+        plan=self.ready();row=plan['items'][0];self.collections=[self.collection(900002)]
+        self.post(f"{plan['id']}/scan/",{'cursor':0,'retry_item_id':row['id']},409)
+        self.client.force_authenticate(self.other)
+        self.post(f"{plan['id']}/scan/",{'cursor':0,'retry_item_id':row['id']},404)
+
+    def test_refresh_retains_other_pages_and_unchanged_choices_only(self):
+        first=self.work();self.work(900002);self.collections.append(self.collection(900002))
+        plan=self.ready();decisions=[self.decide(plan,'keep',index=i) for i in range(2)]
+        draft=self.post(f"{plan['id']}/control/",{'action':'draft','revision':plan['revision'],'choices':decisions})
+        same=self.post(f"{plan['id']}/control/",{'action':'refresh','revision':draft['revision'],'item_ids':[plan['items'][0]['id']]})
+        self.assertEqual(len(same['retained_draft']),2)
+        first.review='本页已变化';first.save()
+        updated=self.post(f"{plan['id']}/control/",{'action':'refresh','revision':same['revision'],'item_ids':[plan['items'][0]['id']]})
+        self.assertEqual([d['item_id'] for d in updated['retained_draft']],[plan['items'][1]['id']])

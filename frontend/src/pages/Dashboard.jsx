@@ -1339,7 +1339,7 @@ function Dashboard() {
             filteredCount={pageSize === 'all' ? filteredAnime.length : (recordsTotal ?? 0)}
             filters={{ search: searchQuery.trim(), tag: tagFilter, year: yearFilter, status: statusFilter, type_filter: typeFilter, ...(activeCustomFilterId ? { quick_filter: activeCustomFilterId } : {}) }}
             onChanged={() => { setCurrentPage(1); setRecordsRefreshKey(value => value + 1); notifyRecommendationChange() }} />}
-          {identityPanel && <JournalIdentityReview key={planSession} recordId={identityPanel.recordId} onClose={() => setIdentityPanel(null)}
+          {identityPanel && <JournalIdentityReview key={planSession} recordId={identityPanel.recordId} onClose={() => {setIdentityPanel(null);if(identityPanel.returnToImport)setIsBangumiImportOpen(true)}}
             onChanged={() => {
               setIdentityRevision(value => value + 1)
               setRecordsRefreshKey(value => value + 1)
@@ -1366,7 +1366,7 @@ function Dashboard() {
             initialTab={importTab}
             onClose={() => setIsBangumiImportOpen(false)}
             onChanged={handleRecordsImported}
-            onIdentity={recordId=>setIdentityPanel({recordId:recordId||null})}
+            onIdentity={recordId=>setIdentityPanel({recordId:recordId||null,returnToImport:true})}
             onTags={()=>setIsTagCleanupOpen(true)}
             cleanupDisabled={isLoading || Boolean(error) || searchQuery.trim() !== debouncedSearchQuery}
           />}
