@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+import uuid
 
 
 class CreatorProfile(models.Model):
@@ -33,6 +34,40 @@ class CreatorProfileFetch(models.Model):
     attempts = models.PositiveIntegerField(default=0)
     retry_at = models.DateTimeField(null=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class CreatorAvatarBatch(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    archive_name = models.CharField(max_length=80)
+    archive_sha256 = models.CharField(max_length=64)
+    source_at = models.DateTimeField()
+    scope = models.CharField(max_length=12)
+    total = models.PositiveIntegerField()
+    status = models.CharField(max_length=12, default='planned')
+    lease_token = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    elapsed_ms = models.PositiveBigIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+
+
+class CreatorAvatarItem(models.Model):
+    batch = models.ForeignKey(CreatorAvatarBatch, on_delete=models.CASCADE, related_name='items')
+    person_id = models.PositiveIntegerField()
+    position = models.PositiveIntegerField()
+    status = models.CharField(max_length=12, default='pending')
+    attempts = models.PositiveIntegerField(default=0)
+    retry_round = models.PositiveIntegerField(default=0, db_default=0)
+    retry_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=64, blank=True)
+    duration_ms = models.PositiveBigIntegerField(default=0)
+    downloaded_bytes = models.PositiveBigIntegerField(default=0)
+    uploaded_bytes = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        ordering = ('position',)
+        constraints = [models.UniqueConstraint(fields=('batch','person_id'),name='creator_avatar_batch_person')]
+        indexes = [models.Index(fields=('batch','status','retry_at'),name='creator_avatar_ready')]
 
 
 class CreatorFollowState(models.Model):

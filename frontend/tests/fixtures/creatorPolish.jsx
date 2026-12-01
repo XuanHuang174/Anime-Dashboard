@@ -29,6 +29,7 @@ function App(){
   const [records,setRecords]=useState(null),[view,setView]=useState('')
   return <RecommendationPlanContext.Provider value={{open:()=>{}}}><RecommendationCurationContext.Provider value={{open:()=>{}}}>
     <main className="memphis-rec-container" style={{padding:20}}><h1>布局与重复收录隔离验收</h1>
+    <div className="rec-featured-main" style={{maxWidth:1000}}><article className="rec-card rec-card--hero"><div className="rec-cover" aria-hidden="true"/><div className="rec-card-body"><h2>首推按钮自适应</h2><RecommendationActions item={item} onWant={()=>{}} onDetail={()=>{}}/></div></article></div>
     <div className="rec-grid" style={{maxWidth:420,gridTemplateColumns:'minmax(0,1fr)'}}><article className="rec-card"><div className="rec-card-body"><RecommendationActions item={item} onWant={()=>{}} onDetail={()=>{}}/></div></article></div>
     <div className="rec-detail-footer"><RecommendationDetailActions item={item} onWant={()=>{}} onClose={()=>{}} onSimilar={()=>{}} onResourceOpen={()=>{}}/></div>
     <button onClick={()=>setRecords([{id:1,title:'已收录作品'}])}>重复收录</button>
