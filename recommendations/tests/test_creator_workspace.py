@@ -28,6 +28,19 @@ class CreatorWorkspaceHTTPTests(TransactionTestCase):
         anime = Anime.objects.create(chinese_title=f'合成私人作品 {UserAnimeRecord.objects.count()}', airing_period='2026-1')
         return UserAnimeRecord.objects.create(user=user or self.user, anime=anime, verified_bangumi_id=identity, **extra)
 
+    def test_silent_probe_matches_data_and_tracks_private_follow_score_and_profile_changes(self):
+        path=ROOT+'creators/refresh/'
+        data=self.client.get(ENTITY).data
+        probe=self.client.get(path,{'mode':'entity','kind':'studio','person_id':201})
+        self.assertEqual(probe.status_code,200,probe.data)
+        self.assertEqual(probe.data['refresh_revision'],data['refresh_revision'])
+        self.assertIn('no-store',probe['Cache-Control'])
+        self.assertEqual(data['profile']['source_reference'],'https://bgm.tv/person/201')
+        self.record(watch_status='completed',personal_score='8.0')
+        self.assertNotEqual(self.client.get(path,{'mode':'entity','kind':'studio','person_id':201}).data['refresh_revision'],data['refresh_revision'])
+        self.assertEqual(self.client.get(path,{'mode':'entity'}).status_code,400)
+        self.assertEqual(self.client.get(path,{'mode':'follows','person_id':201}).status_code,400)
+
     def test_statistics_deduplicate_identity_and_only_include_own_confirmed_completed_scores(self):
         self.record(watch_status='completed', personal_score='8.0')
         self.record(watch_status='completed', personal_score='9.5')

@@ -1,5 +1,6 @@
 import {creditId, CREDIT_KINDS, creditsFailure} from './recommendationCredits.js'
 import {checkScopeResponse} from './recommendationContentScope.js'
+import {createCreatorRefresh,creatorAccessLost} from './creatorRefresh.js'
 const count=v=>Number.isSafeInteger(v)&&v>=0
 const text=(v,max=2000)=>typeof v==='string'&&v.length<=max
 export function safeCreatorUrl(value) {
@@ -58,20 +59,24 @@ export function createCreatorController({client,mode='entity',kind,id,scope='saf
   let state={data:null,pending:false,writing:false,error:'',notice:''},active=true,serial=0,request=null,writing=null,query={...initialQuery},notifying=false
   const listeners=new Set(),emit=patch=>{state={...state,...patch};listeners.forEach(fn=>fn())}
   const current=(n,req)=>active&&isCurrent()&&serial===n&&!req.signal.aborted
-  async function load(params=query){
+  const refresh=createCreatorRefresh({client,params:{mode,...(mode==='entity'?{kind,person_id:id}:{})},scope,getState:()=>state,
+    current:()=>active&&isCurrent(),load:()=>load({...query,revision:undefined},true),clear:()=>invalidate(),notice:notice=>emit({notice})})
+  function invalidate(){request?.abort();serial++;emit({data:null,pending:false,error:'访问范围或资料已变化，请重新读取。'})}
+  async function load(params=query,quiet=false){
     if(writing) return null
     request?.abort();const req=request=new AbortController(),n=++serial;query={...params}
-    emit({pending:true,error:'',data:null})
+    const previous=state.data
+    emit({pending:!quiet,error:'',...(!quiet?{data:null}:{})})
     try {const raw=mode==='entity'?await client.creatorWorkspace(kind,id,req.signal):await client.creatorFollows(query,req.signal)
       if(!current(n,req))return null
       const data=mode==='entity'?validateCreatorWorkspace(raw,{kind,id,scope}):validateCreatorFollows(raw,query,scope)
       if(mode==='follows'&&data.page>Math.max(1,Math.ceil(data.count/20))) return load({...query,page:Math.max(1,Math.ceil(data.count/20)),revision:data.revision})
-      emit({data,pending:false});return data
-    } catch(error){if(current(n,req))emit({pending:false,error:creatorError(error),data:null});return null}
+      refresh.loaded();emit({data,pending:false});return data
+    } catch(error){if(current(n,req))emit({pending:false,...(previous&&!creatorAccessLost(error)&&(!error.response||error.response.status>=500||error.response.status===429)?{data:previous,notice:'更新暂未成功，保留上次内容，可稍后重新读取。'}:{error:creatorError(error),data:null})});return null}
   }
   return {subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},getSnapshot:()=>state,load,isNotifying:()=>notifying,
-    activate(){active=true},dispose(){active=false;serial++;request?.abort();writing?.abort()},
-    invalidate(){if(writing)return;request?.abort();serial++;emit({data:null,pending:false,error:'资料可能已变化，请重新读取。'})},
+    activate(){active=true;refresh.activate()},dispose(){active=false;serial++;request?.abort();writing?.abort();refresh.dispose()},
+    invalidate,checkRefresh:force=>refresh.check(force),setEditing:value=>refresh.setEditing(value),
     async inspect(target){const req=new AbortController(),n=serial
       const raw=await client.creatorFollow(target.kind,target.person_id,req.signal)
       if(!active||!isCurrent()||serial!==n) return null
@@ -81,7 +86,7 @@ export function createCreatorController({client,mode='entity',kind,id,scope='saf
     },
     async mutate(target,action,body){
       if(writing||!active||!isCurrent())return null
-      const req=writing=new AbortController(),n=serial
+      request?.abort();const req=writing=new AbortController(),n=++serial
       emit({writing:true,error:'',notice:''})
       try {const method=action==='create'?'createCreatorFollow':action==='delete'?'deleteCreatorFollow':'updateCreatorFollow'
         const raw=await client[method](target.kind,target.person_id,body,req.signal)

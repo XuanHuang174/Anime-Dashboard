@@ -113,7 +113,7 @@
 .journal-mobile-actions .journal-row-resource-button { margin:0; min-height:36px; }
 .journal-mobile-actions .journal-mobile-collect { font-size:11px; gap:5px; white-space:nowrap; flex:0 0 auto; }
 .curation-grid-collect { float:right; position:relative; z-index:1; margin:0 0 8px 8px; width:32px; height:32px; border:2px solid #111; background:#ffe66d; box-shadow:2px 2px #111; font-weight:900; }
-.rec-card-actions .rec-curation-entry { grid-column:1/-1; background:#eff9f5; }
+.rec-card-actions .rec-curation-entry { background:#eff9f5; }
 @keyframes curation-reveal { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:1000px) { .curation-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),280px)); } .curation-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .curation-toolbar > label:first-child { grid-column:1/-1; } .curation-entry { grid-template-columns:26px 86px minmax(0,1fr); } .curation-entry-cover { width:86px; height:120px; } .curation-entry-actions { grid-column:3; grid-template-columns:repeat(2,minmax(0,1fr)); } .curation-main-tools { justify-content:flex-start; flex-basis:100%; } .curation-member-basic { grid-template-columns:repeat(2,minmax(0,1fr)); } .curation-member-basic > .plan-actions { grid-column:1/-1; } }
 @media(max-width:600px) {

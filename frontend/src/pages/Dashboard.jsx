@@ -1084,7 +1084,7 @@ function Dashboard() {
       </div>
 
       <DashboardHeader
-        workspaceNavigation={!isSharedJournal && !isAdminJournalReview && <nav className="plan-workspace-switch" aria-label="私人手账工作区"><button type="button" aria-pressed={workspace === 'journal'} onClick={() => selectWorkspace('journal')}>手账</button><button type="button" aria-pressed={workspace === 'plans'} onClick={() => selectWorkspace('plans')}>观看计划</button><button type="button" aria-pressed={workspace === 'review'} onClick={() => selectWorkspace('review')}>回顾</button><button type="button" aria-pressed={workspace === 'curations'} onClick={() => selectWorkspace('curations')}>片单</button><button type="button" onClick={openCreatorFollows}><i className="fa-solid fa-user-check" aria-hidden="true"/> 关注</button></nav>}
+        workspaceNavigation={!isSharedJournal && !isAdminJournalReview && <nav className="plan-workspace-switch" aria-label="私人手账工作区"><button type="button" aria-pressed={workspace === 'journal'} onClick={() => selectWorkspace('journal')}>手账</button><button type="button" aria-pressed={workspace === 'plans'} onClick={() => selectWorkspace('plans')}>观看计划</button><button type="button" aria-pressed={workspace === 'review'} onClick={() => selectWorkspace('review')}>回顾</button><button type="button" aria-pressed={workspace === 'curations'} onClick={() => selectWorkspace('curations')}>片单</button><button type="button" onClick={openCreatorFollows}>关注</button></nav>}
         isPreviewMode={isPreviewMode}
         onTogglePreview={togglePreviewMode}
         onAddAnime={() => setIsAddModalOpen(true)}

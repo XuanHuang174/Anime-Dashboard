@@ -33,18 +33,19 @@ export function RecommendationMeta({ item }) {
     <RecommendationPublicScore score={item.score} />{item.contentRating === 'adult' && <span>NSFW</span>}</p>
 }
 
-export function RecommendationActions({ item, onDetail, detailLabel = '查看详情', onWant, operation, onIdentity, writeBlocked = false, detailDisabled = false }) {
+export function RecommendationActions({ item, onDetail, detailLabel = '查看详情', onWant, operation, onIdentity, writeBlocked = false, detailDisabled = false, detail = false }) {
   const button = wantButtonState(item, operation)
-  return <><div className="rec-card-actions">
-    <button type="button" className="rec-button rec-button--primary" disabled={detailDisabled} onClick={() => onDetail(item)}
+  const close = <button type="button" className="rec-button rec-button--primary" disabled={detailDisabled} onClick={() => onDetail(item)}
       aria-label={detailLabel === '查看详情' ? `查看${item.title}详情` : detailLabel}>{detailLabel} <span aria-hidden="true">↗</span></button>
-    <button type="button" className="rec-button" disabled={writeBlocked || button.disabled || (!onWant && !button.confirm)}
+  const want = <button type="button" className="rec-button" disabled={writeBlocked || button.disabled || (!onWant && !button.confirm)}
       onClick={() => button.confirm ? onIdentity?.() : onWant?.(item)}
       aria-label={`${item.title}：${button.label}`}>
       {button.label}
     </button>
-    <RecommendationPlanEntry item={item} disabled={writeBlocked || operation?.status === 'adding'} />
-    <RecommendationCurationEntry item={item} disabled={writeBlocked || operation?.status === 'adding'} />
+  const plan = <RecommendationPlanEntry item={item} disabled={writeBlocked || operation?.status === 'adding'} />
+  const curation = <RecommendationCurationEntry item={item} disabled={writeBlocked || operation?.status === 'adding'} />
+  return <><div className="rec-card-actions">
+    {detail ? <>{curation}{plan}{want}{close}</> : <>{close}{want}{plan}{curation}</>}
   </div>{operation?.error && <p className="rec-inline-error rec-want-error" role="alert">{operation.error.message}</p>}
   {operation?.syncWarning && <p className="rec-muted" role="status">{operation.syncWarning}</p>}</>
 }

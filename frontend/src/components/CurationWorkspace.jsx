@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import api from '../api/api.js'
 import useSeriesSession, { seriesSession } from '../hooks/useSeriesSession.js'
-import { changedCurationFields, createCurationController, curationError, loadCompleteCuration, moveCuration } from '../utils/curations.js'
+import { changedCurationFields, curationReceiptMessage, createCurationController, curationError, loadCompleteCuration, moveCuration } from '../utils/curations.js'
 import { WATCH_LABELS } from '../utils/watchHistory.js'
 import CurationDialog from './CurationDialog.jsx'
 import CurationPicker from './CurationPicker.jsx'
@@ -111,7 +111,7 @@ export default function CurationWorkspace({ active, editable, refreshKey, paused
   async function finish(result) {
     if (!result) return
     const { data: ack, body } = result
-    clearDraft(); setMessage(ack.replayed ? '已核对原操作结果，未重复提交新操作。' : '片单已保存。')
+    clearDraft(); setMessage(curationReceiptMessage(ack))
     if (body.action === 'delete' || !ack.collection) { setListId(null); moveFocus.current = returnHome.current || {}; await homeRead(); return }
     setListId(ack.list_id)
     if(body.action==='create'){setMemberDraft(emptyMemberFilters);setMemberQuery(emptyMemberFilters);moveFocus.current={};await detailRead(ack.list_id,1,emptyMemberFilters);return}

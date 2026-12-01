@@ -553,6 +553,7 @@ class CurationOperation(models.Model):
     operation_id = models.UUIDField()
     request_hash = models.CharField(max_length=64)
     list_id = models.UUIDField(null=True)
+    outcome = models.JSONField(default=dict, db_default={})
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -7,7 +7,7 @@ from .tag_cleanup import TagCleanupViewSet
 from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
 from .watch_review_views import WatchReviewView, WatchReviewEntriesView
-from .curation_views import PrivateCurationView, CurationDeletionImpactView, CurationExportView
+from .curation_views import PrivateCurationView, CurationDeletionImpactView, CurationExportView, CurationMembershipView
 from .import_plan_views import ImportPlanCollectionView, ImportPlanDetailView, ImportPlanScanView, ImportPlanApplyView, JournalRestoreDiffView, ImportPlanControlView, ImportPlanUndoView, ImportPlanReportView
 
 from .views import (
@@ -92,6 +92,7 @@ urlpatterns = [
     path('journal-posters/preview/', JournalPosterPreviewView.as_view()),
     path('journal-posters/<uuid:job_id>/run/', JournalPosterRunView.as_view()),
     path('curations/', PrivateCurationView.as_view(), name='private-curations'),
+    path('curations/membership/', CurationMembershipView.as_view(), name='curation-membership'),
     path('curations/<uuid:list_id>/', PrivateCurationView.as_view(), name='private-curation-detail'),
     path('curations/<uuid:list_id>/export/', CurationExportView.as_view(), name='private-curation-export'),
     path('records/<int:record_id>/curation-impact/', CurationDeletionImpactView.as_view(), name='curation-deletion-impact'),

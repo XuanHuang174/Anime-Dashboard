@@ -1,3 +1,4 @@
+import {watchCreatorRefresh} from '../../utils/creatorRefresh.js'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
 import CreatorActivityWorkspace from './CreatorActivityWorkspace.jsx'
@@ -15,13 +16,7 @@ function useCreator({client,mode,kind,id,scope,session,initialQuery}) {
   const controller=useMemo(()=>createCreatorController({client,mode,kind,id,scope,initialQuery:initial.current,isCurrent:()=>seriesSession()===session,onChanged:notifyCreators}),[client,mode,kind,id,scope,session])
   const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot)
   useEffect(()=>{controller.activate();controller.load();return()=>controller.dispose()},[controller])
-  useEffect(()=>{
-    const changed=()=>{if(!controller.isNotifying())controller.invalidate()},focus=()=>{if(document.visibilityState!=='hidden')changed()}
-    const storage=e=>{if(['anime-dashboard:creators-invalidate:v1','anime-dashboard:recommendation-invalidate:v1'].includes(e.key))changed()}
-    window.addEventListener('creator-follows-changed',changed);window.addEventListener('recommendation-data-changed',changed);window.addEventListener('storage',storage);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus)
-    const timer=setInterval(changed,300000)
-    return()=>{clearInterval(timer);window.removeEventListener('creator-follows-changed',changed);window.removeEventListener('recommendation-data-changed',changed);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus)}
-  },[controller])
+  useEffect(()=>watchCreatorRefresh(controller,()=>controller.getSnapshot().data),[controller])
   useEffect(()=>{
     if(scope!=='include_adult'||!state.data||!client.context)return
     const context=state.data.content_scope_context
@@ -41,6 +36,7 @@ export function CreatorAvatar({url,name,kind}) {
 function FollowEditor({controller,target,revision,onClose}) {
   const initial=useRef(target),[note,setNote]=useState(target.note||''),[pinned,setPinned]=useState(!!target.pinned)
   const [version,setVersion]=useState(revision),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[removing,setRemoving]=useState(false),[exists,setExists]=useState(true)
+  useEffect(()=>{controller.setEditing(true);return()=>controller.setEditing(false)},[controller])
   const live=useRef(true)
   useEffect(()=>{live.current=true;return()=>{live.current=false}},[])
   const dirty=note!==initial.current.note||pinned!==initial.current.pinned
@@ -72,7 +68,7 @@ export function CreatorProfilePanel({client,kind,person,scope,session}) {
       {p.aliases.length>0&&<p className="creator-aliases">别名：{p.aliases.filter(a=>a!==p.name).join(' · ')||'暂无其他已收录别名'}</p>}
       <p className="creator-careers">{p.careers.map(c=>({seiyu:'声优',producer:'制作',mangaka:'漫画家',artist:'艺术创作',writer:'编剧',actor:'演员',illustrator:'插画',musician:'音乐',director:'导演'}[c]||c)).join(' · ')||'职业资料待补充'}</p>
       <div className="creator-profile-actions">{data.follow?<button className="rec-button rec-button--primary" disabled={state.writing} onClick={()=>setEditing({...data.follow,name:p.name})}>✓ 已关注 · 管理</button>:<button className="rec-button rec-button--primary" disabled={state.writing} onClick={()=>controller.mutate({kind,person_id:person},'create',{revision:data.follow_revision})}>{state.writing?'正在关注…':'+ 关注'}</button>}
-      {safeCreatorUrl(p.source_reference)&&<a className="rec-button" href={p.source_reference} target="_blank" rel="noopener noreferrer">来源资料 ↗</a>}</div></div></div>
+      {safeCreatorUrl(p.source_reference)&&<a className="rec-button" href={p.source_reference} target="_blank" rel="noopener noreferrer">在 Bangumi 查看 ↗</a>}</div></div></div>
       {p.biography?<details className="creator-biography"><summary>人物／公司简介</summary><p>{p.biography}</p></details>:<p className="credits-caption">简介暂未收录，后续按来源补充。</p>}
       <p className="credits-caption">资料来源时间：{new Date(p.source_at).toLocaleDateString('zh-CN')} · {data.coverage.detail}</p>
       <dl className="creator-statistics" aria-label="我的观看统计">{[['当前范围作品',s.total],['我已看完',s.completed],['在看',s.watching],['想看',s.plan],['搁置',s.on_hold],['已看完作品均分',s.average_score===null?'未评分':s.average_score.toFixed(1)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

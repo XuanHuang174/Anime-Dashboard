@@ -29,6 +29,8 @@ class CreatorActivityView(OwnRecommendationAPIView):
             nonlocal expected
             expected = activity.revision(request.user, request.content_scope)
             result = activity.feed(request.user, request.content_scope, check.validated_data)
+            from .creator_refresh import stamp
+            result.update(stamp(request.user, request.content_scope, 'activity'))
             result['content_scope_context'] = dict(request.content_scope)
             return result
         result = activity.reads.read(read)

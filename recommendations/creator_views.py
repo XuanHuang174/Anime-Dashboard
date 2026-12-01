@@ -12,6 +12,7 @@ from . import creator_follows as follows, creator_profiles as profiles
 from .creator_models import CreatorFollow, CreatorProfile
 from . import creator_workspace as workspace
 from .credits_api_contract import CreditsChanged
+from .creator_refresh import stamp
 
 
 class CreatorProfileView(CreditsView):
@@ -54,6 +55,7 @@ class CreatorWorkspaceView(CreditsView):
         session = self.session(request)
         def operation():
             result = workspace.workspace(request.user, request.content_scope, kind, person_id, session)
+            result.update(stamp(request.user, request.content_scope, 'entity', session, kind, person_id))
             expected = (workspace.private_revision(request.user, request.content_scope, session), result['profile']['revision'])
             self.private_guard = lambda: (workspace.private_revision(request.user, request.content_scope, session),
                 CreatorProfile.objects.filter(pk=person_id).values_list('revision', flat=True).first() or 0) == expected
@@ -74,6 +76,7 @@ class CreatorFollowsWorkspaceView(OwnRecommendationAPIView):
             nonlocal expected
             expected = workspace.follow_revision(request.user)
             data = workspace.follow_workspace(request.user, request.content_scope, check.validated_data)
+            data.update(stamp(request.user, request.content_scope, 'follows'))
             if 'revision' in check.validated_data and data['revision'] != check.validated_data['revision']:
                 raise follows.FollowChanged()
             data['content_scope_context'] = dict(request.content_scope)
@@ -82,6 +85,28 @@ class CreatorFollowsWorkspaceView(OwnRecommendationAPIView):
         if expected != workspace.follow_revision(request.user):
             raise CreditsChanged()
         return Response(result)
+
+
+class CreatorRefreshView(CreatorFollowsWorkspaceView):
+    def get(self, request):
+        class Query(StrictQuery):
+            mode = serializers.ChoiceField(choices=('entity', 'follows', 'activity'))
+            kind = serializers.ChoiceField(choices=KINDS, required=False)
+            person_id = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+        check = Query(data=self.query_params(request)); check.is_valid(raise_exception=True)
+        data = check.validated_data
+        if data['mode'] == 'entity':
+            if not {'kind', 'person_id'}.issubset(data):
+                raise ValidationError('请明确选择创作者。')
+            require_access(request.user, data['kind'])
+        elif set(data) != {'mode'}:
+            raise ValidationError('刷新检查包含不适用的条件。')
+        result = profiles.credits_read.read(lambda: stamp(request.user, request.content_scope,
+            **data, session=CreditsView.session(self, request)))
+        if data['mode'] == 'entity': require_access(request.user, data['kind'])
+        if result != stamp(request.user, request.content_scope, **data, session=CreditsView.session(self, request)):
+            raise CreditsChanged()
+        return Response({'contract_version': 'creators.refresh.v1', **result})
 
 
 class PrivateCreatorFollowView(OwnRecommendationAPIView):

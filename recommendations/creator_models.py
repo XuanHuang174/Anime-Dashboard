@@ -26,6 +26,15 @@ class CreatorProfile(models.Model):
         ]
 
 
+class CreatorProfileFetch(models.Model):
+    """Operator queue: no private notes or upstream response payloads."""
+    person_id = models.PositiveIntegerField(primary_key=True)
+    status = models.CharField(max_length=12, default='pending')
+    attempts = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class CreatorFollowState(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
     revision = models.PositiveBigIntegerField(default=0)

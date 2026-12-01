@@ -20,10 +20,11 @@ from .series_reminder_views import SeriesRemindersView, SeriesReminderPresentati
 from .credits_views import (CreditsSearchView, CreditsSummaryView, CreditsRecordView, CreditsEntityView,
                            CreditsWorksView, CreditsDetailView, CreditsWantView)
 from .creator_views import (CreatorProfileView, CreatorFollowCreateView, PrivateCreatorFollowView,
-                           CreatorWorkspaceView, CreatorFollowsWorkspaceView)
+                           CreatorWorkspaceView, CreatorFollowsWorkspaceView, CreatorRefreshView)
 from .creator_activity_views import CreatorActivityView, CreatorActivityPreferenceView
 
 urlpatterns = [
+    path('creators/refresh/', CreatorRefreshView.as_view(), name='creator-refresh'),
     path('creators/activity/', CreatorActivityView.as_view(), name='creator-activity'),
     path('creators/activity/preferences/', CreatorActivityPreferenceView.as_view(), name='creator-activity-preferences'),
     path('creators/follows/workspace/', CreatorFollowsWorkspaceView.as_view(), name='creator-follows-workspace'),

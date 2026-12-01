@@ -1,3 +1,4 @@
+import {watchCreatorRefresh} from '../../utils/creatorRefresh.js'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Link,useLocation} from 'react-router-dom'
 import {seriesSession} from '../../hooks/useSeriesSession.js'
@@ -16,13 +17,7 @@ export default function CreatorActivityWorkspace({client,scope,session,cache={},
   useEffect(()=>{cache.query={...query,snapshot:undefined}},[cache,query])
   useLayoutEffect(()=>{if(data)ready.current?.()},[data])
   useEffect(()=>{if(data&&data.page!==query.page)setQuery(q=>({...q,page:data.page}))},[data,query.page])
-  useEffect(()=>{
-    const changed=()=>{if(!controller.isNotifying())controller.invalidate()},focus=()=>{if(document.visibilityState!=='hidden')changed()}
-    const storage=e=>{if(['anime-dashboard:creators-invalidate:v1','anime-dashboard:recommendation-invalidate:v1'].includes(e.key))changed()}
-    window.addEventListener('creator-follows-changed',changed);window.addEventListener('recommendation-data-changed',changed);window.addEventListener('storage',storage);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus)
-    const timer=setInterval(changed,300000)
-    return()=>{clearInterval(timer);window.removeEventListener('creator-follows-changed',changed);window.removeEventListener('recommendation-data-changed',changed);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus)}
-  },[controller])
+  useEffect(()=>watchCreatorRefresh(controller,()=>controller.getSnapshot().data),[controller])
   useEffect(()=>{
     if(scope!=='include_adult'||!data||!client.context)return
     const ctx=data.content_scope_context,monitor=watchRecommendationScope({deadline:ctx.scope_valid_until===null?null:Date.parse(ctx.scope_valid_until),probe:signal=>client.context(signal),

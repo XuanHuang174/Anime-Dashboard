@@ -1,6 +1,7 @@
 import {checkScopeResponse} from './recommendationContentScope.js'
 import {creditId,CREDIT_KINDS} from './recommendationCredits.js'
 import {creatorError} from './creators.js'
+import {createCreatorRefresh,creatorAccessLost} from './creatorRefresh.js'
 const count=v=>Number.isSafeInteger(v)&&v>=0
 const text=(v,max=2000)=>typeof v==='string'&&v.length<=max
 function invalid(){throw new Error('关注动态格式不兼容，请重新读取。')}
@@ -30,17 +31,21 @@ export function createActivityController({client,scope='safe',initialQuery={},is
   let state={data:null,preferences:null,pending:false,writing:false,error:'',notice:''}
   const listeners=new Set(),emit=patch=>{state={...state,...patch};listeners.forEach(f=>f())}
   const current=(n,req)=>active&&isCurrent()&&n===serial&&!req.signal.aborted
-  async function load(params=query){
+  const refresh=createCreatorRefresh({client,params:{mode:'activity'},scope,getState:()=>state,current:()=>active&&isCurrent(),
+    load:()=>load({...query,snapshot:undefined},true),clear:()=>invalidate(),notice:notice=>emit({notice})})
+  function invalidate(){request?.abort();serial++;emit({data:null,preferences:null,pending:false,error:'关注动态或访问范围已变化，请重新读取。'})}
+  async function load(params=query,quiet=false){
     if(writing)return null
     request?.abort();const req=request=new AbortController(),n=++serial;query={...params}
-    emit({pending:true,data:null,error:''})
+    const previous=state.data
+    emit({pending:!quiet,...(!quiet?{data:null}:{}),error:''})
     try{const raw=await client.creatorActivity(query,req.signal);if(!current(n,req))return null
       const data=validateCreatorActivity(raw,query,scope)
       if(state.preferences&&data.preferences.revision<state.preferences.revision)invalid()
       if(data.page>Math.max(1,Math.ceil(data.count/20)))return load({...query,page:Math.max(1,Math.ceil(data.count/20)),snapshot:data.snapshot})
-      emit({data,preferences:data.preferences,pending:false});return data
+      refresh.loaded();emit({data,preferences:data.preferences,pending:false});return data
     }catch(error){if(!current(n,req))return null
-      emit({pending:false,data:null,error:error.message==='关注动态格式不兼容，请重新读取。'?error.message:creatorError(error)})
+      emit({pending:false,...(previous&&!creatorAccessLost(error)&&(!error.response||error.response.status>=500||error.response.status===429)?{data:previous,notice:'更新暂未成功，保留上次内容，可稍后重新读取。'}:{data:null,error:error.message==='关注动态格式不兼容，请重新读取。'?error.message:creatorError(error)})})
       try{const raw=await client.creatorActivityPreferences(req.signal);if(current(n,req)){const preferences=validateActivityPreferences(raw);if(!state.preferences||preferences.revision>=state.preferences.revision)emit({preferences})}}catch{/* Feed failure remains visible; no implicit opt-in. */}
       return null
     }
@@ -61,8 +66,8 @@ export function createActivityController({client,scope='safe',initialQuery={},is
     finally{if(writing===req)writing=null;if(active&&isCurrent())emit({writing:false})}
   }
   return {subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},getSnapshot:()=>state,load,isNotifying:()=>notifying,
-    activate(){active=true},dispose(){active=false;serial++;request?.abort();writing?.abort()},
-    invalidate(){if(writing)return;request?.abort();serial++;emit({data:null,pending:false,error:'关注动态或访问范围可能已变化，请重新读取。'})},
+    activate(){active=true;refresh.activate()},dispose(){active=false;serial++;request?.abort();writing?.abort();refresh.dispose()},
+    invalidate,checkRefresh:force=>refresh.check(force),
     mark(action,id){if(!state.data)return Promise.resolve(null);return perform('markCreatorActivity',{action,...state.data.conditions,snapshot:state.data.snapshot,...(id?{publication_id:id}:{})})},
     preference(enabled){if(!state.preferences)return Promise.resolve(null);return perform('saveCreatorActivityPreferences',{revision:state.preferences.revision,notifications_enabled:enabled})}}
 }

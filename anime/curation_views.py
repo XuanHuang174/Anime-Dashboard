@@ -35,6 +35,14 @@ class CurationDeletionImpactView(PrivateCurationView):
         return Response(curations.deletion_impact(request.user, record_id), headers=HEADERS)
 
 
+class CurationMembershipView(PrivateCurationView):
+    http_method_names = ('post', 'options')
+
+    def post(self, request):
+        if request.query_params: raise ValidationError('收录检查不接受查询参数。')
+        return Response(curations.membership(request.user, request.data), headers=HEADERS)
+
+
 class CurationExportView(PrivateCurationView):
     http_method_names = ('get', 'head', 'options')
 

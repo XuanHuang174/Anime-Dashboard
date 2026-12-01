@@ -62,7 +62,6 @@ try{
   await feed.getByText('站内关注提醒设置已保存。',{exact:true}).waitFor()
   await feed.getByRole('checkbox',{name:'开启站内关注提醒',checked:false}).waitFor()
   await page.keyboard.press('Alt+Shift+O')
-  await feed.getByRole('button',{name:'重新读取动态'}).click()
   await feed.getByRole('heading',{name:'暂无可展示的关注动态'}).waitFor()
   assert.equal(await feed.getByRole('link',{name:'档案与参与作品'}).count(),0)
   assert.deepEqual(errors,[])

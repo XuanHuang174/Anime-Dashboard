@@ -29,9 +29,24 @@ export function validCurationPage(data, { listId = null, page = 1, page_size: si
     && (!listId || new Set(data.results.filter(row => row.record).map(row => row.record.id)).size === data.results.filter(row => row.record).length))
 }
 export function validCurationReceipt(data, body) {
-  return Boolean(data?.contract_version === 'journal.curations.v1' && natural(data.version) && data.version > body.version
+  const outcome=data?.outcome
+  const counted=['add','create-with-members','create-from-review'].includes(body.action)
+  const validOutcome=outcome&&natural(outcome.added_count)&&natural(outcome.existing_count)&&outcome.added_count+outcome.existing_count===body.record_ids?.length
+  return Boolean(data?.contract_version === 'journal.curations.v1' && natural(data.version) && (data.version > body.version || body.action==='add'&&validOutcome&&outcome.added_count===0&&data.version===body.version)
+    && (!counted || !outcome || data.replayed&&Object.keys(outcome).length===0 || validOutcome)
     && typeof data.replayed === 'boolean' && isCurationId(data.list_id) && (['create', 'create-with-members', 'create-from-review'].includes(body.action) || data.list_id === body.list_id)
     && (data.collection === null ? body.action === 'delete' || data.replayed : validCuration(data.collection) && data.collection.id === data.list_id))
+}
+export function curationReceiptMessage(ack) {
+  const result=ack?.outcome,prefix=ack?.replayed?'已核对原操作结果：':''
+  if(!result||!Number.isSafeInteger(result.added_count))return ack?.replayed?'已核对原操作结果，未重复提交新操作。':'片单已保存。'
+  if(!result.added_count)return `${prefix}所选 ${result.existing_count} 部作品已在该片单中，本次没有重复收录。`
+  return `${prefix}新增收录 ${result.added_count} 部作品${result.existing_count?`，另有 ${result.existing_count} 部已收录，保留原位置和理由`:''}。`
+}
+export function validMembership(data,ids,version,listIds){
+  return data?.contract_version==='journal.curations.membership.v1'&&data.version===version&&Array.isArray(data.results)
+    &&data.results.length===listIds.length&&new Set(data.results.map(r=>r.list_id)).size===listIds.length
+    &&data.results.every(r=>listIds.includes(r.list_id)&&Array.isArray(r.record_ids)&&new Set(r.record_ids).size===r.record_ids.length&&r.record_ids.every(id=>ids.includes(id)))
 }
 export function changedCurationFields(base, form) {
   return Object.fromEntries(Object.keys(base).filter(key => base[key] !== form[key]).map(key => [key, key === 'cover_entry_id' ? form[key] || null : form[key]]))

@@ -381,3 +381,14 @@
 .memphis-rec-container .rec-dialog--plan .rec-plan-title { font-size:21px; font-weight:900; margin:0 0 12px; overflow-wrap:anywhere; }
 .memphis-rec-container .rec-dialog--plan .rec-dialog-body p + p { margin-top:12px; }
 .memphis-rec-container .rec-dialog--plan > .rec-detail-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; background:#ffe66d; }
+
+/* Keep reading/discovery actions left and journal/close actions right, in DOM order. */
+.memphis-rec-container .rec-detail-actions { width:100%; justify-content:space-between; align-items:center; }
+.memphis-rec-container .rec-detail-discovery-actions,
+.memphis-rec-container .rec-detail-journal-actions .rec-card-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.memphis-rec-container .rec-detail-journal-actions { margin-left:auto; min-width:0; }
+.memphis-rec-container .rec-detail-journal-actions .rec-card-actions { justify-content:flex-end; }
+@media(max-width:700px) {
+  .memphis-rec-container .rec-detail-discovery-actions,
+  .memphis-rec-container .rec-detail-journal-actions { width:100%; }
+}

@@ -66,6 +66,33 @@ class CurationTests(APITestCase):
             self.assertIn(response.status_code, (401, 403))
             self.assertIn('no-store', response['Cache-Control'])
 
+    def test_membership_preview_and_duplicate_receipts_preserve_order_reason_cover_and_version(self):
+        list_id = self.create()
+        first = self.add(list_id)[0]
+        self.command('update-entry', list_id=list_id, entry_id=first['id'], reason='原理由')
+        self.command('update', list_id=list_id, cover_entry_id=first['id'])
+        second = self.work('第二部')
+        preview = self.client.post('/api/curations/membership/', {'record_ids':[self.record.pk,second.pk]}, format='json')
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(preview.data['results'], [{'list_id':list_id,'record_ids':[self.record.pk]}])
+        body = {'action':'add','list_id':list_id,'record_ids':[self.record.pk,second.pk],
+                'version':preview.data['version'],'operation_id':str(uuid4())}
+        added = self.client.post('/api/curations/',body,format='json').data
+        self.assertEqual(added['outcome'], {'added_count':1,'existing_count':1})
+        replay = self.client.post('/api/curations/',body,format='json').data
+        self.assertTrue(replay['replayed']);self.assertEqual(replay['outcome'],added['outcome'])
+        before = self.read(list_id)
+        duplicate = self.command('add',list_id=list_id,record_ids=[self.record.pk,second.pk]).data
+        self.assertEqual(duplicate['outcome'], {'added_count':0,'existing_count':2})
+        self.assertEqual(duplicate['version'], before['version'])
+        self.assertEqual(self.read(list_id),before)
+        self.assertEqual(before['results'][0]['reason'],'原理由')
+        self.assertEqual(before['collection']['cover_entry_id'],first['id'])
+        foreign = self.work('别人的作品',self.other)
+        self.assertEqual(self.client.post('/api/curations/membership/', {'record_ids':[foreign.pk]},format='json').status_code,400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.post('/api/curations/membership/', {'record_ids':[foreign.pk]},format='json').data['results'],[])
+
     def test_manual_membership_order_reason_and_cover_do_not_change_personal_facts(self):
         original = list(UserAnimeRecord.objects.values())
         first = self.create(description='专题简介')

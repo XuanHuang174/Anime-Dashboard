@@ -43,6 +43,9 @@ try{
   await page.getByRole('link',{name:'我的关注',exact:true}).click()
   const workspace=page.getByRole('region',{name:'我的创作者关注'})
   await workspace.getByText(/当前匹配 25 \/ 25/).waitFor()
+  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))})
+  assert.equal(await workspace.locator('.creator-follow-card').count(),20)
+  assert.equal(await workspace.getByText(/资料可能已变化/).count(),0)
   assert.match(await workspace.locator('.creator-follow-card').first().textContent(),/G2 私人备注/)
   await workspace.getByRole('button',{name:'下一页'}).click()
   await workspace.getByText('2 / 2',{exact:true}).waitFor()
@@ -71,7 +74,7 @@ try{
     await editor.getByRole('button',{name:'取消',exact:true}).click()
   }
   await page.keyboard.press('Alt+Shift+O')
-  await workspace.getByRole('button',{name:'重新读取',exact:true}).click()
+  await page.waitForFunction(()=>document.querySelectorAll('.creator-follow-card a').length===0)
   await workspace.getByText(/当前匹配 25 \/ 25/).waitFor()
   assert.equal(await workspace.getByRole('link',{name:'档案与参与作品'}).count(),0)
   await workspace.locator('.creator-follow-card').first().getByRole('button',{name:'管理关注'}).click()

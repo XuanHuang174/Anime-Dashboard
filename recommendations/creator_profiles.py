@@ -40,28 +40,32 @@ def normalize(raw, source_at):
 def publish(raw, source_at, *, with_image=False):
     """Network first, then serialize by stable identity; stale imports cannot overwrite."""
     values, source_url = normalize(raw, source_at)
-    digest = hashlib.sha256(json.dumps([values, source_url], sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([{k:v for k,v in values.items() if k != 'source_at'}, source_url], sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
     image_name = ''
     image_status = 'not_requested' if source_url else 'missing'
     if with_image and source_url:
         try:
-            result = download(source_url)
-            if result is None:
-                raise ValueError('Image unavailable')
-            if not 0 < result.size <= 5 * 1024 * 1024:
-                raise ValueError('Invalid image size')
-            extension = PurePosixPath(result.name).suffix.lower()
-            if extension not in ('.jpg', '.jpeg', '.png', '.webp', '.gif'):
-                raise ValueError('Invalid image type')
             storage = storage_backend()
-            result.seek(0)
-            checksum = hashlib.sha256(result.read()).hexdigest()
-            result.seek(0)
-            key = f"creators/{values['person_id']}/{checksum}{extension}"
-            stored = key if storage.exists(key) and storage.size(key) == result.size else storage.save(key, result)
-            if not storage.exists(stored) or storage.size(stored) != result.size:
-                raise ValueError('Image upload incomplete')
-            image_name = stored
+            previous = CreatorProfile.objects.filter(pk=values['person_id'], image_source_url=source_url).first()
+            if previous and previous.image_name and storage.exists(previous.image_name) and storage.size(previous.image_name)>0:
+                image_name = previous.image_name
+            else:
+                result = download(source_url)
+                if result is None:
+                    raise ValueError('Image unavailable')
+                if not 0 < result.size <= 5 * 1024 * 1024:
+                    raise ValueError('Invalid image size')
+                extension = PurePosixPath(result.name).suffix.lower()
+                if extension not in ('.jpg', '.jpeg', '.png', '.webp', '.gif'):
+                    raise ValueError('Invalid image type')
+                result.seek(0)
+                checksum = hashlib.sha256(result.read()).hexdigest()
+                result.seek(0)
+                key = f"creators/{values['person_id']}/{checksum}{extension}"
+                stored = key if storage.exists(key) and storage.size(key) == result.size else storage.save(key, result)
+                if not storage.exists(stored) or storage.size(stored) != result.size:
+                    raise ValueError('Image upload incomplete')
+                image_name = stored
             image_status = 'saved'
         except Exception:
             # No upstream proxy URL escapes into the public response. Keep the old image.
@@ -97,7 +101,7 @@ def profile(user, scope, kind, person_id):
         details = {'status': 'basic', 'name': person.name,
                    'aliases': list(person.aliases.order_by('name').values_list('name', flat=True)),
                    'careers': person.careers, 'biography': '', 'image_url': None,
-                   'source_reference': person.snapshot.source_reference, 'source_at': person.snapshot.source_at, 'revision': 0}
+                   'source_reference': f'https://bgm.tv/person/{person_id}', 'source_at': person.snapshot.source_at, 'revision': 0}
     else:
         try:
             image_url = default_storage.url(row.image_name) if row.image_name else None
@@ -105,4 +109,5 @@ def profile(user, scope, kind, person_id):
             image_url = None
         details = {'status': 'available', **{k: getattr(row, k) for k in ('name', 'aliases', 'careers', 'biography', 'source_reference', 'source_at', 'revision')}, 'image_url': image_url}
     details['source_at'] = details['source_at'].isoformat()
+    details['source_reference'] = f'https://bgm.tv/person/{person_id}'
     return {**result, 'contract_version': 'creators.profile.v1', 'profile': details}

@@ -45,8 +45,10 @@ const transport = { get: async (path, config = {}) => {
   if (failNext && path.includes('/credits/')) { failNext = false; throw { response: { status: 409, data: { code: 'credits_snapshot_changed' } } } }
   const params = config.params || {}, scope = params.content_scope || 'safe'
   let data
+  const refresh={refresh_revision:`${revision}:${followRevision}:${activityStamp()}:${closed}`,refresh_valid_until:null}
   if (path === 'recommendations/capabilities/') data = { exploration: { ...explorationContract.capabilities,
     series_exploration: { enabled: true, policy_version: 'series-explore.direct.v2' } }, credits: { ...creditsCapability, voice_actor: !closed, studio: !closed } }
+  else if(path==='recommendations/creators/refresh/')data={contract_version:'creators.refresh.v1',...refresh,content_scope_context:scope==='safe'?safeScope:adultScope}
   else if(path==='recommendations/creators/activity/preferences/')data=activityPreferences(activityRevision,notificationsEnabled)
   else if(path==='recommendations/creators/activity/'){
     const kind=params.kind||'all',status=params.status||'all',old=params.snapshot&&activitySnapshots.get(params.snapshot)
@@ -108,6 +110,7 @@ const transport = { get: async (path, config = {}) => {
     if (data.next_cursor) queries.set(data.next_cursor, { options, expires })
   } else data = { results: [], count: 0 }
   data.credits_revision = revision
+  if(['creators.workspace.v1','creators.follows.workspace.v1','creators.activity.v1'].includes(data.contract_version))Object.assign(data,refresh)
   return { data }
 }, post: async (path, body, config = {}) => {
   calls.push(path); await wait(config.signal)
@@ -149,7 +152,7 @@ const client = createRecommendationClient(transport)
 api.defaults.adapter = async config => ({ ...(await transport.get(config.url, config)), config, status: 200, statusText: 'OK', headers: {} })
 window.addEventListener('keydown', event => {
   if (event.altKey && event.shiftKey && event.code === 'KeyU') { revision++; failNext = true }
-  if (event.altKey && event.shiftKey && event.code === 'KeyO') { closed = !closed; window.dispatchEvent(new Event('focus')) }
+  if (event.altKey && event.shiftKey && event.code === 'KeyO') { closed = !closed; window.dispatchEvent(new Event('recommendation-data-changed')) }
   if (event.altKey && event.shiftKey && event.code === 'KeyC') followRevision++
   if (event.altKey && event.shiftKey && event.code === 'KeyN') {activityRows.push(...Array.from({length:25},(_,i)=>activityRow(i+1)));activityGeneration++}
 })

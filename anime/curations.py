@@ -206,10 +206,11 @@ class Command(serializers.Serializer):
         return data
 
 
-def receipt(library, list_id, request, replayed=False):
+def receipt(library, list_id, request, replayed=False, outcome=None):
     row = library.lists.filter(portable_id=list_id).first() if list_id else None
     return {'contract_version': CONTRACT, 'version': library.revision, 'replayed': replayed,
-            'list_id': str(list_id) if list_id else None, 'collection': list_data(row, request) if row else None}
+            'list_id': str(list_id) if list_id else None, 'collection': list_data(row, request) if row else None,
+            'outcome': outcome or {}}
 
 
 @transaction.atomic
@@ -222,9 +223,10 @@ def command(user, raw, request=None):
     previous = library.operations.filter(operation_id=data['operation_id']).first() if library else None
     if previous:
         if previous.request_hash != digest: raise CurationConflict('同一操作编号不能用于另一条请求。')
-        return receipt(library, previous.list_id, request, True)
+        return receipt(library, previous.list_id, request, True, previous.outcome)
     if data['version'] != (library.revision if library else 0): raise CurationConflict()
     action = data['action']
+    outcome, changed = {}, True
     creating = action in ('create', 'create-with-members', 'create-from-review')
     collection = get_object_or_404(CurationList, library__user=user, portable_id=data['list_id']) if not creating else None
     if action == 'create-from-review':
@@ -258,6 +260,7 @@ def command(user, raw, request=None):
             if CurationEntry.objects.filter(collection__library=library).count() + len(ids) > MAX_TOTAL: raise serializers.ValidationError('全部片单合计最多 5000 项。')
             record_map = {row.pk: row for row in records}
             CurationEntry.objects.bulk_create([CurationEntry(collection=collection, record=record_map[rid], position=i, title_snapshot=snapshot(record_map[rid])) for i, rid in enumerate(ids)])
+            outcome = {'added_count': len(ids), 'existing_count': 0}
     elif action == 'update':
         if data.get('cover_entry_id') and not collection.entries.filter(portable_id=data['cover_entry_id'], record__isnull=False).exists():
             raise serializers.ValidationError('封面须选择本片单内可用的作品。')
@@ -269,10 +272,13 @@ def command(user, raw, request=None):
         new = [value for value in ids if value not in present]
         if collection.entries.count() + len(new) > MAX_ENTRIES or CurationEntry.objects.filter(collection__library=library).count() + len(new) > MAX_TOTAL:
             raise serializers.ValidationError('每张片单最多 500 项，全部片单合计最多 5000 项。')
-        ordered = list(collection.entries.all())
+        from django.db.models import Max
+        position = (collection.entries.aggregate(last=Max('position'))['last'] or 0) + 1 if collection.entries.exists() else 0
         by_id = {row.pk: row for row in records}
-        for record_id in new: ordered.append(CurationEntry(collection=collection, record=by_id[record_id], title_snapshot=snapshot(by_id[record_id])))
-        for index, row in enumerate(ordered): row.position = index; row.save()
+        CurationEntry.objects.bulk_create([CurationEntry(collection=collection, record=by_id[rid],
+            position=position+i, title_snapshot=snapshot(by_id[rid])) for i, rid in enumerate(new)])
+        outcome = {'added_count': len(new), 'existing_count': len(present)}
+        changed = bool(new)
     elif action == 'reorder':
         rows = {row.portable_id: row for row in collection.entries.all()}
         if set(data['entry_ids']) != set(rows): raise serializers.ValidationError('排序须包含本片单的全部条目，包括暂不可用的作品。')
@@ -291,9 +297,29 @@ def command(user, raw, request=None):
             entry.reason = data['reason']; entry.save(update_fields=['reason'])
     list_id = collection.portable_id
     if action == 'delete': collection.delete()
-    bump(library)
-    CurationOperation.objects.create(library=library, operation_id=data['operation_id'], request_hash=digest, list_id=list_id)
-    return receipt(library, list_id, request)
+    if changed: bump(library)
+    CurationOperation.objects.create(library=library, operation_id=data['operation_id'], request_hash=digest, list_id=list_id, outcome=outcome)
+    return receipt(library, list_id, request, outcome=outcome)
+
+
+@transaction.atomic
+def membership(user, raw):
+    class Query(serializers.Serializer):
+        record_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=2147483647), min_length=1, max_length=100)
+    if not isinstance(raw, dict) or set(raw) != {'record_ids'} or not isinstance(raw.get('record_ids'), list) or any(type(i) is not int for i in raw['record_ids']):
+        raise serializers.ValidationError('请明确选择最多 100 部私人作品。')
+    check = Query(data=raw); check.is_valid(raise_exception=True)
+    ids = check.validated_data['record_ids']
+    if len(set(ids)) != len(ids): raise serializers.ValidationError('选择不能重复。')
+    lock_owner(user)
+    if UserAnimeRecord.objects.filter(user=user, pk__in=ids).count() != len(ids):
+        raise serializers.ValidationError('所选私人作品不存在或已移除。')
+    rows = CurationList.objects.filter(library__user=user)
+    included = {}
+    for list_id, record_id in CurationEntry.objects.filter(collection__library__user=user, record_id__in=ids).values_list('collection__portable_id', 'record_id'):
+        included.setdefault(str(list_id), []).append(record_id)
+    return {'contract_version': 'journal.curations.membership.v1', 'version': version(user),
+            'results': [{'list_id': str(row.portable_id), 'record_ids': sorted(included.get(str(row.portable_id), []))} for row in rows]}
 
 
 def preserve_deleted_record(record):
