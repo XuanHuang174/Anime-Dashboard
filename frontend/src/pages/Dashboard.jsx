@@ -21,6 +21,7 @@ import WatchReviewWorkspace from '../components/WatchReviewWorkspace.jsx'
 import CurationWorkspace from '../components/CurationWorkspace.jsx'
 import CurationCollectDialog from '../components/CurationCollectDialog.jsx'
 import { isCurationId } from '../utils/curations.js'
+import { creditsNavigationState } from '../utils/recommendationCredits.js'
 import FeaturedActionConfirmModal from '../components/FeaturedActionConfirmModal.jsx'
 import FilterBar from '../components/FilterBar.jsx'
 import MemphisToastStack from '../components/MemphisToastStack.jsx'
@@ -763,6 +764,13 @@ function Dashboard() {
     else change()
   }
 
+  const openCreatorFollows = () => {
+    const run = () => navigate('/recommendations/credits/follows', {state: creditsNavigationState(location, 'safe')})
+    if (workspace === 'plans' && planWorkspaceGuard.current) planWorkspaceGuard.current(run, '查看创作者关注')
+    else if (workspace === 'curations' && curationWorkspaceGuard.current) curationWorkspaceGuard.current(run, '查看创作者关注')
+    else run()
+  }
+
   const openCuration = id => {
     setCollectRequest(null); setSelectedItem(null); setDetailReadOnly(false)
     workspaceScroll.current[workspace] = window.scrollY
@@ -1076,7 +1084,7 @@ function Dashboard() {
       </div>
 
       <DashboardHeader
-        workspaceNavigation={!isSharedJournal && !isAdminJournalReview && <nav className="plan-workspace-switch" aria-label="私人手账工作区"><button type="button" aria-pressed={workspace === 'journal'} onClick={() => selectWorkspace('journal')}>手账</button><button type="button" aria-pressed={workspace === 'plans'} onClick={() => selectWorkspace('plans')}>观看计划</button><button type="button" aria-pressed={workspace === 'review'} onClick={() => selectWorkspace('review')}>回顾</button><button type="button" aria-pressed={workspace === 'curations'} onClick={() => selectWorkspace('curations')}>片单</button></nav>}
+        workspaceNavigation={!isSharedJournal && !isAdminJournalReview && <nav className="plan-workspace-switch" aria-label="私人手账工作区"><button type="button" aria-pressed={workspace === 'journal'} onClick={() => selectWorkspace('journal')}>手账</button><button type="button" aria-pressed={workspace === 'plans'} onClick={() => selectWorkspace('plans')}>观看计划</button><button type="button" aria-pressed={workspace === 'review'} onClick={() => selectWorkspace('review')}>回顾</button><button type="button" aria-pressed={workspace === 'curations'} onClick={() => selectWorkspace('curations')}>片单</button><button type="button" onClick={openCreatorFollows}><i className="fa-solid fa-user-check" aria-hidden="true"/> 关注</button></nav>}
         isPreviewMode={isPreviewMode}
         onTogglePreview={togglePreviewMode}
         onAddAnime={() => setIsAddModalOpen(true)}

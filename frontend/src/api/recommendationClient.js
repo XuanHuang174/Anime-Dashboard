@@ -4,7 +4,7 @@ import { validDetailContext } from '../utils/recommendationExecution.js'
 import { checkScopeResponse } from '../utils/recommendationContentScope.js'
 export function createRecommendationClient(transport, scope = 'safe', onLost = () => {}, seriesExploration = false) {
   if (!['safe', 'include_adult'].includes(scope)) throw new Error('未知内容范围')
-  const scoped = path => /^recommendations\/(?:$|context\/|series\/|credits\/|explore\/|feedback\/|identities\/|[1-9]\d*\/)/.test(path)
+  const scoped = path => /^recommendations\/(?:$|context\/|series\/|credits\/|explore\/|feedback\/|identities\/|creators\/follows\/workspace\/|[1-9]\d*\/)/.test(path)
   let lastScopeRevision = null, sequence = 0, lastScopeSequence = 0
   const call = (method, path, args, config = {}) => {
     const order = ++sequence
@@ -33,20 +33,30 @@ export function createRecommendationClient(transport, scope = 'safe', onLost = (
       const creditsChanged = path.startsWith('recommendations/credits/') && error.response?.status === 409
         && error.response?.data?.code === 'credits_snapshot_changed'
       const creditsWriteConflict = path.startsWith('recommendations/credits/') && (
+        path.endsWith('/follow/') && error.response?.status === 409 && error.response?.data?.code === 'creator_follows_changed' ||
         error.response?.status === 409 && ['identity_confirmation_required', 'public_identity_conflict', 'journal_field_conflict', 'identity_changed'].includes(error.response?.data?.code)
         || error.response?.status === 403 && error.response?.data?.code === 'capacity_exceeded')
       const identityWriteConflict = path.startsWith('recommendations/identities/') && error.response?.status === 409 && error.response?.data?.code === 'identity_changed'
+      const creatorChanged = path.startsWith('recommendations/creators/') && error.response?.status === 409
+        && ['creator_follows_changed','credits_snapshot_changed'].includes(error.response?.data?.code)
       if (controlled && scope === 'include_adult' && !config.signal?.aborted
-        && (error.scopeLost || !creditsWriteConflict && !identityWriteConflict && (error.response?.status === 403 || error.response?.status === 409 && !explorationChanged && !seriesChanged && !creditsChanged))) onLost()
+        && (error.scopeLost || !creditsWriteConflict && !identityWriteConflict && !creatorChanged && (error.response?.status === 403 || error.response?.status === 409 && !explorationChanged && !seriesChanged && !creditsChanged))) onLost()
       throw error
     })
   }
-  const client = { get: (p, c) => call('get', p, null, c), post: (p, a, c) => call('post', p, a, c), patch: (p, a, c) => call('patch', p, a, c) }
+  const client = { get: (p, c) => call('get', p, null, c), post: (p, a, c) => call('post', p, a, c), patch: (p, a, c) => call('patch', p, a, c),
+    delete: (p, a, c) => transport.delete(p, { ...c, data: a }).then(r => { if(c?.signal?.aborted) throw new DOMException('Aborted','AbortError'); return r }) }
   return {
     contentScope: scope,
     seriesExploration,
     forSeries: value => createRecommendationClient(transport, scope, onLost, value === true),
     forScope: (value, callback) => createRecommendationClient(transport, value, callback, seriesExploration),
+    creatorWorkspace: (kind, id, signal) => client.get(`recommendations/credits/entities/${creditsKind(kind)}/${seriesId(id)}/workspace/`, {signal}).then(r=>r.data),
+    creatorFollows: (params, signal) => client.get('recommendations/creators/follows/workspace/', {params,signal}).then(r=>r.data),
+    creatorFollow: (kind, id, signal) => client.get(`recommendations/creators/follows/${creditsKind(kind)}/${seriesId(id)}/`, {signal}).then(r=>r.data),
+    createCreatorFollow: (kind,id,body,signal) => client.post(`recommendations/credits/entities/${creditsKind(kind)}/${seriesId(id)}/follow/`,body,{signal}).then(r=>r.data),
+    updateCreatorFollow: (kind,id,body,signal) => client.patch(`recommendations/creators/follows/${creditsKind(kind)}/${seriesId(id)}/`,body,{signal}).then(r=>r.data),
+    deleteCreatorFollow: (kind,id,body,signal) => client.delete(`recommendations/creators/follows/${creditsKind(kind)}/${seriesId(id)}/`,body,{signal}).then(r=>r.data),
     creditsSearch: (kind, q, signal) => client.get('recommendations/credits/search/', { params: { kind: creditsKind(kind), q }, signal }).then(r => r.data),
     creditsSummary: (id, expanded, signal) => client.get(`recommendations/credits/subjects/${seriesId(id)}/`, { params: expanded ? { expanded: 'true' } : {}, signal }).then(r => r.data),
     creditsRecord: (id, signal) => client.get(`recommendations/credits/record/${seriesId(id)}/`, { signal }).then(r => r.data),

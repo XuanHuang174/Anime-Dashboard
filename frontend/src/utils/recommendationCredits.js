@@ -163,6 +163,7 @@ export function creditsFailure(error) {
   return isCreditsContractError(error) ? error.message : '参与资料读取失败，请稍后重试。'
 }
 export function creditsRoute(path) {
+  if (/^\/recommendations\/credits\/follows\/?$/.test(path)) return { kind: null, person: null, follows: true }
   if (/^\/recommendations\/credits\/?$/.test(path)) return { kind: null, person: null }
   const match = /^\/recommendations\/credits\/(voice_actor|studio)\/([1-9]\d*)\/?$/.exec(path)
   return match && creditId(Number(match[2])) ? { kind: match[1], person: Number(match[2]) } : null

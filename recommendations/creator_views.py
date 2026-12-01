@@ -10,6 +10,8 @@ from .credits_api_contract import KINDS, StrictQuery, require_access
 from .content_scope import ensure_scope
 from . import creator_follows as follows, creator_profiles as profiles
 from .creator_models import CreatorFollow, CreatorProfile
+from . import creator_workspace as workspace
+from .credits_api_contract import CreditsChanged
 
 
 class CreatorProfileView(CreditsView):
@@ -40,6 +42,46 @@ class FollowQuery(StrictQuery):
     revision = serializers.IntegerField(min_value=0, max_value=9223372036854775807, required=False)
     kind = serializers.ChoiceField(choices=KINDS, required=False)
     pinned = serializers.ChoiceField(choices=('true', 'false'), required=False)
+
+
+class FollowWorkspaceQuery(FollowQuery):
+    q = serializers.CharField(max_length=100, required=False)
+
+
+class CreatorWorkspaceView(CreditsView):
+    def get(self, request, kind, person_id):
+        self.query(request)
+        session = self.session(request)
+        def operation():
+            result = workspace.workspace(request.user, request.content_scope, kind, person_id, session)
+            expected = (workspace.private_revision(request.user, request.content_scope, session), result['profile']['revision'])
+            self.private_guard = lambda: (workspace.private_revision(request.user, request.content_scope, session),
+                CreatorProfile.objects.filter(pk=person_id).values_list('revision', flat=True).first() or 0) == expected
+            return result
+        return self.execute(request, operation)
+
+
+class CreatorFollowsWorkspaceView(OwnRecommendationAPIView):
+    scoped = True
+    throttle_classes = (AccountRateThrottle, LoggedScopedRateThrottle)
+    throttle_scope = 'recommendation_read'
+
+    def get(self, request):
+        check = FollowWorkspaceQuery(data=self.query_params(request))
+        check.is_valid(raise_exception=True)
+        expected = None
+        def operation():
+            nonlocal expected
+            expected = workspace.follow_revision(request.user)
+            data = workspace.follow_workspace(request.user, request.content_scope, check.validated_data)
+            if 'revision' in check.validated_data and data['revision'] != check.validated_data['revision']:
+                raise follows.FollowChanged()
+            data['content_scope_context'] = dict(request.content_scope)
+            return data
+        result = profiles.credits_read.read(operation)
+        if expected != workspace.follow_revision(request.user):
+            raise CreditsChanged()
+        return Response(result)
 
 
 class PrivateCreatorFollowView(OwnRecommendationAPIView):

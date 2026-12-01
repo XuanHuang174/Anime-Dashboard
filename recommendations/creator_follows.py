@@ -11,7 +11,7 @@ MAX_FOLLOWS = 1000
 
 class FollowChanged(APIException):
     status_code = 409
-    default_detail = '关注列表已变化，请重新读取后再操作。'
+    default_detail = {'code': 'creator_follows_changed', 'detail': '关注列表已变化，请重新读取后再操作。'}
 
 
 class StrictSerializer(serializers.Serializer):

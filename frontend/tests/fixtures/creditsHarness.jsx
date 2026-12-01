@@ -13,6 +13,7 @@ import { createRecommendationClient } from '../../src/api/recommendationClient.j
 import api from '../../src/api/api.js'
 import { creditsCapability, creditsCommon, creditsSummary, creditsSearch, creditsPage, creditsDetail } from './creditsContract.js'
 import { CREDIT_DEFAULTS } from '../../src/utils/recommendationCredits.js'
+import {creatorFollow,creatorWorkspace,creatorFollows} from './creatorContract.js'
 import explorationContract from './recommendationExplorationContract.json'
 import { annotations } from './seriesExplorationContract.js'
 import { seriesPage, seriesDetail } from './seriesContract.js'
@@ -20,6 +21,16 @@ import { adultScope, scope as safeScope } from './explorationContract.js'
 import '../../src/index.css'
 localStorage.setItem('anime_journal_access_token', 'synthetic-13d-only')
 let revision = 1, closed = false, failNext = false
+let followRevision=0
+const follows=new Map(Array.from({length:24},(_,i)=>{const id=i===0?201:i===23?999:900+i;return [`studio:${id}`,{...creatorFollow(id),note:i===0?'年度力推':'本机合成备注',created_at:`2026-11-${String(24-i).padStart(2,'0')}T10:00:00Z`,public_profile:id===999?null:{name:i===0?'合成制作公司 · 星河':`合成关注 ${id}`,image_url:null}}]}))
+function followKey(path){const match=path.match(/(?:entities|follows)\/(voice_actor|studio)\/(\d+)/);return match?`${match[1]}:${match[2]}`:null}
+function editFollow(path,body,action){
+  if(body.revision!==followRevision)throw {response:{status:409,data:{detail:'synthetic version conflict'}}}
+  const key=followKey(path),[kind,id]=key.split(':'),old=follows.get(key)
+  if(action==='delete'){follows.delete(key);followRevision++;return {contract_version:'creators.follows.v1',revision:followRevision,follow:null}}
+  const row={...(old||creatorFollow(Number(id),kind)),...body,created_at:old?.created_at||new Date().toISOString(),public_profile:old?.public_profile||{name:creatorWorkspace(kind,Number(id)).profile.name,image_url:null}}
+  delete row.revision;follows.set(key,row);followRevision++;return {contract_version:'creators.follows.v1',revision:followRevision,follow:row}
+}
 const calls = [], queries = new Map()
 const owned = new Map([[101, 'completed'], [102, 'watching'], [103, 'on_hold'], [104, 'plan']]), actions = new Map()
 const wait = signal => new Promise((resolve, reject) => { const timer = setTimeout(resolve, 130)
@@ -32,6 +43,16 @@ const transport = { get: async (path, config = {}) => {
   let data
   if (path === 'recommendations/capabilities/') data = { exploration: { ...explorationContract.capabilities,
     series_exploration: { enabled: true, policy_version: 'series-explore.direct.v2' } }, credits: { ...creditsCapability, voice_actor: !closed, studio: !closed } }
+  else if(path==='recommendations/creators/follows/workspace/'){
+    if(params.revision!==undefined&&params.revision!==followRevision)throw {response:{status:409,data:{detail:'synthetic changed'}}}
+    const rows=[...follows.values()].map(row=>({...row,public_profile:closed?null:row.public_profile})).filter(row=>(!params.kind||row.kind===params.kind)&&(!params.pinned||row.pinned===(params.pinned==='true'))&&(!params.q||[row.note,row.person_id,row.public_profile?.name||''].some(v=>String(v).includes(params.q))))
+      .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.created_at.localeCompare(a.created_at))
+    data=creatorFollows(rows,params,scope,followRevision,follows.size)
+  }else if(path.startsWith('recommendations/creators/follows/'))data={contract_version:'creators.follows.v1',revision:followRevision,follow:follows.get(followKey(path))||null}
+  else if(/credits\/entities\/.*\/workspace\/$/.test(path)){
+    const [,kind,id]=path.match(/entities\/(voice_actor|studio)\/(\d+)/);data=creatorWorkspace(kind,Number(id),scope)
+    data.follow_revision=followRevision;data.follow=follows.get(`${kind}:${id}`)||null
+  }
   else if (path === 'recommendations/series/annotations/') {
     data = { ...annotations(params.ids.split(',').map(Number)), content_scope_context: scope === 'safe' ? safeScope : adultScope }
     data.results.forEach(row => row.facts.forEach(fact => { fact.source_id = 1 }))
@@ -78,6 +99,7 @@ const transport = { get: async (path, config = {}) => {
   return { data }
 }, post: async (path, body, config = {}) => {
   calls.push(path); await wait(config.signal)
+  if(path.endsWith('/follow/'))return {data:editFollow(path,body,'create')}
   if (closed) throw { response: { status: 503, data: { code: 'credits_disabled' } } }
   if (path.startsWith('recommendations/series/')) {
     const identity = Number(path.match(/items\/(\d+)/)[1]), existing = owned.has(identity)
@@ -92,7 +114,8 @@ const transport = { get: async (path, config = {}) => {
   return { data: { ...creditsCommon('want', config.params?.content_scope), contract_version: 'recommendations.want.v1',
     bangumi_id: row.bangumi_id, anime_id: row.bangumi_id + 1000, record_id: row.bangumi_id + 2000,
     content_rating: row.content_rating, created: !existing, outcome: existing ? 'existing' : 'created', watch_status: owned.get(row.bangumi_id) } }
-} }
+},patch:async(path,body,config={})=>{await wait(config.signal);return {data:editFollow(path,body,'update')}},
+  delete:async(path,config={})=>{await wait(config.signal);return {data:editFollow(path,config.data,'delete')}} }
 function mockSeries(source, scope) {
   const data = seriesPage({ source })
   data.selected_seed = { ...data.selected_seed, watch_status: owned.get(source) || null, record_state: owned.has(source) ? 'linked' : 'no_confirmed_record' }
@@ -106,6 +129,7 @@ api.defaults.adapter = async config => ({ ...(await transport.get(config.url, co
 window.addEventListener('keydown', event => {
   if (event.altKey && event.shiftKey && event.code === 'KeyU') { revision++; failNext = true }
   if (event.altKey && event.shiftKey && event.code === 'KeyO') { closed = !closed; window.dispatchEvent(new Event('focus')) }
+  if (event.altKey && event.shiftKey && event.code === 'KeyC') followRevision++
 })
 const previewItem = { id: 9, title: '风与星的旅程', japaneseTitle: 'Synthetic Story', tags: ['日常', '音乐'], tagColors: {}, score: 8,
   period: '2026-1', studio: '私人填写的公司名', episodes: '12', status: 'completed', description: '本页仅有合成资料。', review: '', baikeUrl: '', cover: '', posterUrl: '' }

@@ -22,6 +22,7 @@ import CreditsFilterPanel from '../components/recommendations/CreditsFilterPanel
 import BrowseExplanation from '../components/recommendations/BrowseExplanation.jsx'
 import SeriesSummary from '../components/recommendations/SeriesSummary.jsx'
 import CreditsSummary from '../components/recommendations/CreditsSummary.jsx'
+import {CreatorProfilePanel,CreatorFollowsWorkspace} from '../components/recommendations/CreatorWorkspace.jsx'
 import { SeriesAnnotationsProvider, SeriesBadges } from '../components/recommendations/SeriesExploration.jsx'
 import { SeriesForegroundContext } from '../hooks/useSeriesJournalReturn.js'
 import { filterChips } from '../utils/recommendationBrowse.js'
@@ -89,8 +90,18 @@ function Explorer({ client: base = defaultClient, overlay = false, session }) {
     const previous = document.title; document.title = '人物与制作 · 番剧探索'
     return () => { document.title = previous }
   }, [])
-  const key = `${scope}:${route?.kind || 'search'}:${route?.person || ''}`
+  const key = `${scope}:${route?.follows ? 'follows' : route?.kind || 'search'}:${route?.person || ''}`
   const cache = caches.current[key] ||= {}
+  const restoredContent = useRef(null)
+  const contentReady = () => {
+    nextPhase(n => n + 1)
+    if (restoredContent.current === key) return
+    restoredContent.current = key
+    requestAnimationFrame(() => {
+      const node = root.current?.closest('dialog')?.querySelector('.rec-dialog-body')
+      ;(node || window).scrollTo({top:cache.scroll||0,behavior:'instant'})
+    })
+  }
   useLayoutEffect(() => {
     const node = root.current?.closest('dialog')?.querySelector('.rec-dialog-body')
     const frame = requestAnimationFrame(() => (node || window).scrollTo({ top: cache.scroll || 0, behavior: 'instant' }))
@@ -113,17 +124,19 @@ function Explorer({ client: base = defaultClient, overlay = false, session }) {
       {route?.person && <Link className="rec-button" to="/recommendations/credits" state={creditsNavigationState(location, scope)}>更换人物 / 公司</Link>}</nav>
       <div className="rec-page-heading rec-explore-heading"><span className="rec-chapter-label">我的手账</span><h1>番剧探索</h1>
         <RecommendationModeNavigation current="credits" capabilities={capability.exploration} credits={capability.data} scope={scope} /></div>
-      <p>循着熟悉的声音与制作，找到下一部想了解的作品。</p></header>
+      <p>循着熟悉的声音与制作，找到下一部想了解的作品。</p>
+      <nav className="creator-profile-actions" aria-label="创作者工作区"><Link className="rec-button" to="/recommendations/credits" aria-current={!route?.follows?'page':undefined} state={creditsNavigationState(location,scope)}>人物与制作</Link><Link className="rec-button" to="/recommendations/credits/follows" aria-current={route?.follows?'page':undefined} state={creditsNavigationState(location,scope)}><i className="fa-solid fa-user-check" aria-hidden="true"/> 我的关注</Link></nav></header>
     {notice && <p className="credits-notice" role="status">{notice}</p>}
     {!route ? <section className="credits-panel"><h2>人物路径无效</h2><Link className="rec-button" to="/recommendations/credits">返回人物与制作</Link></section>
+      : route.follows ? <><ScopeControl client={client} adult={adult} onApply={changeScope}/><CreatorFollowsWorkspace key={`${key}:${generation}`} client={client} scope={scope} session={session} cache={cache} onReady={contentReady}/></>
       : !available ? <section className="credits-panel" role="status"><h2>{capability.status === 'loading' ? '正在读取服务状态…' : capability.status === 'error' ? '服务状态读取失败' : '人物与制作尚未开放'}</h2>
         <p>{capability.message || '原有推荐和手账仍可正常使用。'}</p><button className="rec-button" onClick={() => retry(n => n + 1)}>重新读取服务状态</button></section>
         : <>{route.person ? <EntityWorks key={`${key}:${generation}`} client={client} kind={route.kind} person={route.person}
-            scope={scope} session={session} cache={cache} onReady={() => nextPhase(n => n + 1)} adult={adult} onScopeApply={changeScope} onDetailChange={setDetailOpen}
+            scope={scope} session={session} cache={cache} onReady={contentReady} adult={adult} onScopeApply={changeScope} onDetailChange={setDetailOpen}
             seriesEnabled={capability.exploration?.series_exploration?.enabled === true} />
             : <><ScopeControl client={client} adult={adult} onApply={changeScope} /><CreditsSearch key={`${key}:${generation}`} client={client} flags={capability.data} scope={scope} session={session}
-              cache={cache} onChoose={choose} onReady={() => nextPhase(n => n + 1)} /></>}</>}
-    <footer className="rec-footer">我的手账 / 番剧探索 / 人物与制作</footer>
+              cache={cache} onChoose={choose} onReady={contentReady} /></>}</>}
+    <footer className="rec-footer">我的手账 / 番剧探索 / {route?.follows?'我的关注':'人物与制作'}</footer>
     <BackToTop theme="memphis" isModalOpen={detailOpen} scrollRootRef={root} />
   </main>
   return <div className={`memphis-rec-container credits-shell${overlay ? ' credits-shell--overlay' : ''}`}>
@@ -238,8 +251,8 @@ function EntityWorks({ client, kind, person, scope, session, cache, onReady, adu
     if (id === 'hideRecorded') next.hide_recorded = false
     commit(next, id === 'includeAdult' ? false : adult)
   }
-  return <><section className="credits-panel credits-entity-panel rec-featured-main"><div className="credits-entity-overview"><div className="credits-entity-title"><CreditsIcon kind={kind} /><div>
-    <p>{CREDIT_KINDS[kind]} · Bangumi person {person}</p><h2>{data?.entity.name || `人物 ${person}`}</h2></div></div>
+  return <><CreatorProfilePanel client={client} kind={kind} person={person} scope={scope} session={session}/><section className="credits-panel credits-entity-panel rec-featured-main"><div className="credits-entity-overview"><div className="credits-entity-title"><CreditsIcon kind={kind} /><div>
+    <p>{CREDIT_KINDS[kind]} · Bangumi person {person}</p><h2>参与作品与筛选</h2></div></div>
     {data && <p className="credits-entity-count">当前内容范围确认关联 <strong>{data.entity.work_count}</strong> 部 · 本次筛选 <strong>{data.count}</strong> 部</p>}</div>
     <div className="credits-quick-controls" aria-label="作品浏览与排序">
       <label>浏览范围<select value={options.view} disabled={state.pending || writing} onChange={event => commit({ ...options, view: event.target.value,
