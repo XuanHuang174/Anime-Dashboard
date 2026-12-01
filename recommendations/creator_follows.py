@@ -65,13 +65,16 @@ def serialize(row):
 
 
 def export_backup(user):
-    return {'version': 1, 'items': list(CreatorFollow.objects.filter(user=user).order_by('kind', 'person_id').values('kind', 'person_id', 'note', 'pinned'))}
+    from .creator_activity import preference
+    return {'version': 1, 'items': list(CreatorFollow.objects.filter(user=user).order_by('kind', 'person_id').values('kind', 'person_id', 'note', 'pinned')),
+            'activity_preferences': {'notifications_enabled': preference(user)['notifications_enabled']}}
 
 
 def validate_backup(raw):
     if raw is MISSING:
         return MISSING
-    if not isinstance(raw, dict) or set(raw) != {'version', 'items'} or type(raw['version']) is not int or raw['version'] != 1:
+    if (not isinstance(raw, dict) or not {'version', 'items'} <= set(raw) or set(raw) - {'version', 'items', 'activity_preferences'}
+            or type(raw['version']) is not int or raw['version'] != 1):
         raise serializers.ValidationError({'creator_follows': '关注备份格式或版本无效。'})
     rows = raw['items']
     if not isinstance(rows, list) or len(rows) > MAX_FOLLOWS:
@@ -82,7 +85,13 @@ def validate_backup(raw):
     keys = [(r['kind'], r['person_id']) for r in values]
     if len(keys) != len(set(keys)):
         raise serializers.ValidationError({'creator_follows': '关注备份包含重复身份。'})
-    return {'version': 1, 'items': sorted(values, key=lambda r: (r['kind'], r['person_id']))}
+    result = {'version': 1, 'items': sorted(values, key=lambda r: (r['kind'], r['person_id']))}
+    if 'activity_preferences' in raw:
+        value = raw['activity_preferences']
+        if not isinstance(value, dict) or set(value) != {'notifications_enabled'} or type(value['notifications_enabled']) is not bool:
+            raise serializers.ValidationError({'creator_follows': '关注通知设置必须为明确的布尔值。'})
+        result['activity_preferences'] = dict(value)
+    return result
 
 
 def restore_impact(user, backup):
@@ -90,9 +99,12 @@ def restore_impact(user, backup):
     if backup is MISSING:
         return {'mode': 'preserve', 'preserved': len(current), 'incoming': 0, 'added': 0, 'removed': 0, 'changed': 0}
     incoming = {(r['kind'], r['person_id']): r for r in backup['items']}
-    return {'mode': 'replace', 'preserved': 0, 'incoming': len(incoming),
+    result = {'mode': 'replace', 'preserved': 0, 'incoming': len(incoming),
             'added': len(incoming.keys() - current.keys()), 'removed': len(current.keys() - incoming.keys()),
             'changed': sum(incoming[k] != current[k] for k in incoming.keys() & current.keys())}
+    if 'activity_preferences' in backup:
+        result['notifications_enabled'] = backup['activity_preferences']['notifications_enabled']
+    return result
 
 
 def apply_restore(user, backup):
@@ -111,6 +123,8 @@ def apply_restore(user, backup):
     state, _ = CreatorFollowState.objects.get_or_create(user=user)
     state.revision += 1
     state.save(update_fields=('revision',))
+    from .creator_activity import reset_follow_baselines
+    reset_follow_baselines(user, preferences=backup.get('activity_preferences'))
 
 
 @transaction.atomic
@@ -130,12 +144,17 @@ def mutate(user, kind, person_id, raw, *, action, qualify=None):
         if row is None:
             if CreatorFollow.objects.filter(user=user).count() >= MAX_FOLLOWS:
                 raise serializers.ValidationError('最多关注 1000 位创作者或公司。')
-            row = CreatorFollow(user=user, kind=kind, person_id=person_id)
+            from .creator_activity import head
+            row = CreatorFollow(user=user, kind=kind, person_id=person_id, activity_after=head())
     elif row is None:
         raise NotFound('未关注此创作者或公司。')
     changed = row.pk is None or any(getattr(row, k) != data[k] for k in ('note', 'pinned') if k in data)
     if action == 'delete':
         row.delete()
+        from .creator_activity import State, quiet
+        activity = State.objects.filter(user=user).first()
+        if activity:
+            quiet(activity); activity.save()
         changed = True
     elif changed:
         for key in ('note', 'pinned'):

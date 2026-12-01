@@ -157,7 +157,7 @@ class CreatorFoundationTests(TransactionTestCase):
         self.assertEqual(CreatorFollow.objects.get(user=self.user).note, '要保留的私人备注')
         payload['creator_follows']['items'] = [{'kind': 'voice_actor', 'person_id': 999, 'note': '即使资料不存在也保留', 'pinned': False}]
         preview = self.post_restore(payload, '?preview=true')
-        self.assertEqual(preview.data['creator_follows'], {'mode': 'replace', 'incoming': 1, 'preserved': 0, 'added': 1, 'removed': 1, 'changed': 0})
+        self.assertEqual(preview.data['creator_follows'], {'mode': 'replace', 'incoming': 1, 'preserved': 0, 'added': 1, 'removed': 1, 'changed': 0, 'notifications_enabled': False})
         self.assertEqual(self.post_restore({**payload, 'confirmation_token': preview.data['token']}, '?confirm=true').status_code, 200)
         self.assertEqual(CreatorFollow.objects.get(user=self.user).person_id, 999)
         payload['creator_follows']['items'] = []

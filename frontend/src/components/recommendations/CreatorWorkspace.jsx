@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
-import {Link,useLocation} from 'react-router-dom'
+import {Link,useLocation,useNavigate} from 'react-router-dom'
+import CreatorActivityWorkspace from './CreatorActivityWorkspace.jsx'
 import {seriesSession} from '../../hooks/useSeriesSession.js'
 import {CREDIT_KINDS,creditsNavigationState} from '../../utils/recommendationCredits.js'
 import {createCreatorController,creatorError,safeCreatorUrl} from '../../utils/creators.js'
@@ -83,7 +84,8 @@ export function CreatorProfilePanel({client,kind,person,scope,session}) {
 }
 export function CreatorFollowsWorkspace({client,scope,session,cache={},onReady}) {
   const initial=useRef({...cache.query,page:cache.query?.page||1,revision:undefined})
-  const location=useLocation(),[controller,state]=useCreator({client,mode:'follows',scope,session,initialQuery:initial.current})
+  const location=useLocation(),navigate=useNavigate(),[controller,state]=useCreator({client,mode:'follows',scope,session,initialQuery:initial.current})
+  const activityTab=new URLSearchParams(location.search).get('tab')==='activity'
   const [query,setQuery]=useState(initial.current),[draft,setDraft]=useState(cache.draft||{q:'',kind:'',pinned:''}),[editing,setEditing]=useState(null)
   useEffect(()=>{cache.query=query;cache.draft=draft},[cache,query,draft])
   const data=state.data,disabled=state.pending||state.writing
@@ -93,7 +95,10 @@ export function CreatorFollowsWorkspace({client,scope,session,cache={},onReady})
   const load=next=>{setQuery(next);controller.load(next)}
   const search=e=>{e.preventDefault();load(Object.fromEntries(Object.entries({...draft,q:draft.q.trim(),page:1}).filter(([,v])=>v!=='')))}
   return <section className="creator-follows" aria-label="我的创作者关注">
-    <div className="credits-panel creator-follows-heading"><h2><i className="fa-solid fa-user-check" aria-hidden="true"/> 我的关注</h2><p>把喜欢的声音与制作留下来。</p><p className="credits-caption"><i className="fa-solid fa-lock" aria-hidden="true"/> 仅本人可见 · 备注和置顶独立保存 · 暂不可用的资料仍保留关注</p></div>
+    <div className="credits-panel creator-follows-heading"><h2><i className="fa-solid fa-user-check" aria-hidden="true"/> 我的关注</h2><p>把喜欢的声音与制作留下来。</p><p className="credits-caption"><i className="fa-solid fa-lock" aria-hidden="true"/> 仅本人可见 · 备注和置顶独立保存 · 暂不可用的资料仍保留关注</p>
+      <nav className="creator-profile-actions" aria-label="关注内容"><button className="rec-button" aria-pressed={!activityTab} onClick={()=>navigate({search:''},{replace:true,state:location.state})}>关注列表</button><button className="rec-button" aria-pressed={activityTab} onClick={()=>navigate({search:'?tab=activity'},{replace:true,state:location.state})}>关注动态</button></nav>
+    </div>
+    {activityTab?<CreatorActivityWorkspace client={client} scope={scope} session={session} cache={cache.activity ||= {}} onReady={onReady}/>:<>
     <form className="credits-panel creator-filters" onSubmit={search}>
       <label>搜索关注<input value={draft.q} maxLength={100} onChange={e=>setDraft({...draft,q:e.target.value})} placeholder="姓名、别名、人物 ID 或私人备注"/></label>
       <label>关注类型<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value})}><option value="">全部类型</option><option value="voice_actor">声优</option><option value="studio">制作公司</option></select></label>
@@ -111,5 +116,6 @@ export function CreatorFollowsWorkspace({client,scope,session,cache={},onReady})
       {data.count>0&&<nav className="credits-pagination" aria-label="关注列表分页"><button className="rec-button" disabled={disabled||data.page<=1} onClick={()=>load({...query,page:data.page-1,revision:data.revision})}>上一页</button><span>{data.page} / {Math.max(1,Math.ceil(data.count/20))}</span><button className="rec-button" disabled={disabled||data.page*20>=data.count} onClick={()=>load({...query,page:data.page+1,revision:data.revision})}>下一页</button></nav>}
     </>}
     {editing&&<FollowEditor controller={controller} target={editing} revision={editing.revision} onClose={()=>{setEditing(null);controller.load({...query,revision:undefined})}}/>}
+    </>}
   </section>
 }

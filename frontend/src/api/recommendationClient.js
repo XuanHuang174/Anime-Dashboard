@@ -4,7 +4,7 @@ import { validDetailContext } from '../utils/recommendationExecution.js'
 import { checkScopeResponse } from '../utils/recommendationContentScope.js'
 export function createRecommendationClient(transport, scope = 'safe', onLost = () => {}, seriesExploration = false) {
   if (!['safe', 'include_adult'].includes(scope)) throw new Error('未知内容范围')
-  const scoped = path => /^recommendations\/(?:$|context\/|series\/|credits\/|explore\/|feedback\/|identities\/|creators\/follows\/workspace\/|[1-9]\d*\/)/.test(path)
+  const scoped = path => /^recommendations\/(?:$|context\/|series\/|credits\/|explore\/|feedback\/|identities\/|creators\/follows\/workspace\/|creators\/activity\/$|[1-9]\d*\/)/.test(path)
   let lastScopeRevision = null, sequence = 0, lastScopeSequence = 0
   const call = (method, path, args, config = {}) => {
     const order = ++sequence
@@ -51,6 +51,10 @@ export function createRecommendationClient(transport, scope = 'safe', onLost = (
     seriesExploration,
     forSeries: value => createRecommendationClient(transport, scope, onLost, value === true),
     forScope: (value, callback) => createRecommendationClient(transport, value, callback, seriesExploration),
+    creatorActivity: (params, signal) => client.get('recommendations/creators/activity/',{params,signal}).then(r=>r.data),
+    markCreatorActivity: (body, signal) => client.post('recommendations/creators/activity/',body,{signal}).then(r=>r.data),
+    creatorActivityPreferences: signal => client.get('recommendations/creators/activity/preferences/',{signal}).then(r=>r.data),
+    saveCreatorActivityPreferences: (body,signal) => client.patch('recommendations/creators/activity/preferences/',body,{signal}).then(r=>r.data),
     creatorWorkspace: (kind, id, signal) => client.get(`recommendations/credits/entities/${creditsKind(kind)}/${seriesId(id)}/workspace/`, {signal}).then(r=>r.data),
     creatorFollows: (params, signal) => client.get('recommendations/creators/follows/workspace/', {params,signal}).then(r=>r.data),
     creatorFollow: (kind, id, signal) => client.get(`recommendations/creators/follows/${creditsKind(kind)}/${seriesId(id)}/`, {signal}).then(r=>r.data),

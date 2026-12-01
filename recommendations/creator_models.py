@@ -1,6 +1,7 @@
 """Stable public identities and independent, owner-only creator follows."""
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class CreatorProfile(models.Model):
@@ -37,6 +38,7 @@ class CreatorFollow(models.Model):
     person_id = models.PositiveIntegerField()
     note = models.TextField(blank=True, max_length=2000)
     pinned = models.BooleanField(default=False)
+    activity_after = models.PositiveBigIntegerField(default=0, db_default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -47,3 +49,38 @@ class CreatorFollow(models.Model):
             models.CheckConstraint(condition=models.Q(kind__in=('voice_actor', 'studio')), name='creator_follow_kind'),
             models.CheckConstraint(condition=models.Q(person_id__gt=0, person_id__lte=2147483647), name='creator_follow_id'),
         ]
+
+
+class CreatorWorkPublication(models.Model):
+    kind = models.CharField(max_length=12)
+    person_id = models.PositiveIntegerField()
+    bangumi_id = models.PositiveIntegerField()
+    observation = models.ForeignKey('CreditsObservation', on_delete=models.PROTECT)
+    published_at = models.DateTimeField(default=timezone.now)
+    baseline = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('kind', 'person_id', 'bangumi_id'), name='creator_publication_once'),
+            models.CheckConstraint(condition=models.Q(kind__in=('voice_actor', 'studio')), name='creator_publication_kind'),
+            models.CheckConstraint(condition=models.Q(person_id__gt=0, person_id__lte=2147483647, bangumi_id__gt=0, bangumi_id__lte=2147483647), name='creator_publication_ids'),
+        ]
+        indexes = [models.Index(fields=('kind', 'person_id', 'id'), name='creator_publication_person_idx'),
+                   models.Index(fields=('-published_at', '-id'), name='creator_publication_time_idx')]
+
+
+class CreatorActivityState(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    revision = models.PositiveBigIntegerField(default=0)
+    notifications_enabled = models.BooleanField(default=False)
+    notification_after = models.PositiveBigIntegerField(default=0)
+    notification = models.OneToOneField('anime.UserNotification', null=True, on_delete=models.SET_NULL, related_name='+')
+
+
+class CreatorActivityRead(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    publication = models.ForeignKey(CreatorWorkPublication, on_delete=models.CASCADE)
+    read_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('user', 'publication'), name='creator_activity_read_once')]

@@ -14,6 +14,7 @@ import api from '../../src/api/api.js'
 import { creditsCapability, creditsCommon, creditsSummary, creditsSearch, creditsPage, creditsDetail } from './creditsContract.js'
 import { CREDIT_DEFAULTS } from '../../src/utils/recommendationCredits.js'
 import {creatorFollow,creatorWorkspace,creatorFollows} from './creatorContract.js'
+import {activityRow,creatorActivity,activityPreferences} from './creatorActivityContract.js'
 import explorationContract from './recommendationExplorationContract.json'
 import { annotations } from './seriesExplorationContract.js'
 import { seriesPage, seriesDetail } from './seriesContract.js'
@@ -22,6 +23,9 @@ import '../../src/index.css'
 localStorage.setItem('anime_journal_access_token', 'synthetic-13d-only')
 let revision = 1, closed = false, failNext = false
 let followRevision=0
+let activityRevision=0,notificationsEnabled=false,activityGeneration=0
+const activityRows=[],activitySnapshots=new Map()
+const activityStamp=()=>`${activityRevision}:${activityGeneration}:${followRevision}:${closed}`
 const follows=new Map(Array.from({length:24},(_,i)=>{const id=i===0?201:i===23?999:900+i;return [`studio:${id}`,{...creatorFollow(id),note:i===0?'年度力推':'本机合成备注',created_at:`2026-11-${String(24-i).padStart(2,'0')}T10:00:00Z`,public_profile:id===999?null:{name:i===0?'合成制作公司 · 星河':`合成关注 ${id}`,image_url:null}}]}))
 function followKey(path){const match=path.match(/(?:entities|follows)\/(voice_actor|studio)\/(\d+)/);return match?`${match[1]}:${match[2]}`:null}
 function editFollow(path,body,action){
@@ -43,6 +47,14 @@ const transport = { get: async (path, config = {}) => {
   let data
   if (path === 'recommendations/capabilities/') data = { exploration: { ...explorationContract.capabilities,
     series_exploration: { enabled: true, policy_version: 'series-explore.direct.v2' } }, credits: { ...creditsCapability, voice_actor: !closed, studio: !closed } }
+  else if(path==='recommendations/creators/activity/preferences/')data=activityPreferences(activityRevision,notificationsEnabled)
+  else if(path==='recommendations/creators/activity/'){
+    const kind=params.kind||'all',status=params.status||'all',old=params.snapshot&&activitySnapshots.get(params.snapshot)
+    if(params.snapshot&&(!old||old.stamp!==activityStamp()||old.kind!==kind||old.status!==status))throw {response:{status:409,data:{code:'credits_snapshot_changed'}}}
+    const rows=activityRows.filter(row=>!closed&&follows.has(`${row.kind}:${row.person_id}`)&&(kind==='all'||row.kind===kind)&&(status==='all'||!row.is_read))
+    data=creatorActivity(rows,params,scope,activityRevision,notificationsEnabled);data.snapshot=`synthetic:${activityStamp()}:${kind}:${status}`
+    activitySnapshots.set(data.snapshot,{stamp:activityStamp(),kind,status,ids:rows.map(row=>row.id)})
+  }
   else if(path==='recommendations/creators/follows/workspace/'){
     if(params.revision!==undefined&&params.revision!==followRevision)throw {response:{status:409,data:{detail:'synthetic changed'}}}
     const rows=[...follows.values()].map(row=>({...row,public_profile:closed?null:row.public_profile})).filter(row=>(!params.kind||row.kind===params.kind)&&(!params.pinned||row.pinned===(params.pinned==='true'))&&(!params.q||[row.note,row.person_id,row.public_profile?.name||''].some(v=>String(v).includes(params.q))))
@@ -99,6 +111,13 @@ const transport = { get: async (path, config = {}) => {
   return { data }
 }, post: async (path, body, config = {}) => {
   calls.push(path); await wait(config.signal)
+  if(path==='recommendations/creators/activity/'){
+    const snapshot=activitySnapshots.get(body.snapshot)
+    if(!snapshot||snapshot.stamp!==activityStamp())throw {response:{status:409,data:{code:'credits_snapshot_changed'}}}
+    const ids=body.action==='read_all'?snapshot.ids:[body.publication_id]
+    activityRows.forEach(row=>{if(ids.includes(row.id))row.is_read=body.action!=='unread'})
+    activityRevision++;return {data:{contract_version:'creators.activity.mark.v1',processed:ids.length,revision:activityRevision}}
+  }
   if(path.endsWith('/follow/'))return {data:editFollow(path,body,'create')}
   if (closed) throw { response: { status: 503, data: { code: 'credits_disabled' } } }
   if (path.startsWith('recommendations/series/')) {
@@ -114,7 +133,9 @@ const transport = { get: async (path, config = {}) => {
   return { data: { ...creditsCommon('want', config.params?.content_scope), contract_version: 'recommendations.want.v1',
     bangumi_id: row.bangumi_id, anime_id: row.bangumi_id + 1000, record_id: row.bangumi_id + 2000,
     content_rating: row.content_rating, created: !existing, outcome: existing ? 'existing' : 'created', watch_status: owned.get(row.bangumi_id) } }
-},patch:async(path,body,config={})=>{await wait(config.signal);return {data:editFollow(path,body,'update')}},
+},patch:async(path,body,config={})=>{await wait(config.signal);if(path==='recommendations/creators/activity/preferences/'){
+  if(body.revision!==activityRevision)throw {response:{status:409,data:{code:'credits_snapshot_changed'}}};notificationsEnabled=body.notifications_enabled;activityRevision++;return {data:activityPreferences(activityRevision,notificationsEnabled)}
+}return {data:editFollow(path,body,'update')}},
   delete:async(path,config={})=>{await wait(config.signal);return {data:editFollow(path,config.data,'delete')}} }
 function mockSeries(source, scope) {
   const data = seriesPage({ source })
@@ -130,6 +151,7 @@ window.addEventListener('keydown', event => {
   if (event.altKey && event.shiftKey && event.code === 'KeyU') { revision++; failNext = true }
   if (event.altKey && event.shiftKey && event.code === 'KeyO') { closed = !closed; window.dispatchEvent(new Event('focus')) }
   if (event.altKey && event.shiftKey && event.code === 'KeyC') followRevision++
+  if (event.altKey && event.shiftKey && event.code === 'KeyN') {activityRows.push(...Array.from({length:25},(_,i)=>activityRow(i+1)));activityGeneration++}
 })
 const previewItem = { id: 9, title: '风与星的旅程', japaneseTitle: 'Synthetic Story', tags: ['日常', '音乐'], tagColors: {}, score: 8,
   period: '2026-1', studio: '私人填写的公司名', episodes: '12', status: 'completed', description: '本页仅有合成资料。', review: '', baikeUrl: '', cover: '', posterUrl: '' }

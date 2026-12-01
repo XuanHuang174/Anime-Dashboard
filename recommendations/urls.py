@@ -21,8 +21,11 @@ from .credits_views import (CreditsSearchView, CreditsSummaryView, CreditsRecord
                            CreditsWorksView, CreditsDetailView, CreditsWantView)
 from .creator_views import (CreatorProfileView, CreatorFollowCreateView, PrivateCreatorFollowView,
                            CreatorWorkspaceView, CreatorFollowsWorkspaceView)
+from .creator_activity_views import CreatorActivityView, CreatorActivityPreferenceView
 
 urlpatterns = [
+    path('creators/activity/', CreatorActivityView.as_view(), name='creator-activity'),
+    path('creators/activity/preferences/', CreatorActivityPreferenceView.as_view(), name='creator-activity-preferences'),
     path('creators/follows/workspace/', CreatorFollowsWorkspaceView.as_view(), name='creator-follows-workspace'),
     path('credits/entities/<str:kind>/<int:person_id>/workspace/', CreatorWorkspaceView.as_view(), name='creator-workspace'),
     path('creators/follows/', PrivateCreatorFollowView.as_view(), name='creator-follows'),

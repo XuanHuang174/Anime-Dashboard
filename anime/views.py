@@ -2935,6 +2935,15 @@ class UserNotificationViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=("get",), url_path="poll")
     @transaction.atomic
     def poll(self, request):
+        # Explicitly opted-in generic creator notices share the existing in-app
+        # poll. A rolling migration/public-source outage must not block reviews.
+        from recommendations.creator_activity import deliver
+        from rest_framework.exceptions import APIException
+        from django.db import DatabaseError
+        try:
+            deliver(request.user)
+        except (APIException, DatabaseError):
+            pass
         notifications = list(
             UserNotification.objects.select_for_update().filter(
                 user=request.user,

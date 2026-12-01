@@ -113,6 +113,8 @@ def publish_batch(prepared):
     affected = [heads[row['bangumi_id'], row['kind']] for row in pending]
     CreditsHead.objects.bulk_create([head for head in affected if head.pk is None], batch_size=100)
     CreditsHead.objects.bulk_update([head for head in affected if head.pk is not None], ('last_attempt', 'current'), batch_size=100)
+    from .creator_activity import publish
+    publish(new_observations)
     state.revision += 1; state.save(update_fields=('revision',))
     return {'changed': True, 'revision': state.revision, 'published': published,
             'quarantined': len(pending) - published, 'replayed': len(existing)}

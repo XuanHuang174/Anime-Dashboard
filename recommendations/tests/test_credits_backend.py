@@ -106,7 +106,8 @@ class CreditsBackendTests(TransactionTestCase):
             with CaptureQueriesContext(connection) as captured:
                 call_command('sync_credits_archive', report=applied, apply=True, expected_plan=plan, **arguments)
             writes = [q['sql'] for q in captured if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
-            self.assertTrue(writes); self.assertTrue(all('recommendations_credits' in sql for sql in writes))
+            self.assertTrue(writes)
+            self.assertTrue(all('recommendations_credits' in sql or 'recommendations_creatorworkpublication' in sql for sql in writes))
             call_command('sync_credits_archive', report=replayed, apply=True, expected_plan=plan, **arguments)
             self.assertFalse(json.loads(replayed.read_text())['database_writes'])
             with self.assertRaises(CommandError): call_command('sync_credits_archive', report=preview, **arguments)

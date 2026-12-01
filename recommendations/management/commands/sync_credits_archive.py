@@ -16,6 +16,7 @@ from recommendations.source_pipeline import SourceError, artifact_writer
 class CreditsWriteGuard:
     allowed = {f'recommendations_credits{name}' for name in
         ('state', 'snapshot', 'subject', 'person', 'character', 'alias', 'observation', 'head', 'assertion')}
+    allowed.add('recommendations_creatorworkpublication')  # Public-only G3 participation ledger.
 
     def __call__(self, execute, sql, params, many, context):
         text = sql.strip()
