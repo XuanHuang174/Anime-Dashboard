@@ -35,9 +35,10 @@ def status(batch_id):
     totals=batch.items.aggregate(downloaded_bytes=Sum('downloaded_bytes'),uploaded_bytes=Sum('uploaded_bytes'),attempts=Sum('attempts'),worker_ms=Sum('duration_ms'))
     errors=list(batch.items.exclude(error_code='').values('error_code').annotate(count=Count('pk')).order_by('-count'))
     resolved=sum(counts.get(k,0) for k in FINISHED)
+    terminal_failed=batch.items.filter(status='failed',attempts__gte=3*(F('retry_round')+1)).count()
     next_due=batch.items.filter(status__in=('pending','failed'),attempts__lt=3*(F('retry_round')+1),retry_at__isnull=False).aggregate(value=Min('retry_at'))['value']
     return {'batch_id':str(batch.pk),'archive':batch.archive_name,'archive_sha256':batch.archive_sha256,
-        'scope':batch.scope,'status':batch.status,'total':batch.total,'counts':counts,'resolved':resolved,
+        'scope':batch.scope,'status':batch.status,'total':batch.total,'counts':counts,'resolved':resolved,'terminal_failed':terminal_failed,
         'resolved_percent':round(resolved*100/batch.total,2) if batch.total else 100,
         'elapsed_seconds':round(batch.elapsed_ms/1000,3),'errors':errors,'next_retry_at':next_due.isoformat() if next_due else None,
         **{key:value or 0 for key,value in totals.items()}}
