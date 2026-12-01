@@ -13,8 +13,10 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def restore_binding(user, records, rating, curations=MISSING):
-    return {'user': user.pk, 'file': fingerprint([records, rating, {'omitted': True} if curations is MISSING else curations]), 'state': fingerprint([
+def restore_binding(user, records, rating, curations=MISSING, creator_follows=MISSING):
+    from recommendations.creator_follows import export_backup, version
+    return {'user': user.pk, 'file': fingerprint([records, rating, {'omitted': True} if curations is MISSING else curations,
+        {'omitted': True} if creator_follows is MISSING else creator_follows]), 'state': fingerprint([
         list(UserAnimeRecord.objects.filter(user=user).order_by('pk').values()),
         list(UserAnimeTag.objects.filter(record__user=user).order_by('pk').values()),
         list(UserProfile.objects.filter(user=user).values('rating_preferences', 'rating_revision')),
@@ -23,10 +25,11 @@ def restore_binding(user, records, rating, curations=MISSING):
         list(CurationLibrary.objects.filter(user=user).values()),
         list(CurationList.objects.filter(library__user=user).order_by('pk').values()),
         list(CurationEntry.objects.filter(collection__library__user=user).order_by('pk').values()),
+        version(user), export_backup(user),
     ])}
 
 
-def restore_preview(user, records, rating, curations=MISSING):
+def restore_preview(user, records, rating, curations=MISSING, creator_follows=MISSING):
     existing = list(UserAnimeRecord.objects.filter(user=user).select_related('anime').prefetch_related('watch_events', 'watch_rounds', 'watch_plan'))
     matched = set()
     summary = {'incoming_count': len(records), 'with_history': 0, 'events_in_file': 0,
@@ -66,12 +69,14 @@ def restore_preview(user, records, rating, curations=MISSING):
     summary['removed_titles'] = [row.effective_anime_metadata()['chinese_title'] for row in removed[:20]]
     from .curations import restore_impact
     summary['curations'] = restore_impact(user, records, curations)
-    summary['token'] = signing.dumps(restore_binding(user, records, rating, curations), salt='journal-restore-a3', compress=True)
+    from recommendations.creator_follows import restore_impact as follow_impact
+    summary['creator_follows'] = follow_impact(user, creator_follows)
+    summary['token'] = signing.dumps(restore_binding(user, records, rating, curations, creator_follows), salt='journal-restore-a3', compress=True)
     return summary
 
 
-def valid_restore_token(token, user, records, rating, curations=MISSING):
+def valid_restore_token(token, user, records, rating, curations=MISSING, creator_follows=MISSING):
     try:
-        return signing.loads(token, salt='journal-restore-a3', max_age=600) == restore_binding(user, records, rating, curations)
+        return signing.loads(token, salt='journal-restore-a3', max_age=600) == restore_binding(user, records, rating, curations, creator_follows)
     except signing.BadSignature:
         return False

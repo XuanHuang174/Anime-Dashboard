@@ -29,6 +29,7 @@ export function validJsonPage(data,{page=1,kind='all'}={}) {
   const allowed=['new','changed','unchanged','needs_review','removed']
   const impactKeys=['incoming_count','with_history','events_in_file','rounds_in_file','preserved_history','new_baselines','replaced_history','removed_count','removed_history_events','plans_in_file','preserved_plans','cleared_plans','replaced_plans','removed_plans']
   const curationKeys=['lists_in_file','added_lists','replaced_lists','removed_lists','preserved_lists','entries','linked_entries','unavailable_entries']
+  const follows=data?.restore?.creator_follows
   return Boolean(data?.contract_version===CONTRACT&&data.source==='json'&&hash(data.file_digest)&&hash(data.snapshot)
     && countsValid(data.counts,allowed)&&data.page===page&&data.page_size===20&&natural(data.count)
     && data.count===(kind==='all'?sum(data.counts):(data.counts[kind]||0))&&Array.isArray(data.items)
@@ -36,6 +37,7 @@ export function validJsonPage(data,{page=1,kind='all'}={}) {
     && impactKeys.every(k=>natural(data.restore[k]))&&data.restore.removed_count===(data.counts.removed||0)
     && data.restore.incoming_count===sum(data.counts)-(data.counts.removed||0)
     && ['preserve','replace'].includes(data.restore.curations?.mode)&&curationKeys.every(k=>natural(data.restore.curations[k]))
+    && (follows===undefined||follows&&['preserve','replace'].includes(follows.mode)&&['preserved','incoming','added','removed','changed'].every(k=>natural(follows[k])))
     && data.items.every(row=>allowed.includes(row.kind)&&(kind==='all'||row.kind===kind)&&typeof row.title==='string'&&Array.isArray(row.fields)
       && row.fields.every(f=>Object.hasOwn(FIELD_LABELS,f.field)&&typeof f.changed==='boolean'&&['replace','clear','preserve_if_uniquely_matched'].includes(f.effect))))
 }

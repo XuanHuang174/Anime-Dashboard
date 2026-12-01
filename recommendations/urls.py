@@ -19,8 +19,13 @@ from .exploration_views import SeriesExplorationListView, SeriesExplorationConte
 from .series_reminder_views import SeriesRemindersView, SeriesReminderPresentationView
 from .credits_views import (CreditsSearchView, CreditsSummaryView, CreditsRecordView, CreditsEntityView,
                            CreditsWorksView, CreditsDetailView, CreditsWantView)
+from .creator_views import CreatorProfileView, CreatorFollowCreateView, PrivateCreatorFollowView
 
 urlpatterns = [
+    path('creators/follows/', PrivateCreatorFollowView.as_view(), name='creator-follows'),
+    path('creators/follows/<str:kind>/<int:person_id>/', PrivateCreatorFollowView.as_view(), name='creator-follow'),
+    path('credits/entities/<str:kind>/<int:person_id>/profile/', CreatorProfileView.as_view(), name='creator-profile'),
+    path('credits/entities/<str:kind>/<int:person_id>/follow/', CreatorFollowCreateView.as_view(), name='creator-follow-create'),
     path('identities/manage/', RecommendationIdentityManagementView.as_view(), name='identity-management'),
     path('credits/search/', CreditsSearchView.as_view(), name='credits-search'),
     path('credits/subjects/<int:bangumi_id>/', CreditsSummaryView.as_view(), name='credits-summary'),

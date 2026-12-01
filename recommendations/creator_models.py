@@ -1,0 +1,49 @@
+"""Stable public identities and independent, owner-only creator follows."""
+from django.conf import settings
+from django.db import models
+
+
+class CreatorProfile(models.Model):
+    person_id = models.PositiveIntegerField(primary_key=True)
+    person_type = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=500)
+    aliases = models.JSONField(default=list)
+    careers = models.JSONField(default=list)
+    biography = models.TextField(blank=True)
+    image_name = models.CharField(max_length=500, blank=True)
+    image_source_url = models.URLField(max_length=1000, blank=True)
+    source_reference = models.URLField(max_length=500)
+    source_at = models.DateTimeField()
+    source_digest = models.CharField(max_length=64)
+    revision = models.PositiveBigIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(person_id__gt=0, person_id__lte=2147483647), name='creator_profile_id'),
+            models.CheckConstraint(condition=models.Q(person_type__in=(1, 2)), name='creator_profile_type'),
+        ]
+
+
+class CreatorFollowState(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    revision = models.PositiveBigIntegerField(default=0)
+
+
+class CreatorFollow(models.Model):
+    # Deliberately no FK to mutable public profiles or immutable Credits snapshots.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='creator_follows')
+    kind = models.CharField(max_length=12, choices=(('voice_actor', '声优'), ('studio', '动画制作公司')))
+    person_id = models.PositiveIntegerField()
+    note = models.TextField(blank=True, max_length=2000)
+    pinned = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-pinned', '-created_at', '-pk')
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'kind', 'person_id'), name='creator_follow_once'),
+            models.CheckConstraint(condition=models.Q(kind__in=('voice_actor', 'studio')), name='creator_follow_kind'),
+            models.CheckConstraint(condition=models.Q(person_id__gt=0, person_id__lte=2147483647), name='creator_follow_id'),
+        ]

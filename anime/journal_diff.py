@@ -32,10 +32,12 @@ def restore_diff(request):
         try: validate_rating_preferences(rating)
         except DjangoValidationError as error: raise ValidationError(error.messages) from None
     backup=curations.validate_backup(payload.get('curations',curations.MISSING) if isinstance(payload,dict) else curations.MISSING,records)
+    from recommendations import creator_follows
+    follow_backup=creator_follows.validate_backup(payload.get('creator_follows',curations.MISSING) if isinstance(payload,dict) else curations.MISSING)
     with transaction.atomic():
         curations.lock_owner(request.user)
         existing=list(UserAnimeRecord.objects.filter(user=request.user).select_related('anime').prefetch_related('watch_rounds','watch_events','watch_plan'))
-        impacts=restore_preview(request.user,records,rating,backup)
+        impacts=restore_preview(request.user,records,rating,backup,follow_backup)
         matched=set();items=[]
         for index,(row,key) in enumerate(zip(records,keys)):
             candidates=[r for r in existing if tuple(r.effective_anime_metadata()[k] for k in ('chinese_title','japanese_title','airing_period'))==key]
@@ -71,5 +73,5 @@ def restore_diff(request):
         from collections import Counter
         counts=dict(Counter(item['kind'] for item in items));selected=[item for item in items if kind=='all' or item['kind']==kind]
         return {'contract_version':CONTRACT,'source':'json','file_digest':digest(records),
-            'snapshot':digest(restore_binding(request.user,records,rating,backup)),
+            'snapshot':digest(restore_binding(request.user,records,rating,backup,follow_backup)),
             'restore':impacts,'counts':counts,'page':page,'page_size':20,'count':len(selected),'items':selected[(page-1)*20:page*20]}

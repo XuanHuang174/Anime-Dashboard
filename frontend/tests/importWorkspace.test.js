@@ -19,6 +19,13 @@ test('source and JSON pages reject incomplete or inconsistent summaries',()=>{
   const curations=Object.fromEntries(['lists_in_file','added_lists','replaced_lists','removed_lists','preserved_lists','entries','linked_entries','unavailable_entries'].map(k=>[k,0]))
   const json={contract_version:CONTRACT,source:'json',snapshot:'a'.repeat(64),file_digest:'b'.repeat(64),restore:{...restore,curations:{mode:'preserve',...curations},token:'proof',incoming_count:0,removed_count:1},page:1,page_size:20,count:1,counts:{removed:1},items:[{kind:'removed',title:'将移除',fields:[]}]}
   assert.equal(validJsonPage(json),true);assert.equal(validJsonPage({...json,snapshot:undefined}),false)
+  const withFollows=structuredClone(json)
+  withFollows.restore.creator_follows={mode:'replace',preserved:0,incoming:1,added:1,removed:2,changed:0}
+  assert.equal(validJsonPage(withFollows),true)
+  for(const bad of [null,{mode:'unknown'},{mode:'replace',preserved:0,incoming:1,added:1,removed:-1,changed:0}]) {
+    withFollows.restore.creator_follows=bad
+    assert.equal(validJsonPage(withFollows),false)
+  }
   const partial=structuredClone(json);delete partial.restore.removed_history_events;assert.equal(validJsonPage(partial),false)
   assert.equal(validPlan({...plan(),status:'ready',cursor:0}),false)
 })

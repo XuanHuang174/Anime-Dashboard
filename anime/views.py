@@ -1891,6 +1891,7 @@ class UserJournalExportView(APIView):
     @transaction.atomic
     def get(self, request):
         from . import curations
+        from recommendations import creator_follows
         curations.lock_owner(request.user)
         records = (
             UserAnimeRecord.objects.filter(user=request.user)
@@ -1963,6 +1964,7 @@ class UserJournalExportView(APIView):
             "exported_at": timezone.now().isoformat(),
             "records": exported_records,
             'curations': curations.export_backup(request.user, record_refs),
+            'creator_follows': creator_follows.export_backup(request.user),
         }
         content = json.dumps(payload, ensure_ascii=False, indent=2)
         filename = timezone.localdate().strftime("anime-journal-%Y%m%d.json")
@@ -2044,6 +2046,8 @@ class UserJournalImportView(APIView):
         validated_records = serializer.validated_data
         from . import curations
         curation_backup = curations.validate_backup(payload.get('curations', curations.MISSING) if isinstance(payload, dict) else curations.MISSING, validated_records)
+        from recommendations import creator_follows
+        follow_backup = creator_follows.validate_backup(payload.get('creator_follows', curations.MISSING) if isinstance(payload, dict) else curations.MISSING)
 
         anime_keys = [
             (
@@ -2068,11 +2072,11 @@ class UserJournalImportView(APIView):
                 from .watch_plans import lock_queue, plan_data, restore_plan, bump
                 plan_queue = lock_queue(request.user.pk)
                 if request.query_params.get('preview') == 'true':
-                    return Response(restore_preview(request.user, validated_records, imported_rating, curation_backup), headers={'Cache-Control': 'private, no-store'})
+                    return Response(restore_preview(request.user, validated_records, imported_rating, curation_backup, follow_backup), headers={'Cache-Control': 'private, no-store'})
                 confirmation = request.data.get('confirmation_token') if hasattr(request.data, 'get') else None
                 if request.query_params.get('confirm') == 'true' and not confirmation:
                     raise DRFValidationError('请先预览恢复影响并确认。')
-                if confirmation and not valid_restore_token(confirmation, request.user, validated_records, imported_rating, curation_backup):
+                if confirmation and not valid_restore_token(confirmation, request.user, validated_records, imported_rating, curation_backup, follow_backup):
                     return Response({'detail': '手账或文件已变化，或确认已过期。请重新预览后再恢复。'}, status=409)
                 curation_restore = curations.prepare_restore(request.user, validated_records, curation_backup)
                 # Whole restore rebuilds private row IDs. Invalidate any old
@@ -2185,6 +2189,7 @@ class UserJournalImportView(APIView):
                     UserAnimeRecord.objects.filter(user=request.user).delete()
                     UserAnimeRecord.objects.bulk_create(replacement_records)
                     curations.apply_restore(request.user, curation_restore, replacement_records, curation_backup is not curations.MISSING)
+                    creator_follows.apply_restore(request.user, follow_backup)
                     for restored in replacement_records:
                         supplied, previous = histories_by_anime_id[restored.anime_id]
                         if supplied is not None:
