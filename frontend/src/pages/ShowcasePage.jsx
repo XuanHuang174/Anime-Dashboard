@@ -2,7 +2,7 @@ import { RatingPreferencesContext } from '../components/PersonalScore.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import api from '../api/api.js'
 import AnimeGrid from '../components/AnimeGrid.jsx'
 import AnimeList from '../components/AnimeList.jsx'
@@ -16,7 +16,6 @@ import {
   PriorityNotice,
 } from '../components/RecordPaginationControls.jsx'
 import StatsSummary from '../components/StatsSummary.jsx'
-import animeData from '../data/animeData.js'
 import { matchesCustomQuickFilter as matchesShowcaseQuickFilter } from '../utils/quickFilter.js'
 import { loadCompleteQuickFilters } from '../utils/quickFilterOrder.js'
 import { comparePeriod } from '../utils/animeDisplay.js'
@@ -38,10 +37,15 @@ function ShowcasePage() {
   const [isControlsEntranceComplete, setIsControlsEntranceComplete] = useState(skipInitialEntrance)
   const [isRecordsReady, setIsRecordsReady] = useState(skipInitialEntrance)
   const navigate = useNavigate()
-  const [db, setDb] = useState(() => animeData.map((item) => ({ ...item })))
+  const location = useLocation()
+  const initialParams = new URLSearchParams(location.search)
+  const [db, setDb] = useState([])
+  const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [detailError, setDetailError] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => (initialParams.get('search') || '').slice(0, 120))
   const [tagFilter, setTagFilter] = useState('all')
   const [yearFilter, setYearFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -49,16 +53,16 @@ function ShowcasePage() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [view, setView] = useState('list')
   const [showcaseQuickFilters, setShowcaseQuickFilters] = useState([])
-  const [activeCustomFilterId, setActiveCustomFilterId] = useState(null)
+  const [activeCustomFilterId, setActiveCustomFilterId] = useState(() => /^\d+$/.test(initialParams.get('quick_filter') || '') ? Number(initialParams.get('quick_filter')) : null)
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState('all')
+  const [pageSize, setPageSize] = useState(() => ['12', '24', '48', '96'].includes(initialParams.get('page_size')) ? initialParams.get('page_size') : initialParams.size ? '24' : 'all')
   const [showcaseTotal, setShowcaseTotal] = useState(null)
   const [hasNextPage, setHasNextPage] = useState(false)
   const [hasPreviousPage, setHasPreviousPage] = useState(false)
   const [isShowcaseLoading, setIsShowcaseLoading] = useState(false)
   const [statsData, setStatsData] = useState(null)
   const [filterOptions, setFilterOptions] = useState({ tags: [], years: [] })
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => (initialParams.get('search') || '').slice(0, 120).trim())
   const [lastLoadedPage, setLastLoadedPage] = useState(0)
   const shouldScrollAfterPageChange = useRef(false)
   const paginatedFilterKey = pageSize === 'all'
@@ -71,6 +75,29 @@ function ShowcasePage() {
   useEffect(() => {
     if (window.innerWidth < 768) setView('grid')
   }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const search = (params.get('search') || '').slice(0, 120)
+    setSearchQuery(search)
+    setDebouncedSearchQuery(search.trim())
+    setActiveCustomFilterId(/^\d+$/.test(params.get('quick_filter') || '') ? Number(params.get('quick_filter')) : null)
+    if (params.has('search') || params.has('quick_filter')) setPageSize('24')
+  }, [location.search])
+
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('record')
+    setDetailError('')
+    setSelectedItem(null)
+    setIsModalOpen(false)
+    if (!id) return undefined
+    if (!/^[1-9]\d{0,9}$/.test(id)) { setDetailError('这份公开记录链接不完整，请从列表重新选择。'); return undefined }
+    const controller = new AbortController()
+    api.get(`showcase/${id}/`, { signal: controller.signal, optionalAuth: true }).then(response => {
+      if (!controller.signal.aborted) { setSelectedItem(mapRecordToAnimeItem(response.data)); setIsModalOpen(true) }
+    }).catch(() => { if (!controller.signal.aborted) setDetailError('这份记录暂时无法读取，可能已调整公开状态。你仍可浏览其他公开记录。') })
+    return () => controller.abort()
+  }, [location.search])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 300)
@@ -88,6 +115,7 @@ function ShowcasePage() {
 
     const loadPublicShowcase = async () => {
       setIsShowcaseLoading(true)
+      setLoadError('')
       const requestParams = {
         page: currentPage,
         page_size: pageSize,
@@ -116,6 +144,10 @@ function ShowcasePage() {
         setHasNextPage(!Array.isArray(payload) && Boolean(payload.next))
         setHasPreviousPage(!Array.isArray(payload) && Boolean(payload.previous))
         setLastLoadedPage(currentPage)
+      } else {
+        setDb([])
+        setShowcaseTotal(null)
+        setLoadError('公开记录暂时未能读取，请重试。')
       }
       setIsShowcaseLoading(false)
     }
@@ -125,7 +157,7 @@ function ShowcasePage() {
       isMounted = false
       controller.abort()
     }
-  }, [currentPage, pageSize, paginatedFilterKey])
+  }, [currentPage, pageSize, paginatedFilterKey, loadAttempt])
 
   // Shared metadata is stable across pagination/filter changes. Refresh it
   // when entering the page, rather than repeating all three reads per page.
@@ -256,6 +288,11 @@ function ShowcasePage() {
   const closeModal = () => {
     setIsModalOpen(false)
     setSelectedItem(null)
+    const params = new URLSearchParams(location.search)
+    if (params.has('record')) {
+      params.delete('record')
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true })
+    }
   }
 
   const handleGetStarted = () => navigate('/dashboard')
@@ -388,6 +425,8 @@ function ShowcasePage() {
 
       <div className="relative z-20 mx-auto -mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
         <StatsSummary db={db} statsData={statsData} theme="memphis" />
+        {detailError && <p className="public-home-link-notice" role="status">{detailError}</p>}
+        {loadError && <div className="public-home-section-state" role="status">{loadError}<button type="button" onClick={() => setLoadAttempt(value => value + 1)}>重新读取</button></div>}
         {!isContentReady && (
           <div className="memphis-content-gate mb-7 border-4 border-black bg-white px-5 py-4 text-center text-sm font-black shadow-[7px_7px_0_0_#4ecdc4]">
             <i className="fa-solid fa-bolt mr-2 text-[#ff6b6b]"></i>
@@ -458,7 +497,7 @@ function ShowcasePage() {
           <AnimeGrid items={filteredAnime} onOpenDetail={handleOpenDetail} theme="memphis" />
         )}
 
-        {isRecordsReady && filteredAnime.length === 0 && (
+        {isRecordsReady && !isShowcaseLoading && !loadError && filteredAnime.length === 0 && (
           <div id="noResults" className="relative overflow-hidden border-4 border-black bg-white px-5 py-14 text-center shadow-[9px_9px_0_#ff6b6b]">
             <span className="absolute -left-7 -top-7 h-20 w-20 rotate-12 border-4 border-black bg-[#4ecdc4]" aria-hidden="true"></span>
             <span className="absolute -bottom-8 -right-5 h-20 w-20 rounded-full border-4 border-black bg-[#ff8fab]" aria-hidden="true"></span>

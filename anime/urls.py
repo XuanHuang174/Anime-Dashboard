@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .resource_search import AnimeResourceSearchView
+from .home_views import HomeSectionView
 from .rate_limit_views import RateLimitStatusView
 from .journal_poster_views import JournalPosterCollectionView, JournalPosterPreviewView, JournalPosterRunView
 from .tag_cleanup import TagCleanupViewSet
@@ -204,5 +205,8 @@ urlpatterns = [
     path('import-plans/<uuid:plan_id>/undo/', ImportPlanUndoView.as_view()),
     path('import-plans/<uuid:plan_id>/report/', ImportPlanReportView.as_view()),
     path("showcase-profile/", PublicShowcaseProfileView.as_view(), name="showcase-profile"),
+    path('home/selection/', HomeSectionView.as_view(), {'section': 'selection'}, name='home-selection'),
+    path('home/records/', HomeSectionView.as_view(), {'section': 'records'}, name='home-records'),
+    path('home/featured/', HomeSectionView.as_view(), {'section': 'featured'}, name='home-featured'),
     *router.urls,
 ]

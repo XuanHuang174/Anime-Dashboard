@@ -3,7 +3,7 @@ import { ratingForScore, RATING_COLORS } from '../utils/ratingPreferences.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
 import usePublicReturn from '../hooks/usePublicReturn.js'
 import BackToTop from '../components/BackToTop.jsx'
@@ -30,6 +30,9 @@ const FEATURED_CHARACTER_URL = '/renako.png'
 function FeaturedColumn() {
   const returnTarget = usePublicReturn()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const entryId = searchParams.get('entry')
+  const [entryError, setEntryError] = useState('')
   const pageRef = useRef(null)
   const cardsRef = useRef(null)
   const hasAnimatedCards = useRef(false)
@@ -46,6 +49,27 @@ function FeaturedColumn() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [featuredQuickFilters, setFeaturedQuickFilters] = useState([])
   const [activeCustomFilterId, setActiveCustomFilterId] = useState(null)
+
+  useEffect(() => {
+    setEntryError('')
+    setSelectedItem(null)
+    if (!entryId) return undefined
+    if (!/^[1-9]\d{0,9}$/.test(entryId)) { setEntryError('这份推荐链接不完整，请从列表重新选择。'); return undefined }
+    const controller = new AbortController()
+    api.get(`featured/${entryId}/`, { signal: controller.signal, optionalAuth: true }).then(response => {
+      if (!controller.signal.aborted) setSelectedItem(mapFeaturedSubmission(response.data))
+    }).catch(() => { if (!controller.signal.aborted) setEntryError('这份推荐暂时无法读取，可能已经撤下。你仍可浏览其他精选内容。') })
+    return () => controller.abort()
+  }, [entryId])
+
+  const closeDetail = () => {
+    setSelectedItem(null)
+    if (entryId) {
+      const params = new URLSearchParams(searchParams)
+      params.delete('entry')
+      setSearchParams(params, { replace: true })
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -289,6 +313,7 @@ function FeaturedColumn() {
       ref={pageRef}
       className="memphis-public memphis-featured relative min-h-screen overflow-hidden bg-[#fff5ee] pb-10 text-black"
     >
+      {entryError && <p className="public-home-link-notice" role="status">{entryError}</p>}
       <div className="memphis-grid-texture pointer-events-none absolute inset-0" aria-hidden="true" />
 
       <header className="featured-column-header relative z-10 overflow-visible border-b-4 border-black">
@@ -483,7 +508,7 @@ function FeaturedColumn() {
 
       <DetailModal
         selectedItem={selectedItem}
-        closeModal={() => setSelectedItem(null)}
+        closeModal={closeDetail}
       />
       <BackToTop isModalOpen={Boolean(selectedItem)} theme="memphis" />
     </main>

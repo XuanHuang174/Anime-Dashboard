@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import SiteArtwork from '../components/SiteArtwork.jsx'
+import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
+import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../components/HomePublicContent.jsx'
 
 gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
@@ -19,6 +21,9 @@ const explorationEntries = [
 export default function HomePage() {
   const root = useRef(null)
   const { authenticated, checking } = usePublicSession()
+  const selection = usePublicHomeSection('selection')
+  const avatar = selection.data?.owner?.avatar
+  const [failedAvatar, setFailedAvatar] = useState('')
 
   useGSAP(() => {
     const returning = hasPlayedEntrance
@@ -54,7 +59,7 @@ export default function HomePage() {
           <span className="public-home-kicker" data-home-motion="title">个人手账 / 动画探索</span>
           <h1 id="home-title"><span className="public-home-blackline" data-home-motion="title">从喜欢的动画，</span><br /><span className="public-home-paperline" data-home-motion="title">翻开自己的</span><br /><span className="public-home-lastline" data-home-motion="title">下一页<span className="public-home-stop">。</span></span></h1>
           <p data-home-motion="title">沿着故事、题材与创作者，<br />发现下一部，也留下这一刻。</p>
-          <Link className="public-home-action" to={SHOWCASE_PATH} data-home-motion="title">翻看主理人手账 <span aria-hidden="true">↗</span></Link>
+          <Link className="public-home-action" to={SHOWCASE_PATH} data-home-motion="title">翻看站长的手账 <span aria-hidden="true">↗</span></Link>
         </div>
         <div className="public-home-art-scene" aria-hidden="true" data-home-motion="art">
           <div className="public-home-ring" /><div className="public-home-halftone" /><div className="public-home-art-star" />
@@ -74,6 +79,8 @@ export default function HomePage() {
         <div className="public-home-ticket-action"><Link className="public-home-action" to="/dashboard">{authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span></Link></div>
       </aside>
     </div>
+    <HomeSearch />
+    <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
       <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><p>四条线索，接着翻 ↓</p></div>
       <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path} key={entry.path} aria-label={entry.title} data-home-motion="index">
@@ -82,16 +89,18 @@ export default function HomePage() {
         {!authenticated && !checking && <small>登录后探索</small>}
       </Link>)}</div>
     </section>
+    <HomeRecords selection={selection.data?.selection} preferences={selection.data?.owner?.rating_preferences} />
     <section className="public-home-section public-home-public" aria-labelledby="home-read-title">
       <div className="public-home-section-title"><h2 id="home-read-title">别人的一页，也许正合你意。</h2><p>PUBLIC PAGES ↗</p></div>
       <div className="public-home-reading-grid">
-        <Link to={SHOWCASE_PATH} className="public-home-feature"><span className="public-home-label">主理人的公开记录</span><h3>把看过的故事，<br />写成有温度的手账。</h3><div><span>作品 · 评分 · 观看感受</span><b>翻看完整手账 ↗</b></div><i className="public-home-feature-ring" aria-hidden="true" /></Link>
+        <Link to={SHOWCASE_PATH} className="public-home-feature"><span className="public-home-label">站长的公开记录</span><h3>把看过的故事，<br />写成有温度的手账。</h3><div><span>作品 · 评分 · 观看感受</span><b>翻看完整手账 ↗</b></div><span className="public-home-feature-ring">{avatar && avatar !== failedAvatar ? <img src={avatar} alt="XHcode 的头像" loading="lazy" onError={() => setFailedAvatar(avatar)} /> : <span aria-label="XHcode">XH</span>}</span></Link>
         <div className="public-home-public-links">
           <Link to="/featured"><span className="public-home-link-mark" aria-hidden="true">READ</span><div><span>精选专栏</span><h3>读一段推荐，遇见一部动画。</h3></div><b aria-hidden="true">↗</b></Link>
           <Link to="/universe"><span className="public-home-link-mark" aria-hidden="true">MEET</span><div><span>番剧共创宇宙</span><h3>也翻一翻，更多人的喜欢。</h3></div><b aria-hidden="true">↗</b></Link>
         </div>
       </div>
     </section>
+    <HomeFeatured />
     <div className="public-home-ribbon"><span>把喜欢留在这里。</span><span aria-hidden="true">YOUR NEXT PAGE STARTS HERE ↗</span></div>
     <p className="public-home-credit">首页插画：X / @yng_hoti</p>
   </main>

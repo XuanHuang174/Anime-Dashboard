@@ -23,8 +23,17 @@ const calls = []
 let profileUnauthorized = false
 let failArtwork = false
 let failLocalArtwork = false
+let failingHomeSection = ''
+let emptyHome = false
+let revokedHomeRecord = false
 const artworkManifest = JSON.parse(await readFile(new URL('../src/data/siteArtwork.json', import.meta.url), 'utf8'))
 const artworkFiles = Object.values(artworkManifest).flatMap(image => image.variants)
+const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anime_id: 901 + index,
+  title: index === 0 ? 'A1 合成公开作品' : `A2 合成公开记录 ${index}`, original: `Synthetic ${index}`,
+  period: '2026-10', cover: origin + artworkManifest.home.variants[0].fallback, score: '9.2', status: '看过',
+  tags: ['日常'], excerpt: '这是仅用于本机验收的公开感想，验证摘要与完整记录的衔接。', href: `/showcase?record=${71 + index}&page_size=24` }))
+const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
+  poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
 await context.route('**/*', async route => {
   const url = new URL(route.request().url())
@@ -40,8 +49,17 @@ await context.route('**/*', async route => {
   if (!url.pathname.startsWith('/api/')) return route.continue()
   const path = url.pathname.slice(5)
   calls.push({ path, method: route.request().method(), query: url.search })
+  if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'token/') data = { access: token, refresh: 'synthetic-refresh' }
+  if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
+    selection: emptyHome ? null : { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
+  else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
+  else if (path === 'showcase-filters/') data = { results: [{ id: 99, name: '日常里的喜欢', tags: ['日常'], match_mode: 'any', sort_order: 0, watch_statuses: [], score_state: 'any', review_state: 'any' }], count: 1, next: null }
+  else if (path === 'home/featured/') data = { results: emptyHome ? [] : [{ id: 301, title: featured.chinese_title, cover: featured.poster_url, excerpt: featured.review, href: '/featured?entry=301' }] }
+  else if (path === 'showcase/71/') { status = revokedHomeRecord ? 404 : 200; data = revokedHomeRecord ? { detail: '本机合成已撤下记录' } : records[0] }
+  else if (path === 'featured/') data = { results: [featured], count: 1, next: null }
+  else if (path === 'featured/301/') data = featured
+  else if (path === 'token/') data = { access: token, refresh: 'synthetic-refresh' }
   else if (path === 'token/refresh/') { status = 401; data = { detail: '合成过期会话' } }
   else if (path === 'user/profile/') {
     status = profileUnauthorized ? 401 : 200
@@ -84,7 +102,7 @@ try {
     await page.screenshot({ path: fileURLToPath(new URL(`home-${width}.png`, output)), fullPage: true })
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.getByRole('link', { name: '翻看主理人手账', exact: true }).click()
+  await page.getByRole('link', { name: '翻看站长的手账', exact: true }).click()
   await page.waitForURL(origin + '/showcase')
   await page.locator('.memphis-anime-list').waitFor()
   await page.locator('.memphis-anime-list').getByText('A1 合成公开作品', { exact: false }).first().waitFor()
@@ -132,7 +150,7 @@ try {
 
   const profileReads = () => calls.filter(call => call.path === 'user/profile/').length
   const before = profileReads()
-  await page.getByRole('link', { name: '翻看主理人手账', exact: true }).click()
+  await page.getByRole('link', { name: '翻看站长的手账', exact: true }).click()
   await page.locator('.memphis-anime-list').waitFor()
   await page.getByRole('link', { name: '精选专栏', exact: true }).last().click()
   await page.waitForURL(origin + '/featured')
@@ -171,7 +189,7 @@ try {
   await page.goto(origin + '/')
   await page.waitForTimeout(1100)
   check('gsap-entrance-clears-temporary-styles', await page.locator('[data-home-motion]').evaluateAll(elements => elements.length > 10 && elements.every(element => !element.style.opacity && !element.style.transform)))
-  await page.getByRole('link', { name: '翻看主理人手账', exact: true }).click()
+  await page.getByRole('link', { name: '翻看站长的手账', exact: true }).click()
   await page.waitForURL(origin + '/showcase')
   await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '首页', exact: true }).click()
   check('route-return-does-not-replay-hero-entrance', await page.locator('.public-home-art-scene').evaluate(element => !element.style.transform && !element.style.opacity))
@@ -185,12 +203,86 @@ try {
   failLocalArtwork = true
   await page.reload()
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.public-home-character')).visibility === 'hidden')
-  check('both-image-failures-keep-content-and-links-usable', await page.getByRole('link', { name: '翻看主理人手账', exact: true }).isVisible() && await page.locator('.public-home-ring').isVisible())
+  check('both-image-failures-keep-content-and-links-usable', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).isVisible() && await page.locator('.public-home-ring').isVisible())
   await page.emulateMedia({ reducedMotion: 'reduce' })
   failArtwork = false
   failLocalArtwork = false
   await page.reload()
   check('reduced-motion-starts-with-visible-unanimated-content', await page.locator('[data-home-motion]').evaluateAll(elements => elements.length > 10 && elements.every(element => !element.style.opacity && !element.style.transform)))
+
+  await page.locator('.public-home-feature-ring img').evaluate(image => image.decode())
+  check('a2-owner-avatar-comes-from-public-owner-profile', await page.getByRole('img', { name: 'XHcode 的头像' }).isVisible())
+  check('a2-owner-wording-is-consistent', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).count() === 1
+    && await page.getByText('站长的公开记录', { exact: true }).count() === 1
+    && await page.locator('.public-site-footer').getByRole('link', { name: '站长的手账', exact: true }).count() === 1)
+  await page.locator('.public-home-search input').fill('奇幻')
+  await page.getByRole('button', { name: '搜索公开记录', exact: true }).click()
+  await page.waitForURL(/\/showcase\?search=/)
+  await page.locator('.memphis-anime-list').getByText('A1 合成奇幻作品', { exact: false }).first().waitFor()
+  check('a2-public-search-preserves-explicit-scope-and-bounded-page', new URL(page.url()).searchParams.get('page_size') === '24'
+    && calls.some(call => call.path === 'showcase/' && new URLSearchParams(call.query).get('search') === '奇幻' && new URLSearchParams(call.query).get('page_size') === '24'))
+  await page.goto(origin + '/')
+  await page.getByRole('link', { name: '阅读A1 合成公开作品的公开记录', exact: true }).click()
+  await page.locator('#detailModal').waitFor()
+  check('a2-selected-record-opens-the-exact-public-detail', new URL(page.url()).searchParams.get('record') === '71' && await page.locator('#detailModal').getByText('A1 合成公开作品', { exact: false }).count() > 0)
+  await page.locator('#detailModal').getByRole('button', { name: /关闭/ }).last().click()
+  check('a2-closing-deep-linked-record-removes-only-record-intent', !new URL(page.url()).searchParams.has('record') && new URL(page.url()).searchParams.get('page_size') === '24')
+  await page.goto(origin + '/')
+  await page.getByRole('link', { name: /沿着这个主题翻一翻/ }).click()
+  await page.waitForURL(/quick_filter=99/)
+  await page.locator('.memphis-anime-list').waitFor()
+  check('a2-theme-opens-public-filter-with-pagination', calls.some(call => call.path === 'showcase/' && new URLSearchParams(call.query).get('quick_filter') === '99'))
+
+  await page.goto(origin + '/')
+  await page.locator('#home-records-title').scrollIntoViewIfNeeded()
+  await page.locator('.public-home-preview-grid .public-home-preview').first().waitFor()
+  check('a2-public-summaries-exclude-already-selected-records', await page.locator('.public-home-preview-grid .public-home-preview').count() === 3
+    && !(await page.locator('.public-home-preview-grid').textContent()).includes('A1 合成公开作品'))
+  await page.locator('#home-featured-title').scrollIntoViewIfNeeded()
+  await page.locator('.public-home-column-preview').first().waitFor()
+  await page.locator('.public-home-column-preview').first().click()
+  await page.locator('#detailModal').waitFor()
+  check('a2-featured-preview-opens-exact-reviewed-snapshot', new URL(page.url()).searchParams.get('entry') === '301')
+  await page.locator('#detailModal').getByRole('button', { name: /关闭/ }).last().click()
+  check('a2-featured-close-clears-detail-intent', !new URL(page.url()).searchParams.has('entry'))
+
+  failingHomeSection = 'records'
+  await page.goto(origin + '/')
+  await page.locator('#home-records-title').scrollIntoViewIfNeeded()
+  const recordsSection = page.locator('section[aria-labelledby="home-records-title"]')
+  await recordsSection.getByRole('button', { name: '重新读取' }).waitFor()
+  check('a2-single-section-failure-keeps-selection-usable', await page.getByRole('link', { name: /沿着这个主题翻一翻/ }).count() === 1)
+  failingHomeSection = ''
+  await recordsSection.getByRole('button', { name: '重新读取' }).click()
+  await recordsSection.locator('.public-home-preview').first().waitFor()
+  check('a2-section-retry-recovers-independently', await recordsSection.locator('.public-home-preview').count() === 3)
+  emptyHome = true
+  await page.reload()
+  await page.locator('#home-records-title').scrollIntoViewIfNeeded()
+  await page.getByText('站长还没有公开收录作品，之后再来翻一翻吧。', { exact: true }).waitFor()
+  check('a2-empty-public-data-shows-truthful-state-with-live-navigation', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).count() === 1)
+  emptyHome = false
+  revokedHomeRecord = true
+  await page.goto(origin + '/showcase?record=71&page_size=24')
+  await page.getByText(/这份记录暂时无法读取/).waitFor()
+  check('a2-withdrawn-detail-never-reuses-stale-preview', await page.locator('#detailModal').count() === 0)
+  revokedHomeRecord = false
+
+  const callStart = calls.length
+  await page.goto(origin + '/')
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.locator('#home-featured-title').scrollIntoViewIfNeeded()
+    await page.locator('.public-home-column-preview').first().waitFor()
+    check(`a2-rich-home-no-horizontal-overflow-${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    await page.screenshot({ path: fileURLToPath(new URL(`home-a2-${width}.png`, output)), fullPage: true })
+  }
+  check('a2-home-reads-only-three-bounded-public-modules', calls.slice(callStart).filter(call => call.path.startsWith('home/')).length === 3
+    && !calls.slice(callStart).some(call => /^(records\/|showcase\/|recommendations\/)/.test(call.path)))
+  await page.setViewportSize({ width: 3840, height: 3600 })
+  check('a2-zoomed-out-home-footer-reaches-viewport-bottom', await page.locator('.public-site-footer').evaluate(footer => footer.getBoundingClientRect().bottom >= innerHeight - 1))
+  check('a2-zoomed-out-home-background-fills-page', await page.evaluate(() => document.querySelector('.public-site-layout').getBoundingClientRect().height >= innerHeight))
+  await page.screenshot({ path: fileURLToPath(new URL('home-a2-tall-viewport.png', output)), fullPage: true })
   check('no-browser-runtime-errors', report.errors.length === 0)
   console.log(JSON.stringify({ result: 'passed', checks: report.checks.length }))
 } catch (error) {
