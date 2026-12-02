@@ -10,8 +10,6 @@ import P5PopArtwork from '../components/P5PopArtwork.jsx'
 
 gsap.registerPlugin(useGSAP)
 
-const UNIVERSE_CHARACTER_URL = '/koisinu.png'
-
 const CORE_STATS = [
   {
     key: 'completed_count',
@@ -281,7 +279,7 @@ function PublicUniverse() {
         <div className="universe-crash-right absolute inset-y-0 right-0 w-[46%] -skew-x-12 border-l-4 border-black bg-[#ff2f92]" aria-hidden="true" />
         <div className="universe-crash-right absolute right-[31%] top-9 h-16 w-16 rotate-12 border-4 border-black bg-white shadow-[5px_5px_0_#111]" aria-hidden="true" />
         <P5PopArtwork
-          src={UNIVERSE_CHARACTER_URL}
+          artwork="universe"
           alt="番剧共创宇宙波普人物立绘"
           eyebrow="X：@yng_hoti"
           className="universe-pop-art -bottom-7 right-[1.5%] h-[108%] w-[34%]"

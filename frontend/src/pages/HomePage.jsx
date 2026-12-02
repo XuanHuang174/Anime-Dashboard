@@ -4,15 +4,16 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
+import SiteArtwork from '../components/SiteArtwork.jsx'
 
 gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
 
 const explorationEntries = [
-  { path: '/recommendations/similar', icon: 'fa-shuffle', title: '从一部找相似', description: '沿着喜欢的故事，继续发现。' },
-  { path: '/recommendations/tags', icon: 'fa-tags', title: '按题材翻一翻', description: '从这次想看的题材出发。' },
-  { path: '/recommendations/credits', icon: 'fa-microphone', title: '人物与制作', description: '跟随熟悉的声音与创作团队。' },
-  { path: '/recommendations', icon: 'fa-star', title: '为我推荐', description: '让自己的手账成为选片线索。' },
+  { path: '/recommendations/similar', icon: 'fa-shuffle', label: 'STORY', title: '从一部找相似', lines: ['从一部', '找相似'], description: '沿着喜欢的故事，继续发现。', color: 'yellow' },
+  { path: '/recommendations/tags', icon: 'fa-tags', label: 'MOOD', title: '按题材翻一翻', lines: ['按题材', '翻一翻'], description: '今天的心情，适合哪种故事？' },
+  { path: '/recommendations/credits', icon: 'fa-microphone', label: 'CREATORS', title: '人物与制作', lines: ['跟着声音', '遇见创作'], description: '人物、声优与熟悉的团队。', color: 'teal' },
+  { path: '/recommendations', icon: 'fa-star', label: 'FOR YOU', title: '为我推荐', lines: ['把我的喜欢', '变成线索'], description: '用你的手账，找到下一部。' },
 ]
 
 export default function HomePage() {
@@ -20,48 +21,78 @@ export default function HomePage() {
   const { authenticated, checking } = usePublicSession()
 
   useGSAP(() => {
-    if (hasPlayedEntrance) return undefined
+    const returning = hasPlayedEntrance
     const media = gsap.matchMedia()
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from('.public-home-entrance', { y: 18, opacity: 0, duration: 0.45,
-        stagger: 0.055, ease: 'power2.out', clearProps: 'transform,opacity',
-        onComplete: () => { hasPlayedEntrance = true } })
+      if (returning) {
+        gsap.from('.public-home-personal', { y: 8, opacity: 0.85, duration: 0.18,
+          ease: 'power2.out', clearProps: 'transform,opacity' })
+        return
+      }
+      const stage = root.current
+      const select = selector => stage.querySelectorAll(selector)
+      const timeline = gsap.timeline({ onComplete: () => { hasPlayedEntrance = true } })
+      timeline.from(select('[data-home-motion="panel-left"]'), { xPercent: -12, opacity: 0.5, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' }, 0)
+        .from(select('[data-home-motion="panel-right"]'), { xPercent: 18, opacity: 0.5, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' }, 0.04)
+        .from(select('[data-home-motion="title"]'), { y: 24, rotation: -2, opacity: 0, duration: 0.48, stagger: 0.055, ease: 'back.out(1.45)', clearProps: 'transform,opacity' }, 0.1)
+        .from(select('[data-home-motion="art"]'), { y: 35, x: 28, scale: 0.83, rotation: 8, opacity: 0, duration: 0.68, ease: 'back.out(1.7)', clearProps: 'transform,opacity' }, 0.18)
+        .from(select('[data-home-motion="ticket"]'), { y: 32, rotation: 3, opacity: 0, duration: 0.5, ease: 'back.out(1.5)', clearProps: 'transform,opacity' }, 0.35)
+        .from(select('[data-home-motion="index"]'), { y: 25, opacity: 0, duration: 0.4, stagger: 0.045, ease: 'back.out(1.25)', clearProps: 'transform,opacity' }, 0.46)
     })
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) hasPlayedEntrance = true
     return () => media.revert()
   }, { scope: root })
 
   return <main className="public-home-page" ref={root}>
-    <div className="public-home-intro public-home-entrance"><span>翻开新的一页</span><p>发现喜欢的动画，写进自己的手账。</p></div>
+    <div className="public-home-intro"><span>ANIME × MY JOURNAL</span><p>今天，也有值得记下的喜欢。</p><i aria-hidden="true" /><small>翻开新的一页 ↙</small></div>
     <div className="public-home-opening">
-      <section className="public-home-hero public-home-entrance" aria-labelledby="home-title">
-        <span className="public-home-kicker">个人手账 / 动画探索</span>
-        <h1 id="home-title">从喜欢的动画，<br />翻开自己的下一页。</h1>
-        <p>读一段观看感受，沿着题材、系列与创作者探索，再把喜欢留下。</p>
-        <Link className="public-home-action" to={SHOWCASE_PATH}>翻看主理人手账 <span aria-hidden="true">→</span></Link>
-        <div className="public-home-stickers" aria-hidden="true"><span>记录</span><span>探索</span><span>我的喜欢</span></div>
+      <section className="public-home-hero" aria-labelledby="home-title">
+        <div className="public-home-color-left" data-home-motion="panel-left" aria-hidden="true" />
+        <div className="public-home-color-right" data-home-motion="panel-right" aria-hidden="true" />
+        <span className="public-home-hole is-top" aria-hidden="true" /><span className="public-home-hole is-bottom" aria-hidden="true" />
+        <div className="public-home-hero-copy">
+          <span className="public-home-kicker" data-home-motion="title">个人手账 / 动画探索</span>
+          <h1 id="home-title"><span className="public-home-blackline" data-home-motion="title">从喜欢的动画，</span><br /><span className="public-home-paperline" data-home-motion="title">翻开自己的</span><br /><span className="public-home-lastline" data-home-motion="title">下一页<span className="public-home-stop">。</span></span></h1>
+          <p data-home-motion="title">沿着故事、题材与创作者，<br />发现下一部，也留下这一刻。</p>
+          <Link className="public-home-action" to={SHOWCASE_PATH} data-home-motion="title">翻看主理人手账 <span aria-hidden="true">↗</span></Link>
+        </div>
+        <div className="public-home-art-scene" aria-hidden="true" data-home-motion="art">
+          <div className="public-home-ring" /><div className="public-home-halftone" /><div className="public-home-art-star" />
+          <SiteArtwork artwork="home" className="public-home-character" alt="" loading="eager" fetchPriority="high"
+            sizes="(max-width: 760px) 82vw, (max-width: 1328px) 46vw, 600px" />
+          <span className="public-home-art-caption">KEEP THE GOOD SCENES.</span><span className="public-home-sticker">喜欢，就记下来！</span>
+        </div>
+        <span className="public-home-side-label" aria-hidden="true">DISCOVER · WATCH · REMEMBER</span>
       </section>
-      <aside className={`public-home-personal public-home-entrance${authenticated ? ' is-member' : ''}`} aria-labelledby="home-journal-title" aria-busy={checking}>
-        <span className="public-home-kicker">{authenticated ? '仅自己可见 / 我的手账' : '你的个人手账'}</span>
-        <h2 id="home-journal-title">{authenticated ? <>下一页，<br />继续写你的喜欢。</> : <>把喜欢，<br />写成自己的记录。</>}</h2>
-        <p>{checking ? '正在确认登录状态…' : '记录、计划、回顾、片单与关注，都在你的手账里。'}</p>
-        <Link className="public-home-action" to="/dashboard">{authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span></Link>
+      <aside className={`public-home-personal${authenticated ? ' is-member' : ''}`} aria-labelledby="home-journal-title" aria-busy={checking} data-home-motion="ticket">
+        <span className="public-home-ticket-icon" aria-hidden="true"><i className="fa-solid fa-bookmark" /></span>
+        <div className="public-home-ticket-copy">
+          <span className="public-home-ticket-kicker">{authenticated ? 'MY PRIVATE PAGES / 仅自己可见' : 'START YOUR JOURNAL / 从这一页开始'}</span>
+          <h2 id="home-journal-title">{authenticated ? '下一页，继续写你的喜欢。' : '给每一份喜欢，留个位置。'}</h2>
+          <p>{checking ? '正在确认登录状态…' : authenticated ? '记录 · 观看计划 · 回顾 · 片单 · 关注' : '建立自己的手账，记录与管理都在这里。'}</p>
+        </div>
+        <div className="public-home-ticket-action"><Link className="public-home-action" to="/dashboard">{authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span></Link></div>
       </aside>
     </div>
-    <section className="public-home-section public-home-entrance" id="explore" aria-labelledby="home-explore-title">
-      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><p>四种探索方式</p></div>
-      <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className="public-home-explore" to={entry.path} key={entry.path}>
-        <i className={`fa-solid ${entry.icon}`} aria-hidden="true" /><h3>{entry.title}</h3><p>{entry.description}</p>
+    <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
+      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><p>四条线索，接着翻 ↓</p></div>
+      <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path} key={entry.path} aria-label={entry.title} data-home-motion="index">
+        <span className="public-home-index-top"><i className={`fa-solid ${entry.icon}`} aria-hidden="true" /><span>{entry.label}</span><b aria-hidden="true">↗</b></span>
+        <h3 aria-label={entry.title}>{entry.lines.map(line => <span key={line}>{line}</span>)}</h3><p>{entry.description}</p>
         {!authenticated && !checking && <small>登录后探索</small>}
       </Link>)}</div>
     </section>
-    <section className="public-home-section public-home-entrance" aria-labelledby="home-read-title">
-      <div className="public-home-section-title"><h2 id="home-read-title">翻一翻，更多人的喜欢</h2></div>
+    <section className="public-home-section public-home-public" aria-labelledby="home-read-title">
+      <div className="public-home-section-title"><h2 id="home-read-title">别人的一页，也许正合你意。</h2><p>PUBLIC PAGES ↗</p></div>
       <div className="public-home-reading-grid">
-        <Link to={SHOWCASE_PATH} className="public-home-reading"><span>主理人的公开记录</span><h3>从完整手账里，挑下一部想看的动画。</h3><p>浏览已公开收录的作品、个人评分与观看感想。</p><b>查看完整手账 →</b></Link>
-        <Link to="/featured" className="public-home-reading"><span>精选专栏</span><h3>读一段推荐，遇见一部动画。</h3><p>从已公开的推荐与评价中，找到新的观看视角。</p><b>浏览精选专栏 →</b></Link>
-        <Link to="/universe" className="public-home-reading"><span>番剧共创宇宙</span><h3>也翻一翻，别人的手账。</h3><p>查看其他用户选择公开的个人记录。</p><b>进入手账广场 →</b></Link>
+        <Link to={SHOWCASE_PATH} className="public-home-feature"><span className="public-home-label">主理人的公开记录</span><h3>把看过的故事，<br />写成有温度的手账。</h3><div><span>作品 · 评分 · 观看感受</span><b>翻看完整手账 ↗</b></div><i className="public-home-feature-ring" aria-hidden="true" /></Link>
+        <div className="public-home-public-links">
+          <Link to="/featured"><span className="public-home-link-mark" aria-hidden="true">READ</span><div><span>精选专栏</span><h3>读一段推荐，遇见一部动画。</h3></div><b aria-hidden="true">↗</b></Link>
+          <Link to="/universe"><span className="public-home-link-mark" aria-hidden="true">MEET</span><div><span>番剧共创宇宙</span><h3>也翻一翻，更多人的喜欢。</h3></div><b aria-hidden="true">↗</b></Link>
+        </div>
       </div>
     </section>
+    <div className="public-home-ribbon"><span>把喜欢留在这里。</span><span aria-hidden="true">YOUR NEXT PAGE STARTS HERE ↗</span></div>
+    <p className="public-home-credit">首页插画：X / @yng_hoti</p>
   </main>
 }

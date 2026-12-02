@@ -1,0 +1,62 @@
+{
+  "home": {
+    "width": 2048,
+    "height": 1988,
+    "sourceSha256": "6cf3513aac2f56b690cd40da3bf4cdf747fcec7d311a0e1d885e448332584680",
+    "credit": "X：@yng_hoti",
+    "original": "https://media.xh-anime.com/site-artwork/koisinu/6cf3513aac2f56b6/original.png",
+    "variants": [
+      {
+        "width": 480,
+        "bytes": 67960,
+        "sha256": "d91447b4e9ad507acc88fefe684dbdccb88de0074938acbe58823b6daac9db01",
+        "src": "https://media.xh-anime.com/site-artwork/koisinu/6cf3513aac2f56b6/480.webp",
+        "fallback": "/artwork/koisinu-6cf3513aac2f56b6-480.webp"
+      },
+      {
+        "width": 960,
+        "bytes": 165920,
+        "sha256": "5dab2b5623d3b6cce74e4c69e31b5e908bea87fd125ff46962c827487a7c7321",
+        "src": "https://media.xh-anime.com/site-artwork/koisinu/6cf3513aac2f56b6/960.webp",
+        "fallback": "/artwork/koisinu-6cf3513aac2f56b6-960.webp"
+      },
+      {
+        "width": 1440,
+        "bytes": 267786,
+        "sha256": "cfc3d1864611cd3a5aae7c23b534bf0096efbfec98693b0744831c44a8f06120",
+        "src": "https://media.xh-anime.com/site-artwork/koisinu/6cf3513aac2f56b6/1440.webp",
+        "fallback": "/artwork/koisinu-6cf3513aac2f56b6-1440.webp"
+      }
+    ]
+  },
+  "universe": {
+    "width": 2048,
+    "height": 1698,
+    "sourceSha256": "d8f51408e1f9884864db7389c2adafcfc5258fd75b9d62acc40c880bf865b78b",
+    "credit": "X：@yng_hoti",
+    "original": "https://media.xh-anime.com/site-artwork/iroha-kaguya/d8f51408e1f98848/original.png",
+    "variants": [
+      {
+        "width": 480,
+        "bytes": 70796,
+        "sha256": "efe6363d76ef4446a563f96f54f550ffe00c56712758f1647ded43946f8610ff",
+        "src": "https://media.xh-anime.com/site-artwork/iroha-kaguya/d8f51408e1f98848/480.webp",
+        "fallback": "/artwork/iroha-kaguya-d8f51408e1f98848-480.webp"
+      },
+      {
+        "width": 960,
+        "bytes": 178516,
+        "sha256": "785bcc11e7730e2433b242828f4e026a9b909d9026457c991cbfd4b05edf87a8",
+        "src": "https://media.xh-anime.com/site-artwork/iroha-kaguya/d8f51408e1f98848/960.webp",
+        "fallback": "/artwork/iroha-kaguya-d8f51408e1f98848-960.webp"
+      },
+      {
+        "width": 1440,
+        "bytes": 293760,
+        "sha256": "27c72147b7766ef605220020270156531f26ea441eb3b192753dcee6157599f6",
+        "src": "https://media.xh-anime.com/site-artwork/iroha-kaguya/d8f51408e1f98848/1440.webp",
+        "fallback": "/artwork/iroha-kaguya-d8f51408e1f98848-1440.webp"
+      }
+    ]
+  }
+}

@@ -34,6 +34,7 @@ local_settings.py
 # Local images used for manual avatar/upload testing
 /XuanHuang.png
 /usagi测试用.jpg
+/iroha-kaguya.png
 
 # ------------------------------
 # Environment variables / secrets
