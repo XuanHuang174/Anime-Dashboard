@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { PublicSessionContext, usePublicSession } from '../hooks/usePublicReturn.js'
 import { EXPLORE_PATH, SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import '../styles/public-site.css'
+import { beginHomeRestore, endHomeRestore, homePosition, lastHomePosition, rememberHome } from '../utils/homeScroll.js'
 
 export default function PublicSiteLayout() {
   const location = useLocation()
@@ -11,18 +12,51 @@ export default function PublicSiteLayout() {
   const exploring = location.pathname === '/' && location.hash === '#explore'
 
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (location.pathname === '/' && location.hash === '#explore') {
-        document.getElementById('explore')?.scrollIntoView({ block: 'start' })
-      } else if (navigationType !== 'POP') {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [location.pathname, location.hash, navigationType])
+    const preview = new URLSearchParams(location.search).get('home_preview') === '1'
+    const saved = !preview && location.pathname === '/' && (homePosition(location.key) || (location.state?.restoreHome ? lastHomePosition() : null))
+    const hashTarget = !saved && location.pathname === '/' && location.hash === '#explore'
+    if (!saved && !hashTarget) {
+      if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      return undefined
+    }
+    beginHomeRestore(location.key)
+    let frame, done = false
+    const finish = () => { done = true; endHomeRestore(location.key) }
+    const check = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (done || document.querySelector(saved ? '[data-home-loading="true"]' : '.public-home-page[data-home-loading="true"]')) return
+        if (hashTarget) document.getElementById('explore')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+        else {
+          const anchor = saved.anchor && document.getElementById(saved.anchor)
+          window.scrollTo({ top: anchor ? window.scrollY + anchor.getBoundingClientRect().top - saved.offset : saved.y, behavior: 'instant' })
+        }
+        finish()
+      })
+    }
+    const observer = new MutationObserver(check)
+    observer.observe(document.getElementById('public-content'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-home-loading'] })
+    const cancel = () => finish()
+    window.addEventListener('wheel', cancel, { passive: true })
+    window.addEventListener('touchstart', cancel, { passive: true })
+    check()
+    return () => { finish(); cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('wheel', cancel); window.removeEventListener('touchstart', cancel) }
+  }, [location.key, location.pathname, location.hash, navigationType])
+
+  useLayoutEffect(() => {
+    if (location.pathname !== '/' || new URLSearchParams(location.search).get('home_preview') === '1') return undefined
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    let frame
+    const save = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => rememberHome(location.key)) }
+    window.addEventListener('scroll', save, { passive: true })
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', save); window.history.scrollRestoration = previous }
+  }, [location.key, location.pathname, location.search])
 
   return <PublicSessionContext.Provider value={session}>
-    <div className="public-site-layout">
+    <div className="public-site-layout" onClickCapture={event => {
+      if (location.pathname === '/' && new URLSearchParams(location.search).get('home_preview') !== '1' && event.target.closest('a')) rememberHome(location.key, event.target.closest('section[aria-labelledby]'))
+    }}>
     <a className="public-site-skip" href="#public-content">跳到主要内容</a>
     <header className="public-site-nav">
       <div className="public-site-nav__inner">

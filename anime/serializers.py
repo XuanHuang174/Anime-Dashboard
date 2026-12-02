@@ -211,6 +211,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    can_manage_homepage = serializers.SerializerMethodField()
+
+    def get_can_manage_homepage(self, profile):
+        from .home_editorial import can_manage_homepage
+        return can_manage_homepage(profile.user)
+
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     avatar = serializers.ImageField(required=False, allow_null=True)
@@ -239,6 +245,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "public_status",
             "is_public",
             "is_push_enabled",
+            "can_manage_homepage",
         )
         read_only_fields = (
             "rating_preferences",
@@ -248,6 +255,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "max_featured_limit",
             "public_status",
             "is_public",
+            "can_manage_homepage",
         )
 
     def validate_avatar(self, avatar):

@@ -642,7 +642,7 @@ function Dashboard() {
   }
 
   const handleReturnHome = () => {
-    const run = () => navigate('/')
+    const run = () => navigate('/', { state: { restoreHome: true } })
     if (workspace === 'plans' && planWorkspaceGuard.current) planWorkspaceGuard.current(run, '返回首页')
     else if (workspace === 'curations' && curationWorkspaceGuard.current) curationWorkspaceGuard.current(run, '返回首页')
     else run()

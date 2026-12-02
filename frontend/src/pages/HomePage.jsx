@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
@@ -20,10 +20,26 @@ const explorationEntries = [
 
 export default function HomePage() {
   const root = useRef(null)
+  const location = useLocation()
+  const preview = new URLSearchParams(location.search).get('home_preview') === '1'
   const { authenticated, checking } = usePublicSession()
   const selection = usePublicHomeSection('selection')
   const avatar = selection.data?.owner?.avatar
   const [failedAvatar, setFailedAvatar] = useState('')
+
+  useEffect(() => {
+    if (!preview || window.parent === window) return undefined
+    const notify = () => {
+      if (root.current.querySelector('[data-home-loading="true"]') || root.current.dataset.homeLoading === 'true') return
+      const states = [root.current, ...root.current.querySelectorAll('[data-home-status]')]
+      window.parent.postMessage({ type: 'home-editorial-preview-ready', revision: Number(new URLSearchParams(location.search).get('revision') || 0),
+        success: states.every(element => element.dataset.homeStatus === 'ready') }, window.location.origin)
+    }
+    const observer = new MutationObserver(notify)
+    observer.observe(root.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-home-loading', 'data-home-status'] })
+    notify()
+    return () => observer.disconnect()
+  }, [preview, location.search, selection.status])
 
   useGSAP(() => {
     const returning = hasPlayedEntrance
@@ -48,7 +64,8 @@ export default function HomePage() {
     return () => media.revert()
   }, { scope: root })
 
-  return <main className="public-home-page" ref={root}>
+  return <main className="public-home-page" ref={root} data-home-loading={selection.status === 'loading' || checking} data-home-status={selection.status}>
+    {preview && <div className="public-home-preview-banner" role="status"><strong>首页草稿预览 · 仅本人可见</strong><span>{selection.status === 'error' ? '草稿未能读取，请回到编排面板重新预览。' : '尚未发布到公开首页'}</span></div>}
     <div className="public-home-intro"><span>ANIME × MY JOURNAL</span><p>今天，也有值得记下的喜欢。</p><i aria-hidden="true" /><small>翻开新的一页 ↙</small></div>
     <div className="public-home-opening">
       <section className="public-home-hero" aria-labelledby="home-title">

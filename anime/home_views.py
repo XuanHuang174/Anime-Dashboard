@@ -18,12 +18,7 @@ from rest_framework.views import APIView
 from .models import FeaturedSubmission, UserAnimeRecord, UserProfile, UserQuickFilter
 from .quick_filtering import matches_metadata, scalar_filters
 from .serializers import PublicUserProfileSerializer
-from .showcase_policy import filter_publication_content
-
-
-def public_records():
-    return filter_publication_content(UserAnimeRecord.objects.filter(
-        user__username=settings.PUBLIC_SHOWCASE_USERNAME, anime__is_active=True), 'anime__bgm_id')
+from .home_editorial import config_for, public_records, require_owner
 
 
 def projection(queryset, limit):
@@ -65,28 +60,54 @@ def recheck_records(rows):
 class HomeSectionView(APIView):
     permission_classes = (permissions.AllowAny,)
     authentication_classes = ()
+    preview = False
 
     def get(self, request, section):
-        if request.query_params:
+        if request.query_params and not self.preview:
             raise ValidationError('首页摘要使用固定公开范围，不接受用户、分页或筛选覆盖。')
         if section == 'selection':
             return self.selection(request)
         if section == 'records':
-            rows = projection(public_records().order_by('-updated_at', '-pk'), 6)
-            summaries = [record_summary(row, request) for row in rows]
+            config, revision = self.configuration()
+            manual = config['records']['mode'] == 'manual'
+            if manual:
+                items = config['records']['items']
+                rows, summaries = self.manual_records(items, request)
+            else:
+                excluded = [item['record_id'] for item in config['selection']['items']] if config['selection']['mode'] == 'manual' else []
+                rows = projection(public_records().exclude(pk__in=excluded).order_by('-updated_at', '-pk'), 6)
+                summaries = [record_summary(row, request) for row in rows]
             if not recheck_records(rows):
                 return self.changed()
-            return Response({'results': summaries})
+            return Response({'results': summaries, 'manual': manual, 'editorial_revision': revision})
         return self.featured(request)
 
     @staticmethod
     def changed():
         return Response({'detail': '公开内容已变化，请重新读取。'}, status=409)
 
+    def configuration(self):
+        return self.preview_configuration if self.preview else config_for(False)
+
     def selection(self, request):
+        config, revision = self.configuration()
         profile = UserProfile.objects.select_related('user').filter(user__username=settings.PUBLIC_SHOWCASE_USERNAME).first()
         owner = PublicUserProfileSerializer(profile, context={'request': request}).data if profile else None
+        if config['selection']['mode'] == 'manual':
+            section = config['selection']
+            rows, summaries = self.manual_records(section['items'], request)
+            selection = None
+            if summaries:
+                first = summaries[0]
+                selection = {'kind': section['kind'], 'title': section['title'] or first['title'],
+                    'reason': section['intro'] or first['excerpt'] or '翻开站长为首页挑选的公开记录。', 'records': summaries,
+                    'href': '/showcase?' + urlencode({'record_ids': ','.join(str(item['id']) for item in summaries), 'page_size': 24}) + '#showcasePaginationTop' if section['kind'] == 'theme' else first['href']}
+            if not recheck_records(rows):
+                return self.changed()
+            return Response({'owner': owner, 'selection': selection, 'editorial_revision': revision})
         base = public_records().order_by(F('personal_score').desc(nulls_last=True), '-updated_at', '-pk')
+        if config['records']['mode'] == 'manual':
+            base = base.exclude(pk__in=[item['record_id'] for item in config['records']['items']])
         # The first three public thematic presets, each with at most 24 high
         # scoring candidates. This is a selection, never a whole-library count.
         themes = UserQuickFilter.objects.filter(user__username=settings.PUBLIC_SHOWCASE_USERNAME,
@@ -114,7 +135,20 @@ class HomeSectionView(APIView):
                 'href': '/showcase?' + urlencode({'quick_filter': theme.pk, 'page_size': 24}) + '#showcasePaginationTop' if theme else first['href']}
         if not recheck_records(selected):
             return self.changed()
-        return Response({'owner': owner, 'selection': selection})
+        return Response({'owner': owner, 'selection': selection, 'editorial_revision': revision})
+
+    @staticmethod
+    def manual_records(items, request):
+        rows = projection(public_records().filter(pk__in=[item['record_id'] for item in items]).order_by('pk'), 3)
+        by_id = {row['pk']: row for row in rows}
+        summaries = []
+        for item in items:
+            if item['record_id'] in by_id:
+                summary = record_summary(by_id[item['record_id']], request)
+                summary['position'] = item['position']
+                summary['excerpt'] = item['note'] or summary['excerpt']
+                summaries.append(summary)
+        return rows, summaries
 
     def featured(self, request):
         visible = FeaturedSubmission.objects.filter(audit_status__in=(
@@ -132,3 +166,21 @@ class HomeSectionView(APIView):
         if {row['pk'] for row in rows} != set(visible.filter(pk__in=[row['pk'] for row in rows]).values_list('pk', flat=True)):
             return self.changed()
         return Response({'results': results})
+
+
+class PreviewHomeSectionView(HomeSectionView):
+    authentication_classes = APIView.authentication_classes
+    permission_classes = (permissions.IsAuthenticated,)
+    preview = True
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        require_owner(request.user)
+
+    def get(self, request, section):
+        if set(request.query_params) != {'revision'} or len(request.query_params.getlist('revision')) != 1:
+            raise ValidationError('草稿预览需要当前保存版本。')
+        self.preview_configuration = config_for(True)
+        if request.query_params['revision'] != str(self.preview_configuration[1]):
+            return Response({'detail': '草稿已更新，请从编排面板重新保存并预览。'}, status=409)
+        return super().get(request, section)

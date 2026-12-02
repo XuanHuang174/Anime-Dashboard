@@ -12,7 +12,7 @@ function SectionState({ resource, empty }) {
 function HomePoster({ item }) {
   const [failed, setFailed] = useState(false)
   return <span className="public-home-preview-poster">{item.cover && !failed
-    ? <img src={item.cover} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    ? <img src={item.cover} alt="" loading="lazy" decoding="async" style={{ objectPosition: item.position || 'center' }} onError={() => setFailed(true)} />
     : <i className="fa-solid fa-book-open" aria-hidden="true" />}</span>
 }
 
@@ -46,10 +46,10 @@ export function HomeSelection({ resource }) {
 export function HomeRecords({ selection, preferences }) {
   const resource = usePublicHomeSection('records', true)
   const selected = new Set(selection?.records.map(item => item.id) || [])
-  const records = (resource.data?.results || []).filter(item => !selected.has(item.id)).slice(0, 3)
-  return <section className="public-home-section" aria-labelledby="home-records-title" ref={resource.ref}>
-    <div className="public-home-section-title"><h2 id="home-records-title">从手账里挑几页</h2><Link to="/showcase">更多公开记录 ↗</Link></div>
-    <SectionState resource={resource} empty={!records.length ? resource.data?.results?.length ? '这些公开记录已在选页中展示，完整手账里还有更多线索。' : '站长还没有公开收录作品，之后再来翻一翻吧。' : ''} />
+  const records = (resource.data?.results || []).filter(item => resource.data?.manual || !selected.has(item.id)).slice(0, 3)
+  return <section className="public-home-section" aria-labelledby="home-records-title" ref={resource.ref} data-home-loading={resource.status === 'loading'} data-home-status={resource.status}>
+    <div className="public-home-section-title"><h2 id="home-records-title">从站长的手账里挑几页</h2><Link to="/showcase">更多公开记录 ↗</Link></div>
+    <SectionState resource={resource} empty={!records.length ? resource.data?.manual ? '首页记录正在重新编排，先去完整公开手账翻一翻吧。' : resource.data?.results?.length ? '这些公开记录已在选页中展示，完整手账里还有更多线索。' : '站长还没有公开收录作品，之后再来翻一翻吧。' : ''} />
     {resource.status === 'ready' && <div className="public-home-preview-grid">{records.map(item => <Link to={item.href} className="public-home-preview" key={item.id}>
       <HomePoster item={item} /><div><span className="public-home-preview-meta">{item.period || '日期待补充'} · {item.status}</span><h3>{item.title}</h3>{item.original && <p className="public-home-preview-original">{item.original}</p>}
         <div className="public-home-preview-score"><span>站长评分</span><PersonalScore score={item.score} preferences={preferences} stars={false} /></div>
@@ -61,7 +61,7 @@ export function HomeRecords({ selection, preferences }) {
 export function HomeFeatured() {
   const resource = usePublicHomeSection('featured', true)
   const records = resource.data?.results || []
-  return <section className="public-home-section" aria-labelledby="home-featured-title" ref={resource.ref}>
+  return <section className="public-home-section" aria-labelledby="home-featured-title" ref={resource.ref} data-home-loading={resource.status === 'loading'} data-home-status={resource.status}>
     <div className="public-home-section-title"><h2 id="home-featured-title">不同的观看视角</h2><Link to="/featured">浏览精选专栏 ↗</Link></div>
     <SectionState resource={resource} empty={!records.length ? '还没有已收录的精选文章，欢迎先去手账广场看看。' : ''} />
     {resource.status === 'ready' && <div className="public-home-featured-grid">{records.map(item => <Link to={item.href} className="public-home-preview public-home-column-preview" key={item.id}>

@@ -39,6 +39,7 @@ function ShowcasePage() {
   const navigate = useNavigate()
   const location = useLocation()
   const initialParams = new URLSearchParams(location.search)
+  const curatedRecordIds = initialParams.get('record_ids') || ''
   const [db, setDb] = useState([])
   const [loadError, setLoadError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -70,6 +71,7 @@ function ShowcasePage() {
     : JSON.stringify([
         debouncedSearchQuery, tagFilter, yearFilter, statusFilter,
         sortOrder, typeFilter, activeCustomFilterId,
+        curatedRecordIds,
       ])
 
   useEffect(() => {
@@ -119,6 +121,7 @@ function ShowcasePage() {
       const requestParams = {
         page: currentPage,
         page_size: pageSize,
+        record_ids: curatedRecordIds || undefined,
       }
       if (pageSize !== 'all') {
         Object.assign(requestParams, {
@@ -157,7 +160,7 @@ function ShowcasePage() {
       isMounted = false
       controller.abort()
     }
-  }, [currentPage, pageSize, paginatedFilterKey, loadAttempt])
+  }, [currentPage, pageSize, paginatedFilterKey, loadAttempt, curatedRecordIds])
 
   // Shared metadata is stable across pagination/filter changes. Refresh it
   // when entering the page, rather than repeating all three reads per page.
@@ -425,6 +428,7 @@ function ShowcasePage() {
 
       <div className="relative z-20 mx-auto -mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
         <StatsSummary db={db} statsData={statsData} theme="memphis" />
+        {curatedRecordIds && <p className="public-home-link-notice">当前展示首页主题指定的作品。<a href="/showcase">查看全部公开记录</a></p>}
         {detailError && <p className="public-home-link-notice" role="status">{detailError}</p>}
         {loadError && <div className="public-home-section-state" role="status">{loadError}<button type="button" onClick={() => setLoadAttempt(value => value + 1)}>重新读取</button></div>}
         {!isContentReady && (

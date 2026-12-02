@@ -1,7 +1,8 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .resource_search import AnimeResourceSearchView
-from .home_views import HomeSectionView
+from .home_views import HomeSectionView, PreviewHomeSectionView
+from .home_editorial_views import HomeEditorialView, HomeEditorialCandidatesView
 from .rate_limit_views import RateLimitStatusView
 from .journal_poster_views import JournalPosterCollectionView, JournalPosterPreviewView, JournalPosterRunView
 from .tag_cleanup import TagCleanupViewSet
@@ -208,5 +209,10 @@ urlpatterns = [
     path('home/selection/', HomeSectionView.as_view(), {'section': 'selection'}, name='home-selection'),
     path('home/records/', HomeSectionView.as_view(), {'section': 'records'}, name='home-records'),
     path('home/featured/', HomeSectionView.as_view(), {'section': 'featured'}, name='home-featured'),
+    path('home/editorial/', HomeEditorialView.as_view(), name='home-editorial'),
+    path('home/editorial/candidates/', HomeEditorialCandidatesView.as_view(), name='home-editorial-candidates'),
+    path('home/editorial/preview/selection/', PreviewHomeSectionView.as_view(), {'section': 'selection'}, name='home-preview-selection'),
+    path('home/editorial/preview/records/', PreviewHomeSectionView.as_view(), {'section': 'records'}, name='home-preview-records'),
+    path('home/editorial/preview/featured/', PreviewHomeSectionView.as_view(), {'section': 'featured'}, name='home-preview-featured'),
     *router.urls,
 ]

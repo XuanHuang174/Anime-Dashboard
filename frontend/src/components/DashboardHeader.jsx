@@ -5,6 +5,7 @@ import JournalHeaderActions from './JournalHeaderActions.jsx'
 import JournalRecommendationBanner from './JournalRecommendationBanner.jsx'
 import ProfileModal from './ProfileModal.jsx'
 import useReadRecovery from '../hooks/useReadRecovery.js'
+import HomeEditorialDialog from './HomeEditorialDialog.jsx'
 import { isConnectionFailure } from '../api/connectionRecovery.js'
 
 const DEFAULT_SUBTITLE = '记录每一次与动画相遇，也珍藏属于自己的追番时光。'
@@ -39,6 +40,7 @@ function DashboardHeader({
   const menuRef = useRef(null)
   const previousPreviewModeRef = useRef(isPreviewMode)
   const [profile, setProfile] = useState(null)
+  const [isHomeEditorialOpen, setIsHomeEditorialOpen] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
   const [isAccountDeletionOpen, setIsAccountDeletionOpen] = useState(false)
@@ -203,6 +205,7 @@ function DashboardHeader({
       ) : (
         <div className={isPreviewMode ? 'journal-preview-actions' : ''}>
           <JournalHeaderActions onRatingPreferences={onRatingPreferences} onReviewIdentity={onReviewIdentity} onCleanTags={onCleanTags} cleanupDisabled={cleanupDisabled} isPreviewMode={isPreviewMode} onReturnHome={onReturnHome}
+            canManageHomepage={Boolean(profile?.can_manage_homepage)} onHomeEditorial={() => setIsHomeEditorialOpen(true)}
             onTogglePreview={onTogglePreview} onImportBangumi={onImportBangumi}
             onRecordsImported={onRecordsImported} onFindResources={onFindResources}
             onExportCsv={onExportCsv} csvDisabled={csvDisabled} csvCount={csvCount}
@@ -346,6 +349,7 @@ function DashboardHeader({
 
       {!isSharedJournal && (
         <>
+          {isHomeEditorialOpen && <HomeEditorialDialog onClose={() => setIsHomeEditorialOpen(false)} />}
           <ProfileModal
             isOpen={isProfileModalOpen}
             profile={profile}

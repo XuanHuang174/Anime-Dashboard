@@ -5,7 +5,7 @@ import JournalDataTransfer from './JournalDataTransfer.jsx'
 import PublicJournalShareButton from './PublicJournalShareButton.jsx'
 
 export default function JournalHeaderActions({ isPreviewMode, onReturnHome, onTogglePreview, onImportBangumi,
-  onRecordsImported, onFindResources, onExportCsv, csvDisabled, csvCount, publicStatus, onStatusChange, showToast, onReviewIdentity, onCleanTags, cleanupDisabled, onRatingPreferences }) {
+  onRecordsImported, onFindResources, onExportCsv, csvDisabled, csvCount, publicStatus, onStatusChange, showToast, onReviewIdentity, onCleanTags, cleanupDisabled, onRatingPreferences, canManageHomepage, onHomeEditorial }) {
   const [mobile, setMobile] = useState(() => window.innerWidth < 768)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [activeMenu, setActiveMenu] = useState('')
@@ -39,6 +39,7 @@ export default function JournalHeaderActions({ isPreviewMode, onReturnHome, onTo
               <button type="button" className="journal-menu-item" onClick={run(onReviewIdentity)}><i className="fa-solid fa-link" aria-hidden="true" /> 核对标准作品</button>{csvButton}
               <button type="button" className="journal-menu-item" disabled={!onCleanTags || cleanupDisabled} onClick={run(onCleanTags)}>🧹 整理作品标签<small>先预览再应用 · 保留个人标记 · 可撤销</small></button>
               {ratingButton}
+              {canManageHomepage && <button type="button" className="journal-menu-item" onClick={run(onHomeEditorial)}><i className="fa-solid fa-book-open" aria-hidden="true" /> 首页内容编排<small>站长选页 · 公开记录 · 草稿预览与发布</small></button>}
             </MemphisDropdown>}
             <button type="button" className="dashboard-arcade-button bg-[#4ecdc4]"
               onClick={run(onFindResources)}>🧲 寻找资源</button>

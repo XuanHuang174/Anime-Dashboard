@@ -33,6 +33,9 @@ function FeaturedColumn() {
   const [searchParams, setSearchParams] = useSearchParams()
   const entryId = searchParams.get('entry')
   const [entryError, setEntryError] = useState('')
+  const [cardsSettled, setCardsSettled] = useState(false)
+  const [highlightId, setHighlightId] = useState('')
+  const locatedEntry = useRef('')
   const pageRef = useRef(null)
   const cardsRef = useRef(null)
   const hasAnimatedCards = useRef(false)
@@ -55,12 +58,10 @@ function FeaturedColumn() {
     setSelectedItem(null)
     if (!entryId) return undefined
     if (!/^[1-9]\d{0,9}$/.test(entryId)) { setEntryError('这份推荐链接不完整，请从列表重新选择。'); return undefined }
-    const controller = new AbortController()
-    api.get(`featured/${entryId}/`, { signal: controller.signal, optionalAuth: true }).then(response => {
-      if (!controller.signal.aborted) setSelectedItem(mapFeaturedSubmission(response.data))
-    }).catch(() => { if (!controller.signal.aborted) setEntryError('这份推荐暂时无法读取，可能已经撤下。你仍可浏览其他精选内容。') })
-    return () => controller.abort()
+    locatedEntry.current = ''
+    return undefined
   }, [entryId])
+
 
   const closeDetail = () => {
     setSelectedItem(null)
@@ -177,6 +178,26 @@ function FeaturedColumn() {
     yearFilter,
   ])
 
+  useEffect(() => {
+    if (!entryId || !/^[1-9]\d{0,9}$/.test(entryId) || isLoading || !isPageIntroComplete || loadError) return undefined
+    const item = db.find(row => String(row.id) === entryId)
+    if (!item) { setEntryError('这份推荐可能已经撤下，你仍可浏览其他精选内容。'); return undefined }
+    if (!filteredColumns.some(row => String(row.id) === entryId)) { locatedEntry.current = ''; setEntryError('目标内容不在当前筛选范围内，请清除筛选后定位。'); return undefined }
+    setEntryError('')
+    if (!cardsSettled || locatedEntry.current === entryId) return undefined
+    const target = pageRef.current.querySelector(`[data-entry-id="${entryId}"]`)
+    if (!target) return undefined
+    setEntryError('')
+    const frame = requestAnimationFrame(() => {
+      locatedEntry.current = entryId
+      target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      target.focus({ preventScroll: true })
+      setHighlightId(entryId)
+    })
+    const timer = setTimeout(() => setHighlightId(''), 2200)
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
+  }, [entryId, isLoading, isPageIntroComplete, cardsSettled, db, filteredColumns, loadError])
+
   useGSAP(() => {
     const reduceMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
@@ -280,6 +301,7 @@ function FeaturedColumn() {
     const cards = gsap.utils.toArray('.featured-column-card')
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       gsap.set(cards, { clearProps: 'all' })
+      setCardsSettled(true)
       return undefined
     }
 
@@ -296,6 +318,7 @@ function FeaturedColumn() {
         stagger: 0.1,
         ease: 'back.out(1.5)',
         onComplete: () => {
+          setCardsSettled(true)
           gsap.set(cards, {
             clearProps: 'transform,opacity,visibility,willChange',
           })
@@ -313,7 +336,7 @@ function FeaturedColumn() {
       ref={pageRef}
       className="memphis-public memphis-featured relative min-h-screen overflow-hidden bg-[#fff5ee] pb-10 text-black"
     >
-      {entryError && <p className="public-home-link-notice" role="status">{entryError}</p>}
+      {entryError && <p className="public-home-link-notice" role="status">{entryError}{db.some(row => String(row.id) === entryId) && <button type="button" onClick={() => { setSearchQuery(''); setTagFilter('all'); setYearFilter('all'); setStatusFilter('all'); setTypeFilter('all'); setActiveCustomFilterId(null) }}>清除筛选并定位</button>}</p>}
       <div className="memphis-grid-texture pointer-events-none absolute inset-0" aria-hidden="true" />
 
       <header className="featured-column-header relative z-10 overflow-visible border-b-4 border-black">
@@ -425,7 +448,8 @@ function FeaturedColumn() {
                       setSelectedItem(item)
                     }
                   }}
-                  className={`featured-column-card group grid min-h-[430px] cursor-pointer overflow-hidden border-4 border-black bg-white shadow-[10px_10px_0_#111] outline-none active:translate-x-[7px] active:translate-y-[7px] active:shadow-none md:grid-cols-[42%_58%] ${index % 2 ? 'xl:-rotate-[0.35deg]' : 'xl:rotate-[0.35deg]'}`}
+                  data-entry-id={item.id}
+                  className={`featured-column-card${highlightId === String(item.id) ? ' is-home-target' : ''} group grid min-h-[430px] cursor-pointer overflow-hidden border-4 border-black bg-white shadow-[10px_10px_0_#111] outline-none active:translate-x-[7px] active:translate-y-[7px] active:shadow-none md:grid-cols-[42%_58%] ${index % 2 ? 'xl:-rotate-[0.35deg]' : 'xl:rotate-[0.35deg]'}`}
                 >
                   <div className="relative min-h-[350px] overflow-hidden border-b-4 border-black bg-[#ffe66d] md:min-h-0 md:border-b-0 md:border-r-4">
                     <img

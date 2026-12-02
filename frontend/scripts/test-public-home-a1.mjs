@@ -241,10 +241,12 @@ try {
   await page.locator('#home-featured-title').scrollIntoViewIfNeeded()
   await page.locator('.public-home-column-preview').first().waitFor()
   await page.locator('.public-home-column-preview').first().click()
+  await page.locator('[data-entry-id="301"].is-home-target').waitFor()
+  check('a3-featured-preview-locates-reviewed-card-without-opening-detail', new URL(page.url()).searchParams.get('entry') === '301' && await page.locator('#detailModal').count() === 0)
+  await page.locator('[data-entry-id="301"]').click()
   await page.locator('#detailModal').waitFor()
-  check('a2-featured-preview-opens-exact-reviewed-snapshot', new URL(page.url()).searchParams.get('entry') === '301')
   await page.locator('#detailModal').getByRole('button', { name: /关闭/ }).last().click()
-  check('a2-featured-close-clears-detail-intent', !new URL(page.url()).searchParams.has('entry'))
+  check('a3-explicit-detail-still-opens-and-closes', !new URL(page.url()).searchParams.has('entry'))
 
   failingHomeSection = 'records'
   await page.goto(origin + '/')

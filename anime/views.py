@@ -2332,8 +2332,14 @@ class PublicShowcaseViewSet(PublicContentResponseMixin, viewsets.ReadOnlyModelVi
         )
 
     def get_queryset(self):
+        base = self._base_queryset()
+        ids = self.request.query_params.get('record_ids', '')
+        if ids:
+            if len(ids) > 35 or not re.fullmatch(r'[1-9]\d{0,9}(,[1-9]\d{0,9}){0,2}', ids):
+                raise DRFValidationError('首页选页范围不正确。')
+            base = base.filter(pk__in=[int(value) for value in ids.split(',')])
         queryset = _apply_record_filters(
-            self._base_queryset(),
+            base,
             self.request,
             filter_owner=get_user_model().objects.filter(
                 username=settings.PUBLIC_SHOWCASE_USERNAME,

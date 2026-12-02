@@ -861,6 +861,17 @@ class UserNotification(models.Model):
         return f"{self.user.get_username()} - {self.message[:30]}"
 
 
+class HomeEditorial(models.Model):
+    """Owner-only draft and explicit published homepage composition."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='home_editorial')
+    revision = models.PositiveIntegerField(default=0)
+    draft = models.JSONField(default=dict)
+    published = models.JSONField(default=dict)
+    published_revision = models.PositiveIntegerField(default=0)
+    published_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class UserQuickFilter(models.Model):
     """A reusable tag combination owned by one user."""
 
