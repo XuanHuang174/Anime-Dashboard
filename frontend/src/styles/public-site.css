@@ -1,0 +1,128 @@
+.public-site-nav,
+.public-site-footer,
+.public-home-page {
+  color: #111;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+.public-site-nav { background: #fff5ee; border-bottom: 3px solid #111; }
+.public-site-nav__inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  max-width: 1280px; margin: auto; padding: 18px 24px;
+}
+.public-site-brand {
+  display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none;
+  font-size: 20px; font-weight: 900; line-height: 1.35; flex-shrink: 0;
+}
+.public-site-brand > i { padding: 9px; border: 2px solid #111; background: #4ecdc4; box-shadow: 3px 3px 0 #111; }
+.public-site-brand small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .08em; margin-top: 3px; }
+.public-site-nav nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.public-site-nav nav a {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 14px; border: 2px solid transparent;
+  color: inherit; text-decoration: none; font-weight: 800; font-size: 14px;
+}
+.public-site-nav nav a[aria-current] { background: #fff; border-color: #111; }
+.public-site-nav nav .public-site-journal-link { background: #ffe66d; border-color: #111; box-shadow: 3px 3px 0 #111; }
+.public-site-nav nav a:hover { background: #fff; border-color: #111; }
+.public-site-skip {
+  position: absolute; top: 8px; left: 8px; transform: translateY(-180%); z-index: 200;
+  background: #ffe66d; padding: 10px 14px; border: 3px solid #111; color: #111;
+}
+.public-site-skip:focus { transform: none; }
+.public-site-footer {
+  display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: #fff5ee; border-top: 2px solid #111;
+  padding: 22px max(24px, calc((100% - 1232px) / 2)); font-size: 12px;
+}
+.public-site-footer > div { display: flex; gap: 18px; flex-wrap: wrap; }
+.public-site-footer a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.public-home-page {
+  background: #fff5ee; padding: 26px max(24px, calc((100% - 1232px) / 2)) 38px; min-height: 60vh;
+}
+.public-home-page h1, .public-home-page h2, .public-home-page h3, .public-home-page p { margin: 0; }
+.public-home-intro { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; font-size: 14px; font-weight: 700; }
+.public-home-intro > span { padding: 4px 10px; background: #ffe66d; border: 2px solid #111; transform: rotate(-1deg); font-size: 12px; font-weight: 900; }
+.public-home-opening { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 22px; }
+.public-home-hero, .public-home-personal { border: 3px solid #111; box-shadow: 6px 6px 0 #111; padding: 30px; }
+.public-home-hero { position: relative; background: #ff8fab; overflow: hidden; min-height: 304px; padding-right: 120px; }
+.public-home-kicker { display: block; letter-spacing: .06em; font-size: 12px; font-weight: 800; margin-bottom: 14px; }
+.public-home-hero h1 { font-size: clamp(28px, 3.2vw, 42px); font-weight: 900; line-height: 1.35; letter-spacing: -.035em; }
+.public-home-hero > p { margin: 16px 0 24px; max-width: 460px; font-size: 14px; line-height: 1.9; }
+.public-home-action {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 20px;
+  border: 2px solid #111; box-shadow: 3px 3px 0 #111; background: #fff; color: #111;
+  text-decoration: none; padding: 10px 15px; min-height: 44px; font-size: 14px; font-weight: 900;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.public-home-action:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 #111; }
+.public-home-action:active { transform: translate(3px, 3px); box-shadow: none; }
+.public-home-stickers { position: absolute; right: 24px; top: 62px; display: flex; flex-direction: column; gap: 14px; transform: rotate(6deg); }
+.public-home-stickers span { display: block; background: #fff5ee; padding: 12px 8px; text-align: center; border: 2px solid #111; font-weight: 900; font-size: 12px; }
+.public-home-stickers span:nth-child(2) { background: #4ecdc4; transform: translateX(-8px); }
+.public-home-personal { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; background: #ffe66d; }
+.public-home-personal.is-member { background: #4ecdc4; }
+.public-home-personal h2 { font-size: 26px; font-weight: 900; line-height: 1.5; }
+.public-home-personal p { font-size: 13px; line-height: 1.85; margin: 12px 0 20px; }
+.public-home-section { margin-top: 34px; scroll-margin-top: 24px; }
+.public-home-section-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.public-home-section-title h2 { font-size: 24px; font-weight: 900; }
+.public-home-section-title p { font-size: 12px; color: #58504b; }
+.public-home-explore-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.public-home-explore {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 20px 18px;
+  background: #fff; border: 2px solid #111; color: inherit; text-decoration: none;
+  transition: background .18s ease, transform .18s ease;
+}
+.public-home-explore:hover { background: #eaf9f5; transform: translateY(-2px); }
+.public-home-explore > i { font-size: 21px; margin-bottom: 4px; }
+.public-home-explore h3 { font-size: 16px; font-weight: 900; }
+.public-home-explore p, .public-home-explore small { font-size: 12px; color: #58504b; line-height: 1.8; }
+.public-home-explore small { border-top: 1px solid #e5dcd5; padding-top: 6px; width: 100%; margin-top: auto; }
+.public-home-reading-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.public-home-reading { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; background: #fff; border: 2px solid #111; padding: 22px; color: inherit; text-decoration: none; }
+.public-home-reading > span { font-size: 12px; padding: 2px 7px; background: #ffe66d; border: 1px solid #111; font-weight: 800; }
+.public-home-reading h3 { font-size: 18px; font-weight: 900; line-height: 1.65; }
+.public-home-reading p { color: #58504b; font-size: 13px; line-height: 1.85; }
+.public-home-reading b { font-size: 13px; margin-top: auto; border-bottom: 1px solid #111; }
+.public-home-reading:hover { background: #fffbed; }
+.public-site-nav a:focus-visible, .public-site-footer a:focus-visible, .public-home-page a:focus-visible { outline: 3px solid #111; outline-offset: 5px; }
+
+@media (max-width: 760px) {
+  .public-site-nav__inner { gap: 18px; flex-wrap: wrap; }
+  .public-site-nav nav { width: 100%; justify-content: space-between; }
+  .public-home-opening { grid-template-columns: 1fr; }
+  .public-home-personal { padding: 20px; }
+  .public-home-personal h2 { font-size: 23px; }
+  .public-home-personal h2 br { display: none; }
+  .public-home-personal p { margin: 8px 0 14px; }
+  .public-home-explore-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-home-reading-grid { grid-template-columns: 1fr; }
+  .public-home-hero { min-height: 0; }
+  .public-home-reading { gap: 9px; }
+}
+@media (max-width: 420px) {
+  .public-site-nav__inner { padding: 15px 16px; }
+  .public-site-brand { font-size: 18px; }
+  .public-site-nav nav { gap: 3px; }
+  .public-site-nav nav a { font-size: 12px; padding: 7px 8px; gap: 4px; }
+  .public-home-page { padding: 20px 16px 30px; }
+  .public-home-intro { gap: 9px; font-size: 12px; }
+  .public-home-hero { padding: 23px 18px; }
+  .public-home-hero h1 { font-size: 27px; }
+  .public-home-hero > p { font-size: 13px; }
+  .public-home-stickers { display: none; }
+  .public-home-kicker { font-size: 11px; }
+  .public-home-action { font-size: 13px; padding: 9px 11px; gap: 12px; }
+  .public-home-personal { padding: 18px; }
+  .public-home-personal h2 { font-size: 21px; }
+  .public-home-section-title h2 { font-size: 21px; }
+  .public-home-explore { padding: 16px 12px; }
+  .public-home-explore h3 { font-size: 14px; }
+  .public-site-footer { padding: 20px 16px; }
+  .public-home-section { margin-top: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-home-action, .public-home-explore { transition: none; }
+  .public-home-explore:hover { transform: none; }
+}

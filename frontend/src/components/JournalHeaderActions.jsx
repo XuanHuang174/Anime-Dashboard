@@ -28,7 +28,7 @@ export default function JournalHeaderActions({ isPreviewMode, onReturnHome, onTo
         renderTrigger={(shareButton) => {
           const actions = <div className={`journal-toolbar__items${isPreviewMode ? ' journal-toolbar__items--preview' : ''}`}>
             <button type="button" className="dashboard-arcade-button dashboard-return-home-cta bg-white"
-              onClick={run(onReturnHome)}>← 返回主界面</button>
+              onClick={run(onReturnHome)}>← 返回首页</button>
             {!isPreviewMode && <MemphisDropdown label="📦 数据管理" className="bg-[#ffe66d]"
               open={activeMenu === 'data'} onOpenChange={(value) => setActiveMenu(value ? 'data' : '')} owner={owner} inline={mobile}>
               <button type="button" className="journal-menu-item" disabled={isExporting || isImporting}

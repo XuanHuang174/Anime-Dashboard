@@ -50,6 +50,7 @@ urlpatterns = [
     path('activate/', TemplateView.as_view(template_name='index.html')),
     path('reset-password/', TemplateView.as_view(template_name='index.html')),
     path('featured/', TemplateView.as_view(template_name='index.html')),
+    path('showcase/', TemplateView.as_view(template_name='index.html')),
     path('dashboard/', TemplateView.as_view(template_name='index.html')),
     path('admin-login/', TemplateView.as_view(template_name='index.html')),
     path('admin-dashboard/', TemplateView.as_view(template_name='index.html')),

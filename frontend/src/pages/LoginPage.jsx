@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import api from '../api/api.js'
 import { saveTokens } from '../auth/tokenStorage.js'
+import { loginDestination } from '../utils/publicNavigation.js'
 import '../styles/login-layout.css'
 
 gsap.registerPlugin(useGSAP)
@@ -183,7 +184,7 @@ function LoginPage() {
         password,
       })
       saveTokens(response.data)
-      navigate(location.state?.from?.pathname || '/dashboard', { replace: true })
+      navigate(loginDestination(location.state?.from), { replace: true, state: location.state?.from?.state })
     } catch (requestError) {
       const fallback = mode === 'register'
         ? '注册失败，请检查邮箱和密码后重试。'
@@ -250,7 +251,7 @@ function LoginPage() {
             className={`login-piece inline-flex items-center gap-2 bg-[var(--memphis-white)] px-4 py-2.5 text-sm font-black uppercase tracking-wide ${pressableClass}`}
           >
             <i className="fa-solid fa-arrow-left" />
-            返回展示主界面
+            返回首页
           </Link>
           <div className="login-piece hidden -rotate-2 border-4 border-black bg-[var(--memphis-teal)] px-4 py-2 text-xs font-black uppercase tracking-[0.16em] shadow-[5px_5px_0_0_var(--memphis-ink)] sm:block">
             <i className="fa-solid fa-bolt mr-2" />

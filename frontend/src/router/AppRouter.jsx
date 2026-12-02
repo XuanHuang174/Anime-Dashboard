@@ -2,6 +2,8 @@ import { Navigate, Route } from 'react-router-dom'
 import SeriesNavigation from './SeriesNavigation.jsx'
 import RecommendationRoute from './RecommendationRoute.jsx'
 import PublicHomePage from '../App.jsx'
+import PublicSiteLayout from '../components/PublicSiteLayout.jsx'
+import ShowcasePage from '../pages/ShowcasePage.jsx'
 import AdminProtectedRoute from '../components/AdminProtectedRoute.jsx'
 import ProtectedRoute from '../components/ProtectedRoute.jsx'
 import ActivatePage from '../pages/ActivatePage.jsx'
@@ -16,10 +18,13 @@ import ResetPasswordPage from '../pages/ResetPasswordPage.jsx'
 function AppRouter() {
   return (
     <SeriesNavigation>
-      <Route path="/" element={<PublicHomePage />} />
-      <Route path="/featured" element={<FeaturedColumn />} />
-      <Route path="/universe" element={<PublicUniverse />} />
-      <Route path="/shared/:username" element={<Dashboard />} />
+      <Route element={<PublicSiteLayout />}>
+        <Route path="/" element={<PublicHomePage />} />
+        <Route path="/showcase" element={<ShowcasePage />} />
+        <Route path="/featured" element={<FeaturedColumn />} />
+        <Route path="/universe" element={<PublicUniverse />} />
+        <Route path="/shared/:username" element={<Dashboard />} />
+      </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/activate" element={<ActivatePage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
