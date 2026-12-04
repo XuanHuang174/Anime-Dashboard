@@ -28,7 +28,7 @@ VERSION = 'public-discovery.v1'
 SALT = 'public-discovery-cursor.b2.v1'
 PAGE_SIZE = 24
 LIST_FIELDS = ('bangumi_id', 'title_zh', 'title_jp', 'score', 'cover_url', 'season', 'status_type',
-               'nsfw', 'discovery_year', 'discovery_month', 'discovery_type', 'discovery_topics',
+               'nsfw', 'recommendation_eligible', 'discovery_year', 'discovery_month', 'discovery_type', 'discovery_topics',
                *SOURCE_FIELDS, 'discovery_release_start', 'discovery_release_end', 'discovery_merit', 'discovery_release_key')
 
 
@@ -46,6 +46,7 @@ def summarize(anime):
             'tags': anime.discovery_topics.strip('|').split('|') if anime.discovery_topics else [],
             'cover': public_cover_url(anime), 'href': f'/discover/{anime.bangumi_id}',
             'rating_count': anime.rating_count, 'collection_count': anime.collection_count,
+            'can_explore': anime.recommendation_eligible,
             'release': anime.source_release, 'release_state': release_state(anime, timezone.localdate()),
             'regions': anime.discovery_regions.strip('|').split('|') if anime.discovery_regions else []}
 

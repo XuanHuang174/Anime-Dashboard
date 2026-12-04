@@ -13,7 +13,7 @@ from django.core.cache import cache
 from django.db.models import Count, Max
 from rest_framework.exceptions import APIException
 
-from .identity import safe_catalog, normalized_title
+from .identity import safe_catalog as visible_safe_catalog, normalized_title
 from .content_scope import candidate_catalog
 from .services import profile_data
 from .profile_policy import context_score
@@ -32,6 +32,10 @@ MAX_CATALOG_ROWS = 50000
 CANDIDATE_POOL = 400
 MAX_RESULTS = 120
 _feature_lock = threading.Lock()
+
+
+def safe_catalog():
+    return visible_safe_catalog().filter(recommendation_eligible=True)
 
 
 class RecommendationUnavailable(APIException):
@@ -77,7 +81,7 @@ def _cached_public_features(key, signature):
 def public_features(*, algorithm_version=ALGORITHM_VERSION, scope_context=None):
     if scope_context and scope_context['content_scope'] == 'include_adult':
         from .content_scope import catalog_for_scope
-        return build_feature_index(catalog_for_scope(scope_context).order_by('bangumi_id').values(
+        return build_feature_index(catalog_for_scope(scope_context).filter(recommendation_eligible=True).order_by('bangumi_id').values(
             'bangumi_id', 'tags', 'title_zh', 'title_jp', 'score', 'status_type')[:MAX_CATALOG_ROWS + 1])
     from .version_control import cache_namespace
     key = cache_namespace(algorithm_version, TAXONOMY_VERSION, FEATURE_VERSION, FEATURE_RULE_VERSION)

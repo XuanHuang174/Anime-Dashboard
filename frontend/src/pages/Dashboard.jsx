@@ -1,3 +1,4 @@
+import { usePublicBrowseState } from '../hooks/usePublicHistory.js'
 import RatingPreferencesModal from '../components/RatingPreferencesModal.jsx'
 import { RatingPreferencesContext, RatingLegend } from '../components/PersonalScore.jsx'
 import { histogramHighlight } from '../utils/ratingPreferences.js'
@@ -137,15 +138,15 @@ function Dashboard() {
     key: `${Date.now()}-${Math.random()}`, title: item?.title || '', autoSearch: Boolean(item?.title),
   })
   const [toasts, setToasts] = useState([])
-  const [searchQuery, setSearchQuery] = useState('')
-  const [tagFilter, setTagFilter] = useState('all')
-  const [yearFilter, setYearFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [sortOrder, setSortOrder] = useState('date-desc')
-  const [typeFilter, setTypeFilter] = useState('all')
+  const [searchQuery, setSearchQuery] = usePublicBrowseState('searchQuery', '')
+  const [tagFilter, setTagFilter] = usePublicBrowseState('tagFilter', 'all')
+  const [yearFilter, setYearFilter] = usePublicBrowseState('yearFilter', 'all')
+  const [statusFilter, setStatusFilter] = usePublicBrowseState('statusFilter', 'all')
+  const [sortOrder, setSortOrder] = usePublicBrowseState('sortOrder', 'date-desc')
+  const [typeFilter, setTypeFilter] = usePublicBrowseState('typeFilter', 'all')
   const [view, setView, pageSize, setPageSize] = useJournalListPreferences(sharedUsername)
   const [customQuickFilters, setCustomQuickFilters] = useState([])
-  const [activeCustomFilterId, setActiveCustomFilterId] = useState(null)
+  const [activeCustomFilterId, setActiveCustomFilterId] = usePublicBrowseState('activeCustomFilterId', null)
   const [isQuickFilterEditorOpen, setIsQuickFilterEditorOpen] = useState(false)
   const [isRatingPreferencesOpen, setIsRatingPreferencesOpen] = useState(false)
   const [isTagCleanupOpen, setIsTagCleanupOpen] = useState(false)
@@ -157,7 +158,7 @@ function Dashboard() {
     setIsPreviewMode(false)
   }
   const [sharedProfile, setSharedProfile] = useState(null)
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = usePublicBrowseState('currentPage', 1)
   const [recordsTotal, setRecordsTotal] = useState(null)
   const [recordsRefreshKey, setRecordsRefreshKey] = useState(0)
   useSeriesJournalReturn(() => { if (!isSharedJournal && !isAdminJournalReview) setRecordsRefreshKey(key => key + 1) })
@@ -171,7 +172,7 @@ function Dashboard() {
   const [isSharedExporting, setIsSharedExporting] = useState(false)
   const [progressUpdatingIds, setProgressUpdatingIds] = useState(() => new Set())
   const progressUpdatingIdsRef = useRef(new Set())
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => searchQuery.trim())
   const [lastLoadedPage, setLastLoadedPage] = useState(0)
   const [isHeaderEntranceComplete, setIsHeaderEntranceComplete] = useState(
     hasPlayedDashboardHeaderEntrance,
@@ -254,8 +255,11 @@ function Dashboard() {
     return () => window.clearTimeout(timer)
   }, [searchQuery])
 
+  const initialBrowseFilters = useRef(JSON.stringify([activeCustomFilterId,debouncedSearchQuery,pageSize,sortOrder,statusFilter,tagFilter,typeFilter,yearFilter]))
   useEffect(() => {
-    if (pageSize !== 'all') setCurrentPage(1)
+    const key=JSON.stringify([activeCustomFilterId,debouncedSearchQuery,pageSize,sortOrder,statusFilter,tagFilter,typeFilter,yearFilter])
+    if (initialBrowseFilters.current !== key && pageSize !== 'all') setCurrentPage(1)
+    initialBrowseFilters.current = key
   }, [activeCustomFilterId, debouncedSearchQuery, pageSize, sortOrder, statusFilter, tagFilter, typeFilter, yearFilter])
 
   useEffect(() => {

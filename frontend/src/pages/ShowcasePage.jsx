@@ -1,3 +1,4 @@
+import { usePublicBrowseState } from '../hooks/usePublicHistory.js'
 import { RatingPreferencesContext } from '../components/PersonalScore.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
@@ -46,24 +47,24 @@ function ShowcasePage() {
   const [detailError, setDetailError] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
-  const [searchQuery, setSearchQuery] = useState(() => (initialParams.get('search') || '').slice(0, 120))
-  const [tagFilter, setTagFilter] = useState('all')
-  const [yearFilter, setYearFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [sortOrder, setSortOrder] = useState('date-desc')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const [view, setView] = useState('list')
+  const [searchQuery, setSearchQuery] = usePublicBrowseState('searchQuery', () => (initialParams.get('search') || '').slice(0, 120))
+  const [tagFilter, setTagFilter] = usePublicBrowseState('tagFilter', 'all')
+  const [yearFilter, setYearFilter] = usePublicBrowseState('yearFilter', 'all')
+  const [statusFilter, setStatusFilter] = usePublicBrowseState('statusFilter', 'all')
+  const [sortOrder, setSortOrder] = usePublicBrowseState('sortOrder', 'date-desc')
+  const [typeFilter, setTypeFilter] = usePublicBrowseState('typeFilter', 'all')
+  const [view, setView] = usePublicBrowseState('view', 'list')
   const [showcaseQuickFilters, setShowcaseQuickFilters] = useState([])
-  const [activeCustomFilterId, setActiveCustomFilterId] = useState(() => /^\d+$/.test(initialParams.get('quick_filter') || '') ? Number(initialParams.get('quick_filter')) : null)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(() => ['12', '24', '48', '96'].includes(initialParams.get('page_size')) ? initialParams.get('page_size') : initialParams.size ? '24' : 'all')
+  const [activeCustomFilterId, setActiveCustomFilterId] = usePublicBrowseState('activeCustomFilterId', () => /^\d+$/.test(initialParams.get('quick_filter') || '') ? Number(initialParams.get('quick_filter')) : null)
+  const [currentPage, setCurrentPage] = usePublicBrowseState('currentPage', 1)
+  const [pageSize, setPageSize] = usePublicBrowseState('pageSize', () => ['12', '24', '48', '96'].includes(initialParams.get('page_size')) ? initialParams.get('page_size') : initialParams.size ? '24' : 'all')
   const [showcaseTotal, setShowcaseTotal] = useState(null)
   const [hasNextPage, setHasNextPage] = useState(false)
   const [hasPreviousPage, setHasPreviousPage] = useState(false)
   const [isShowcaseLoading, setIsShowcaseLoading] = useState(false)
   const [statsData, setStatsData] = useState(null)
   const [filterOptions, setFilterOptions] = useState({ tags: [], years: [] })
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => (initialParams.get('search') || '').slice(0, 120).trim())
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => searchQuery.trim())
   const [lastLoadedPage, setLastLoadedPage] = useState(0)
   const shouldScrollAfterPageChange = useRef(false)
   const paginatedFilterKey = pageSize === 'all'
@@ -78,7 +79,10 @@ function ShowcasePage() {
     if (window.innerWidth < 768) setView('grid')
   }, [])
 
+  const syncedPublicSearch = useRef(location.search)
   useEffect(() => {
+    if (syncedPublicSearch.current === location.search) return
+    syncedPublicSearch.current = location.search
     const params = new URLSearchParams(location.search)
     const search = (params.get('search') || '').slice(0, 120)
     setSearchQuery(search)
@@ -106,8 +110,10 @@ function ShowcasePage() {
     return () => window.clearTimeout(timer)
   }, [searchQuery])
 
+  const previousFilterKey = useRef(paginatedFilterKey)
   useEffect(() => {
-    if (pageSize !== 'all') setCurrentPage(1)
+    if (pageSize !== 'all' && previousFilterKey.current !== paginatedFilterKey) setCurrentPage(1)
+    previousFilterKey.current = paginatedFilterKey
   }, [activeCustomFilterId, debouncedSearchQuery, pageSize, sortOrder, statusFilter, tagFilter, typeFilter, yearFilter])
 
   useEffect(() => {

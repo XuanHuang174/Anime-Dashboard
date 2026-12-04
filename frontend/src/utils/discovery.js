@@ -19,6 +19,7 @@ export function validateDiscovery(data, detailId) {
   if (data?.version !== 'public-discovery.v1') invalid()
   const validItem = item => item && Number.isInteger(item.bangumi_id) && item.bangumi_id > 0 && item.bangumi_id <= 2147483647
     && ['title', 'original', 'season', 'type', 'cover', 'href'].every(key => typeof item[key] === 'string')
+    && (item.can_explore === undefined || typeof item.can_explore === 'boolean')
     && item.href === `/discover/${item.bangumi_id}` && Array.isArray(item.tags) && item.tags.every(tag => typeof tag === 'string')
     && (item.score === null || typeof item.score === 'number' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 10)
     && ['rating_count', 'collection_count'].every(key => item[key] == null || Number.isInteger(item[key]) && item[key] >= 0 && item[key] <= 2147483647)

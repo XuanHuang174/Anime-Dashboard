@@ -14,6 +14,7 @@ import Dashboard from '../pages/Dashboard.jsx'
 import FeaturedColumn from '../pages/FeaturedColumn.jsx'
 import LoginPage from '../pages/LoginPage.jsx'
 import PublicUniverse from '../pages/PublicUniverse.jsx'
+import { PublicHistoryTracker } from '../hooks/usePublicHistory.js'
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx'
 
 const Discover = lazy(() => import('../pages/Discover.jsx'))
@@ -22,7 +23,7 @@ const publicDiscovery = Page => <Suspense fallback={<p className="public-home-se
 
 function AppRouter() {
   return (
-    <SeriesNavigation>
+    <><PublicHistoryTracker /><SeriesNavigation>
       <Route element={<PublicSiteLayout />}>
         <Route path="/" element={<PublicHomePage />} />
         <Route path="/discover" element={publicDiscovery(Discover)} />
@@ -70,7 +71,7 @@ function AppRouter() {
         )}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </SeriesNavigation>
+    </SeriesNavigation></>
   )
 }
 

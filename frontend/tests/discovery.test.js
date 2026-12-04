@@ -26,6 +26,8 @@ test('public details must match the exact canonical identity and bounded text', 
   const item = { bangumi_id: 1, title: '公开作品', original: '', season: '', type: 'TV', cover: '', href: '/discover/1', tags: [], score: null, synopsis: '', source_url: 'https://bgm.tv/subject/1' }
   const data = { version: 'public-discovery.v1', item }
   assert.equal(validateDiscovery(data, 1), data)
+  assert.equal(validateDiscovery({ ...data, item: { ...item, can_explore: false } }, 1).item.can_explore, false)
+  assert.throws(() => validateDiscovery({ ...data, item: { ...item, can_explore: 'false' } }, 1))
   assert.throws(() => validateDiscovery(data, 2))
   assert.throws(() => validateDiscovery({ ...data, item: { ...item, synopsis: 'x'.repeat(20001) } }, 1))
   assert.throws(() => validateDiscovery({ ...data, item: { ...item, source_url: 'https://outside.test' } }, 1))

@@ -29,6 +29,7 @@ def health_check(request):
         'status': 'ok',
         'message': 'Anime API is running',
         'rate_limit_policy': 'rate-limits.v2',
+        'catalog_admission_policy': 'public-only.c1.v1',
     })
 
 

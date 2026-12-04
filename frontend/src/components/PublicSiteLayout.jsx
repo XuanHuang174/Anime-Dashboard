@@ -4,8 +4,10 @@ import { PublicSessionContext, usePublicSession } from '../hooks/usePublicReturn
 import { EXPLORE_PATH, SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import '../styles/public-site.css'
 import { beginHomeRestore, endHomeRestore, homePosition, lastHomePosition, rememberHome } from '../utils/homeScroll.js'
+import { usePublicPositionRestore } from '../hooks/usePublicHistory.js'
 
 export default function PublicSiteLayout() {
+  usePublicPositionRestore()
   const location = useLocation()
   const navigationType = useNavigationType()
   const session = usePublicSession()

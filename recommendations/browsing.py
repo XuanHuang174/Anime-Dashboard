@@ -38,7 +38,7 @@ BATCH_SIZE = 24
 SNAPSHOT_TTL_SECONDS = 900
 MAX_CURSOR_LENGTH = 8192
 CATALOG_FIELDS = ('bangumi_id', 'title_zh', 'title_jp', 'tags', 'score', 'season',
-                  'status_type', 'cover_url', 'nsfw', 'synopsis', 'updated_at')
+                  'status_type', 'cover_url', 'nsfw', 'synopsis', 'updated_at', 'recommendation_eligible')
 PUBLIC_CACHE_NAMESPACE = 'recommendations.browse.public.n2-2.safe.v1'
 PREPARED_CONTRACT = 'recommendations.browse.v2'
 PREPARED_SALT = 'recommendations.browse.cursor.v2'
@@ -93,7 +93,7 @@ def public_browse_index(revision, metrics, *, recipe=None, scope_context=None):
         except Exception:
             metrics['public_cache'] = 'unavailable'
     from .content_scope import catalog_for_scope
-    rows = list(catalog_for_scope(scope_context).order_by('bangumi_id').values(
+    rows = list(catalog_for_scope(scope_context).filter(recommendation_eligible=True).order_by('bangumi_id').values(
         'bangumi_id', 'tags', 'title_zh', 'title_jp', 'score', 'status_type', 'season')[:engine.MAX_CATALOG_ROWS + 1])
     index = engine.build_feature_index(rows)
     if use_cache:

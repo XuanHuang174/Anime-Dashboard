@@ -70,7 +70,7 @@ def catalog_for_scope(scope=None):
 
 
 def candidate_catalog(context):
-    return catalog_for_scope(context.get('_content_scope'))
+    return catalog_for_scope(context.get('_content_scope')).filter(recommendation_eligible=True)
 
 
 def lock_scope(user, expected):

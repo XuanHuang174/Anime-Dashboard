@@ -1,3 +1,4 @@
+import { usePublicBrowseState } from '../hooks/usePublicHistory.js'
 import { normalizeRatingPreferences, highlightRange } from '../utils/ratingPreferences.js'
 import { useEffect, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
@@ -85,8 +86,8 @@ function PublicUniverse() {
   const cardsRef = useRef(null)
   const hasAnimatedCards = useRef(false)
   const [isPageIntroComplete, setIsPageIntroComplete] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchInput, setSearchInput] = usePublicBrowseState('searchInput', '')
+  const [searchQuery, setSearchQuery] = usePublicBrowseState('searchQuery', '')
   const [profiles, setProfiles] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -288,10 +289,10 @@ function PublicUniverse() {
         <div className="relative mx-auto max-w-[1500px] px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
           <button
             type="button"
-            onClick={() => navigate(returnTarget.path)}
+            onClick={returnTarget.back}
             className="universe-header-reveal mb-7 inline-flex items-center gap-2 rounded-full border-4 border-black bg-white px-5 py-2.5 text-sm font-black shadow-[5px_5px_0_#111] active:translate-x-[5px] active:translate-y-[5px] active:shadow-none"
           >
-            <i className="fa-solid fa-arrow-left" />
+            <i className="fa-solid fa-arrow-left" aria-hidden="true" />
             {returnTarget.label}
           </button>
 

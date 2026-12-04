@@ -59,7 +59,7 @@ def _require_snapshot(user=None):
 
 def _live(user, query, scope, *, series=False):
     scope = ensure_scope(user, scope)
-    catalog = catalog_for_scope(scope)
+    catalog = catalog_for_scope(scope).filter(recommendation_eligible=True)
     seed = (catalog.filter(bangumi_id=query['seed_bangumi_id']).defer('synopsis', 'source_cover_url').first()
             if query['intent'] == 'similar' else None)
     if query['intent'] == 'similar' and seed is None:
@@ -276,7 +276,7 @@ def browse_page(user, validated, *, scope_context, metrics=None, series=False):
         start = offset // BATCH_SIZE * BATCH_SIZE
         batch_end = min(start + BATCH_SIZE, len(ids))
         end = min(offset + query['page_size'], batch_end)
-        current = {row.bangumi_id: row for row in catalog_for_scope(live['scope']).filter(
+        current = {row.bangumi_id: row for row in catalog_for_scope(live['scope']).filter(recommendation_eligible=True).filter(
             bangumi_id__in=ids[offset:end]).defer('synopsis', 'source_cover_url')}
         if len(current) != len(ids[offset:end]):
             raise ExplorationSnapshotChanged('探索作品已不可用。')
@@ -314,7 +314,7 @@ def detail(user, identity, validated, *, scope_context, series=False):
             raise ExplorationSnapshotChanged('系列资料已变化，请重新探索。')
         if series and identity in live['series']['strong_ids']:
             raise ExplorationSnapshotChanged('作品属于已确认直接关联，请从关联区查看。')
-        anime = catalog_for_scope(live['scope']).filter(bangumi_id=identity).first()
+        anime = catalog_for_scope(live['scope']).filter(recommendation_eligible=True, bangumi_id=identity).first()
         if anime is None:
             raise NotFound('作品当前不可用于探索。')
         tags = feature_tags(anime.tags, (anime.title_zh, anime.title_jp))

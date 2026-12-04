@@ -59,7 +59,7 @@ export default function DiscoverDetail() {
       </div>
       <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title"><span>03</span> 沿着这部，继续翻</h2><small>FOLLOW THE THREAD</small></div><div className="discovery-continue-grid">
         <article className="discovery-thread"><small>BY TOPIC / 题材索引</small><h3>留住这次的心情。</h3><p>从故事里的题材，走向下一部。</p><div>{item.tags.slice(0, 6).map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag} ↗</Link>)}{!item.tags.length && <Link to="/discover">翻翻番剧精选 ↗</Link>}</div></article>
-        <article className="discovery-thread is-similar"><small>NEXT STORY / 下一条线索</small><h3>喜欢这种故事？</h3><p>{authenticated ? '以这部作品作为参照，寻找相近的故事。' : '登录后，以这部作品为参照继续探索。'}</p><Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></article>
+        <article className="discovery-thread is-similar"><small>NEXT STORY / 下一条线索</small><h3>喜欢这种故事？</h3>{item.can_explore === false ? <><p>这部作品的推荐题材仍待评析，可以先沿题材目录继续浏览。</p><Link to="/discover">继续翻目录 ↗</Link></> : <><p>{authenticated ? '以这部作品作为参照，寻找相近的故事。' : '登录后，以这部作品为参照继续探索。'}</p><Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></>}</article>
       </div></section>
       <div className="discovery-detail-end"><Link to={returnTo} onClick={goBack}>← 回到刚才那一页</Link><span>这一页，读到这里。下一部，接着发现。</span></div>
     </DiscoveryJournalProvider>}

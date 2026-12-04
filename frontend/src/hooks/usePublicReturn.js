@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import api from '../api/api.js'
 import { getAccessToken } from '../auth/tokenStorage.js'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { publicReturnTarget } from '../utils/publicReturn.js'
 
 // Public pages remain public if a saved login has expired. A successful profile
 // read (including normal token refresh) confirms where the return action leads.
@@ -33,6 +35,11 @@ export function usePublicSession() {
 }
 
 export default function usePublicReturn() {
-  const { authenticated } = usePublicSession()
-  return authenticated ? { path: '/dashboard', label: '返回我的手账' } : { path: '/', label: '返回首页' }
+  const location=useLocation(), navigate=useNavigate()
+  const target=publicReturnTarget(location.key)
+  return { ...target, back: () => {
+    const index=window.history.state?.idx
+    if(target.delta && Number.isInteger(index) && index+target.delta>=0)navigate(target.delta)
+    else navigate(target.path,{replace:true})
+  } }
 }

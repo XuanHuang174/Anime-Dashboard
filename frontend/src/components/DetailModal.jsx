@@ -1,5 +1,6 @@
 import PersonalScore from './PersonalScore.jsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { concealPublicNavigation } from '../utils/publicDetailNavigation.js'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import ExplorationTagChips from './recommendations/ExplorationTagChips.jsx'
@@ -97,6 +98,8 @@ function DetailModal({
   const closingRef = useRef(false)
   const previousRecordId = useRef(null)
   const historyGuardRef = useRef(null)
+
+  useLayoutEffect(() => selectedItem ? concealPublicNavigation(document) : undefined, [Boolean(selectedItem)])
 
   useEffect(() => { setResourceOpen(false) }, [activeItem?.id])
 

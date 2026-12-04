@@ -29,7 +29,7 @@ def catalog_item(anime, scope):
 
 
 def search_catalog(term, scope):
-    catalog = catalog_for_scope(scope)
+    catalog = catalog_for_scope(scope).filter(recommendation_eligible=True)
     # Refuse an unbounded catalog instead of silently searching a truncated subset.
     if catalog.order_by().values('pk')[:MAX_CATALOG_ROWS + 1].count() > MAX_CATALOG_ROWS:
         raise RecommendationUnavailable('探索目录超出当前处理上限。')
