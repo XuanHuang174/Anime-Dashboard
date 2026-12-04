@@ -214,9 +214,14 @@
 .public-home-search > button:disabled { opacity: .55; box-shadow: none; cursor: not-allowed; }
 .public-home-selection { margin-top: 32px; }
 .public-home-pick { display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; gap: 24px; padding: 25px 28px; background: #fffdfa; border-block: 3px solid #111; }
-.public-home-pick-copy h3 { font-size: 27px; font-weight: 900; line-height: 1.4; margin: 12px 0; overflow-wrap: anywhere; }
-.public-home-pick-copy > p { font-size: 15px; line-height: 1.9; white-space: pre-line; }
-.public-home-pick-copy > a { display: inline-block; margin-top: 15px; color: #111; font-size: 14px; font-weight: 900; text-decoration: underline; text-underline-offset: 4px; }
+.public-home-pick-copy { align-self:stretch; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; padding:12px 0; }
+.public-home-pick-meta { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }.public-home-pick-meta small { font-size:12px; color:#65554a; }
+.public-home-pick-copy h3 { font-size: clamp(25px,2.6vw,34px); font-weight: 900; line-height: 1.4; margin: 16px 0; overflow-wrap: anywhere; }
+.public-home-pick-copy > p { font-size: 15px; line-height: 1.9; white-space: pre-line; border-left:4px solid #4ecdc4; padding:10px 15px; background:#fff4c6; max-width:36em; }
+.public-home-pick-copy > a { display: inline-flex; gap:16px; align-items:center; margin-top: 20px; padding:10px 14px; min-height:44px; border:2px solid #111; box-shadow:3px 3px #111; background:#fffdfa; color: #111; font-size: 14px; font-weight: 900; }
+.public-home-pick-tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; max-width:100%; }.public-home-pick-tags span { border-bottom:2px solid #4ecdc4; padding-bottom:4px; font-size:12px; color:#65554a; overflow-wrap:anywhere; max-width:100%; }
+.public-home-pick-copy > p { overflow-wrap:anywhere; }
+.public-home-search p a { text-decoration:underline; text-underline-offset:3px; }
 .public-home-pick-books { display: flex; justify-content: flex-end; align-items: flex-start; gap: 17px; min-width: 0; }
 .public-home-pick-books > a { flex: 0 1 140px; min-width: 0; color: #111; text-decoration: none; }
 .public-home-pick-books > a:nth-child(2) { padding-top: 12px; }

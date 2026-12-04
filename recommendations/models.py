@@ -39,10 +39,28 @@ class RecommendationAnime(models.Model):
     created_at = models.DateTimeField('入库时间', auto_now_add=True)
     updated_at = models.DateTimeField('更新时间', auto_now=True)
 
+    discovery_year = models.PositiveSmallIntegerField(default=0, editable=False)
+    discovery_month = models.PositiveSmallIntegerField(default=0, editable=False)
+    discovery_type = models.CharField(max_length=16, default='', blank=True, editable=False)
+    discovery_topics = models.CharField(max_length=1024, default='', blank=True, editable=False)
+
+    def save(self, *args, **kwargs):
+        from .discovery_fields import discovery_fields
+        values = discovery_fields(self.season, self.status_type, self.tags)
+        for field, value in values.items():
+            setattr(self, field, value)
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = set(kwargs['update_fields']) | set(values)
+        return super().save(*args, **kwargs)
+
     class Meta:
         verbose_name = '推荐番剧'
         verbose_name_plural = '推荐番剧库'
         ordering = ['-score', 'bangumi_id']
+        indexes = [
+            models.Index(fields=['nsfw', '-discovery_year', '-discovery_month', 'bangumi_id'], name='discovery_newest_idx'),
+            models.Index(fields=['nsfw', '-score', 'bangumi_id'], name='discovery_score_idx'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(score__gte=0, score__lte=10),

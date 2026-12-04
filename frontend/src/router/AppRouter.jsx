@@ -1,4 +1,5 @@
 import { Navigate, Route } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import SeriesNavigation from './SeriesNavigation.jsx'
 import RecommendationRoute from './RecommendationRoute.jsx'
 import PublicHomePage from '../App.jsx'
@@ -15,11 +16,17 @@ import LoginPage from '../pages/LoginPage.jsx'
 import PublicUniverse from '../pages/PublicUniverse.jsx'
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx'
 
+const Discover = lazy(() => import('../pages/Discover.jsx'))
+const DiscoverDetail = lazy(() => import('../pages/DiscoverDetail.jsx'))
+const publicDiscovery = Page => <Suspense fallback={<p className="public-home-section-state" role="status">正在翻开动画目录…</p>}><Page /></Suspense>
+
 function AppRouter() {
   return (
     <SeriesNavigation>
       <Route element={<PublicSiteLayout />}>
         <Route path="/" element={<PublicHomePage />} />
+        <Route path="/discover" element={publicDiscovery(Discover)} />
+        <Route path="/discover/:bangumiId" element={publicDiscovery(DiscoverDetail)} />
         <Route path="/showcase" element={<ShowcasePage />} />
         <Route path="/featured" element={<FeaturedColumn />} />
         <Route path="/universe" element={<PublicUniverse />} />

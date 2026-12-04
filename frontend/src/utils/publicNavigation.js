@@ -1,6 +1,6 @@
 export const HOME_PATH = '/'
 export const SHOWCASE_PATH = '/showcase'
-export const EXPLORE_PATH = '/#explore'
+export const EXPLORE_PATH = '/discover'
 
 // Keep the whole in-app destination without accepting an external URL.
 export function loginDestination(from) {

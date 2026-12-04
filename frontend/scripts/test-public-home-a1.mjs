@@ -51,7 +51,8 @@ await context.route('**/*', async route => {
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
+  if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
+  else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
     selection: emptyHome ? null : { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
   else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
   else if (path === 'showcase-filters/') data = { results: [{ id: 99, name: '日常里的喜欢', tags: ['日常'], match_mode: 'any', sort_order: 0, watch_statuses: [], score_state: 'any', review_state: 'any' }], count: 1, next: null }
@@ -88,8 +89,10 @@ try {
   await page.locator('.public-home-character').evaluate(image => image.decode())
   check('home-artwork-is-responsive-r2-and-high-priority', await page.locator('.public-home-character').evaluate(image => image.currentSrc.startsWith('https://media.xh-anime.com/site-artwork/koisinu/') && image.srcset.includes('480w') && image.fetchPriority === 'high'))
   await page.getByRole('link', { name: '发现动画', exact: true }).click()
-  await page.waitForURL(origin + '/#explore')
-  check('discovery-navigation-points-to-real-home-section', await page.locator('#explore').isVisible())
+  await page.waitForURL(origin + '/discover')
+  await page.locator('#discovery-title').waitFor()
+  check('discovery-navigation-points-to-public-directory', await page.locator('#discovery-title').isVisible())
+  await page.goto(origin + '/')
 
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })

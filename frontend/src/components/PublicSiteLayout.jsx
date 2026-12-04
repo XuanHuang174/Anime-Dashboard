@@ -9,7 +9,7 @@ export default function PublicSiteLayout() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const session = usePublicSession()
-  const exploring = location.pathname === '/' && location.hash === '#explore'
+  const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/')
 
   useLayoutEffect(() => {
     const preview = new URLSearchParams(location.search).get('home_preview') === '1'

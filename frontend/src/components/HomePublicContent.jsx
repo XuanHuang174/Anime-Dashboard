@@ -25,7 +25,7 @@ export function HomeSearch() {
     if (search) navigate(`/showcase?${new URLSearchParams({ search, page_size: '24' })}#showcasePaginationTop`)
   }
   return <form className="public-home-search" role="search" aria-label="搜索站长的公开记录" onSubmit={submit}>
-    <div><label htmlFor="home-public-search">搜索站长已收录的番剧</label><p>仅搜索站长的公开手账，不包含完整动画库。</p></div>
+    <div><label htmlFor="home-public-search">搜索站长已收录的番剧</label><p>仅搜索站长的公开手账。<Link to={`/discover?${new URLSearchParams({ q: query.trim() })}`}>在动画目录中查找 ↗</Link></p></div>
     <div className="public-home-search-input"><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><input id="home-public-search" value={query} onChange={event => setQuery(event.target.value)} maxLength={120} placeholder="输入中文名或日文名" type="search" /></div>
     <button type="submit" disabled={!query.trim()}>搜索公开记录</button>
   </form>
@@ -37,7 +37,7 @@ export function HomeSelection({ resource }) {
     <div className="public-home-section-title"><h2 id="home-selection-title">站长选页</h2><p>沿着喜欢，翻到这一页</p></div>
     <SectionState resource={resource} empty={!selection ? '下一份选页还在整理，先去公开手账翻一翻吧。' : ''} />
     {resource.status === 'ready' && selection && <div className="public-home-pick">
-      <div className="public-home-pick-copy"><span className="public-home-label">{selection.kind === 'theme' ? '主题选页' : '从公开手账翻到的一页'}</span><h3>{selection.title}</h3><p>{selection.reason}</p><Link to={selection.href}>{selection.kind === 'theme' ? '沿着这个主题翻一翻' : '阅读这部作品的记录'} <span aria-hidden="true">↗</span></Link></div>
+      <div className="public-home-pick-copy"><div className="public-home-pick-meta"><span className="public-home-label">{selection.kind === 'theme' ? '主题选页' : '从公开手账翻到的一页'}</span><small>{selection.records.length} 部预览</small></div><h3>{selection.title}</h3><p>{selection.reason}</p>{selection.records[0]?.tags?.length > 0 && <div className="public-home-pick-tags">{selection.records[0].tags.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}</div>}<Link to={selection.href}>{selection.kind === 'theme' ? '沿着这个主题翻一翻' : '阅读这部作品的记录'} <span aria-hidden="true">↗</span></Link></div>
       <div className="public-home-pick-books">{selection.records.map(item => <Link to={item.href} key={item.id} aria-label={`阅读${item.title}的公开记录`}><HomePoster item={item} /><span>{item.title}</span></Link>)}</div>
     </div>}
   </section>

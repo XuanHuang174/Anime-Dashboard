@@ -7,15 +7,16 @@ import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import SiteArtwork from '../components/SiteArtwork.jsx'
 import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
 import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../components/HomePublicContent.jsx'
+import BackToTop from '../components/BackToTop.jsx'
 
 gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
 
 const explorationEntries = [
-  { path: '/recommendations/similar', icon: 'fa-shuffle', label: 'STORY', title: '从一部找相似', lines: ['从一部', '找相似'], description: '沿着喜欢的故事，继续发现。', color: 'yellow' },
-  { path: '/recommendations/tags', icon: 'fa-tags', label: 'MOOD', title: '按题材翻一翻', lines: ['按题材', '翻一翻'], description: '今天的心情，适合哪种故事？' },
-  { path: '/recommendations/credits', icon: 'fa-microphone', label: 'CREATORS', title: '人物与制作', lines: ['跟着声音', '遇见创作'], description: '人物、声优与熟悉的团队。', color: 'teal' },
-  { path: '/recommendations', icon: 'fa-star', label: 'FOR YOU', title: '为我推荐', lines: ['把我的喜欢', '变成线索'], description: '用你的手账，找到下一部。' },
+  { path: '/recommendations', icon: 'fa-star', label: 'FOR YOU', title: '为我推荐', lines: ['把我的喜欢', '变成线索'], description: '用你的手账，找到下一部。', color: 'yellow' },
+  { path: '/recommendations/similar', icon: 'fa-shuffle', label: 'STORY', title: '从一部找相似', lines: ['从一部', '找相似'], description: '沿着喜欢的故事，继续发现。' },
+  { path: '/recommendations/tags', icon: 'fa-tags', label: 'MOOD', title: '按题材翻一翻', lines: ['按题材', '翻一翻'], description: '今天的心情，适合哪种故事？', color: 'teal' },
+  { path: '/recommendations/credits', icon: 'fa-microphone', label: 'CREATORS', title: '人物与制作', lines: ['跟着声音', '遇见创作'], description: '人物、声优与熟悉的团队。' },
 ]
 
 export default function HomePage() {
@@ -120,5 +121,6 @@ export default function HomePage() {
     <HomeFeatured />
     <div className="public-home-ribbon"><span>把喜欢留在这里。</span><span aria-hidden="true">YOUR NEXT PAGE STARTS HERE ↗</span></div>
     <p className="public-home-credit">首页插画：X / @yng_hoti</p>
+    <BackToTop theme="memphis" />
   </main>
 }
