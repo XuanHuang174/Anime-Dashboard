@@ -37,6 +37,15 @@ class CreditsPreviewGuard:
         return execute(sql, params, many, context)
 
 
+class HistoricalBulkGuard(CreditsWriteGuard):
+    """Only the reviewed static transaction-local routine may bypass DDL guard."""
+    def __call__(self, execute, sql, params, many, context):
+        from recommendations.credits_historical_bulk import CREATE_SQL, DROP_SQL
+        if sql in (CREATE_SQL, DROP_SQL):
+            return execute(sql, params, many, context)
+        return super().__call__(execute, sql, params, many, context)
+
+
 def catalog_snapshot():
     with readonly_snapshot():
         rows = list(RecommendationAnime.objects.filter(bangumi_id__gt=0).order_by('bangumi_id')
@@ -112,6 +121,7 @@ class Command(BaseCommand):
         parser.add_argument('--timeout-seconds', type=int, default=600)
         parser.add_argument('--batch-size', type=int, default=10)
         parser.add_argument('--historical-baseline', action='store_true', help='历史资料补齐仅建基线，不触发新作关注动态')
+        parser.add_argument('--postgres-historical-bulk', action='store_true', help='仅 PostgreSQL 历史基线使用临时批量例程，减少远程往返')
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--apply', action='store_true')
         mode.add_argument('--preview-only', action='store_true', help='显式只读预检，SQL 守卫禁止所有写库操作')
@@ -135,6 +145,9 @@ class Command(BaseCommand):
                 raise SourceError('写入必须提供之前预检的 --expected-plan。')
             if options.get('resume_from') and not options['apply']:
                 raise SourceError('--resume-from 只能用于显式 --apply。')
+            bulk = options.get('postgres_historical_bulk', False)
+            if bulk and (not options['historical_baseline'] or connection.vendor != 'postgresql'):
+                raise SourceError('临时批量例程仅用于 PostgreSQL 的历史基线更新。')
             catalog = catalog_snapshot() if options['catalog'] else None
             if catalog is None:
                 if not re.fullmatch(r'[1-9][0-9]*(,[1-9][0-9]*)*', options['ids'] or ''):
@@ -174,9 +187,14 @@ class Command(BaseCommand):
                         if catalog is not None and current != {identity: expected_catalog[identity] for identity in selected}:
                             raise SourceError('目录已变化，停止后续批次，请重新预检。')
                         prepared = plan.batch(selected)
-                        with connection.execute_wrapper(CreditsWriteGuard()):
-                            result = (publish_batch(prepared, historical_baseline=True) if options['historical_baseline']
-                                      else publish_batch(prepared))
+                        if bulk:
+                            from recommendations.credits_historical_bulk import publish_historical_batch
+                            with connection.execute_wrapper(HistoricalBulkGuard()):
+                                result = publish_historical_batch(prepared)
+                        else:
+                            with connection.execute_wrapper(CreditsWriteGuard()):
+                                result = (publish_batch(prepared, historical_baseline=True) if options['historical_baseline']
+                                          else publish_batch(prepared))
                         report['publication'].append(result)
                         report['database_writes'] |= result['changed']
                         self.stdout.write(json.dumps({'batch': len(report['publication']), **result}))
