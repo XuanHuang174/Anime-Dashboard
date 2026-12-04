@@ -226,14 +226,17 @@ class ArchivePlan:
             subject = self._get('subject', identity)
             if subject:
                 subjects[identity] = subject
+            binding_map = {(identity, row[0]): json.loads(row[1]) for row in self.db.execute('SELECT character,payload FROM bindings WHERE source=?', (identity,))}
             for kind in ('studio', 'voice_actor'):
                 issues = Counter(self.stats[identity, kind]['issues'])
                 raw_rows = [json.loads(row[0]) for row in self.db.execute('SELECT payload FROM raw WHERE source=? AND kind=?', (identity, kind))]
-                binding_map = {(identity, row[0]): json.loads(row[1]) for row in self.db.execute('SELECT character,payload FROM bindings WHERE source=?', (identity,))}
                 fact_map, referenced = {}, {}
                 for raw in raw_rows:
-                    person = self._get('person', raw.get('person_id'))
-                    character = self._get('character', raw.get('character_id')) if kind == 'voice_actor' else None
+                    # Entities in a pinned plan are immutable. Reuse the batch
+                    # dictionaries instead of rereading/decoding popular people
+                    # once for every staff/cast assertion.
+                    person = persons.get(raw.get('person_id')) or self._get('person', raw.get('person_id'))
+                    character = (characters.get(raw.get('character_id')) or self._get('character', raw.get('character_id'))) if kind == 'voice_actor' else None
                     if person:
                         persons[person['person_id']] = person
                         referenced['person', person['person_id']] = person['source_revision']

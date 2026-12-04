@@ -7,7 +7,7 @@ from datetime import timedelta, datetime
 import time
 from django.core import signing
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Max, Subquery
+from django.db.models import Exists, OuterRef, Max, Subquery, F, Q
 from django.utils import timezone
 from rest_framework import serializers
 from . import credits_read as reads, creator_follows as follows
@@ -33,21 +33,22 @@ def publish(observations, *, baseline=False):
     rows = []
     from .credits_models import CreditsAssertion
     observed = {observation.pk: observation for observation in observations if observation.coverage == 'observed'}
-    facts = CreditsAssertion.objects.filter(observation_id__in=observed, source_eligible=True).select_related('person', 'character')
+    studio = [pk for pk, observation in observed.items() if observation.kind == 'studio']
+    voice = [pk for pk, observation in observed.items() if observation.kind == 'voice_actor']
+    # All identity/snapshot qualifications stay in SQL. Return only public IDs
+    # needed by the participation ledger, not repeated person/character blobs.
+    facts = CreditsAssertion.objects.filter(source_eligible=True,
+        person__snapshot_id=F('observation__snapshot_id'),person__person_id=F('source_person_id')).filter(
+        Q(observation_id__in=studio,person__person_type=2,source_code=67) |
+        Q(observation_id__in=voice,person__person_type=1,source_code=0,
+          character__snapshot_id=F('observation__snapshot_id'),character__character_id=F('source_character_id'))
+    ).values_list('observation_id','source_person_id')
     seen = set()
-    for fact in facts:
-        observation = observed[fact.observation_id]
-        person = fact.person
-        if not person or person.snapshot_id != observation.snapshot_id or person.person_id != fact.source_person_id:
-            continue
-        if observation.kind == 'studio':
-            valid = person.person_type == 2 and fact.source_code == 67
-        else:
-            valid = (person.person_type == 1 and fact.source_code == 0 and fact.character is not None
-                and fact.character.snapshot_id == observation.snapshot_id and fact.character.character_id == fact.source_character_id)
-        key = (observation.pk, person.person_id)
-        if valid and key not in seen:
-            rows.append(Publication(kind=observation.kind, person_id=person.person_id, bangumi_id=observation.bangumi_id, observation=observation, baseline=baseline))
+    for observation_id, person_id in facts:
+        observation = observed[observation_id]
+        key = (observation_id, person_id)
+        if key not in seen:
+            rows.append(Publication(kind=observation.kind, person_id=person_id, bangumi_id=observation.bangumi_id, observation=observation, baseline=baseline))
             seen.add(key)
     Publication.objects.bulk_create(rows, ignore_conflicts=True, batch_size=500)
 

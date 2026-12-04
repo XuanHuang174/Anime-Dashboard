@@ -58,6 +58,28 @@ class CreditsBackendTests(TransactionTestCase):
         publish_batch(self.batch('dump-2026-10-21.000000Z'))
         self.assertFalse(CreatorWorkPublication.objects.filter(baseline=False).exists())
 
+    def test_reused_entity_and_alias_validation_checks_full_values_not_only_source_revision(self):
+        publish_batch(self.batch(seeds=(1,)))
+        person = CreditsPerson.objects.get(person_id=201)
+        name = person.name
+        CreditsPerson.objects.filter(pk=person.pk).update(name='被改写的名字')
+        with self.assertRaises(CreditsConflict):
+            publish_batch(self.batch(seeds=(2,)))
+        self.assertFalse(CreditsHead.objects.filter(bangumi_id=2).exists())
+        CreditsPerson.objects.filter(pk=person.pk).update(name=name)
+        alias = person.aliases.first()
+        CreditsAlias.objects.filter(pk=alias.pk).update(search_key='wrong-key')
+        with self.assertRaises(CreditsConflict):
+            publish_batch(self.batch(seeds=(2,)))
+        self.assertFalse(CreditsHead.objects.filter(bangumi_id=2).exists())
+
+    def test_reused_unicode_alias_sets_preserve_quotes_and_backslashes(self):
+        self.fixture.rows['person.jsonlines'][1]['name'] = 'é"\\制作会社'
+        publish_batch(self.batch(seeds=(1,)))
+        result = publish_batch(self.batch(seeds=(2,)))
+        self.assertEqual(result['published'], 2)
+        self.assertEqual(CreditsPerson.objects.get(person_id=201).name, 'é"\\制作会社')
+
     def test_partial_voice_keeps_previous_version_while_complete_studio_advances(self):
         publish_batch(self.batch()); old = CreditsHead.objects.get(bangumi_id=1, kind='voice_actor').current_id
         self.fixture.rows['subject-characters.jsonlines'] = []
