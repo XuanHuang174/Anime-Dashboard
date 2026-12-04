@@ -66,7 +66,7 @@ def changes_for(row, candidate, at, source):
             offer(field, value)
     for field in ('title_zh', 'title_jp', 'season', 'status_type'):
         value = candidate.get(field)
-        if not value or value == row[field]:
+        if not value or value == row[field] or field == 'status_type' and value == '未知':
             continue
         equivalent = (normalized_title(value) == normalized_title(row[field]) if field.startswith('title')
                       else clean_season(value, {}) == clean_season(row[field], {}) if field == 'season' else False)
@@ -91,7 +91,9 @@ def changes_for(row, candidate, at, source):
             offer('tags', raw)
         elif raw != row['tags']:
             pending['tags'] = 'recommendation_features_review_required'
-    return {'bangumi_id': row['bangumi_id'], 'changes': changes, 'pending': pending,
+    review = {key: {'before': row.get(key), 'proposed': candidate.get(key)} for key, reason in pending.items()
+              if reason in ('identity_review_required', 'recommendation_features_review_required')}
+    return {'bangumi_id': row['bangumi_id'], 'changes': changes, 'pending': pending, 'review': review,
             'observed_at': at.isoformat(), 'source': source}
 
 

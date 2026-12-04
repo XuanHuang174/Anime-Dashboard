@@ -36,6 +36,7 @@ class CatalogRefreshTests(TransactionTestCase):
         entry = changes_for(self.row(), self.candidate(tags='校园,恋爱'), AT, 'archive')
         self.assertNotIn('tags', entry['changes'])
         self.assertEqual(entry['pending']['tags'], 'recommendation_features_review_required')
+        self.assertEqual(entry['review']['tags'], {'before':'日常,治愈','proposed':'校园,恋爱'})
         fields = apply_values(self.anime, entry)
         RecommendationAnime.objects.bulk_update([self.anime], sorted(fields))
         self.anime.refresh_from_db()
@@ -64,6 +65,11 @@ class CatalogRefreshTests(TransactionTestCase):
         self.anime.score = 8
         with self.assertRaises(ValueError):
             apply_values(self.anime, entry)
+
+    def test_unknown_source_type_does_not_replace_a_known_type_or_create_identity_work(self):
+        entry = changes_for(self.row(), self.candidate(status_type='未知'), AT, 'archive')
+        self.assertNotIn('status_type', entry['changes'])
+        self.assertNotIn('status_type', entry['pending'])
 
     def test_archive_plan_backup_apply_replay_and_tamper_guards(self):
         with tempfile.TemporaryDirectory() as directory:
