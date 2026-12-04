@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoveryReturn, discoveryPosition, rememberDiscovery, validateDiscovery } from '../src/utils/discovery.js'
+import { discoveryReturn, discoveryPosition, rememberDiscovery, validateDiscovery, validateDiscoveryJournal } from '../src/utils/discovery.js'
 
 test('discovery return preserves only its internal directory location', () => {
   assert.equal(discoveryReturn({ pathname: '/discover', search: '?tag=音乐&cursor=abc' }), '/discover?tag=音乐&cursor=abc')
@@ -23,4 +23,17 @@ test('public details must match the exact canonical identity and bounded text', 
   assert.throws(() => validateDiscovery(data, 2))
   assert.throws(() => validateDiscovery({ ...data, item: { ...item, synopsis: 'x'.repeat(20001) } }, 1))
   assert.throws(() => validateDiscovery({ ...data, item: { ...item, source_url: 'https://outside.test' } }, 1))
+})
+
+test('private discovery overlays reject another account and unsolicited identities', () => {
+  const payload = { version: 'discovery-journal.v1', owner_id: 42, results: [{ bangumi_id: 1, record_id: 7, watch_status: 'completed' }] }
+  assert.equal(validateDiscoveryJournal(payload, [1], 'subject:42')[1].record_id, 7)
+  assert.throws(() => validateDiscoveryJournal(payload, [1], 'subject:43'))
+  assert.throws(() => validateDiscoveryJournal(payload, [2], 'subject:42'))
+  assert.throws(() => validateDiscoveryJournal({ ...payload, results: [...payload.results, ...payload.results] }, [1, 2], 'subject:42'))
+  assert.throws(() => validateDiscoveryJournal({ ...payload, results: [{ bangumi_id: 1, record_id: null, watch_status: 'completed' }] }, [1], 'subject:42'))
+})
+
+test('removed public works are absent rather than incorrectly marked as not owned', () => {
+  assert.deepEqual(validateDiscoveryJournal({ version: 'discovery-journal.v1', owner_id: 42, results: [] }, [1], 'subject:42'), {})
 })

@@ -1,0 +1,36 @@
+/* B2: quiet controls and a complete story-to-journal reading path. */
+.discovery-scope { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:22px 0 18px; }
+.discovery-scope button { background:#fffdfa; border:1px solid #111; padding:9px 15px; min-height:44px; font-weight:800; font-size:13px; }
+.discovery-scope button[aria-pressed=true] { background:#111; color:#fff; box-shadow:3px 3px #4ecdc4; }
+.discovery-scope > span { color:#6b5e56; font-size:12px; margin-left:5px; }
+.discovery-policy { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:18px; font-size:11px; }
+.discovery-policy > span { padding:5px 9px; border:1px solid #c8bcb1; background:#fffdfa; }
+.discovery-policy details { flex:1 1 100%; color:#65574f; line-height:1.9; }.discovery-policy summary { cursor:pointer; width:fit-content; padding:7px 0; }.discovery-policy p { max-width:860px; padding:8px 0; }
+.discovery-member-actions { min-width:0; max-width:100%; }.discovery-member-actions > button,.discovery-card-bottom > button { border:1px solid #111; background:#ffe66d; min-height:40px; padding:8px 12px; font-weight:800; }
+.discovery-card-bottom .discovery-owned { display:block; background:#d9f2ee; padding:9px 8px; font-size:10px; }
+.discovery-card-bottom .discovery-member-login { text-decoration:underline; text-underline-offset:4px; padding-top:11px; }
+.discovery-member-actions > p { font-size:11px; color:#952f29; line-height:1.8; margin-top:8px; overflow-wrap:anywhere; }.discovery-member-actions > p a { display:block; text-decoration:underline; }
+.discovery-member-error button { border:0; background:none; min-height:40px; text-decoration:underline; }
+.discovery-story-anchor { display:inline-block; font-size:13px; font-weight:800; border-bottom:2px solid #4ecdc4; margin:4px 0 18px; padding:8px 0; min-height:44px; }
+.discovery-detail-body { grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr); align-items:start; gap:34px; padding-top:26px; border-top:2px solid #111; }
+.discovery-synopsis { padding:24px 28px 28px; background:#fffdfa; border:1px solid #d7c9be; box-shadow:4px 4px #ede0d4; min-width:0; }
+.discovery-synopsis h2 { scroll-margin-top:25px; }.discovery-synopsis p { max-width:65ch; line-height:2; }
+.discovery-journal-note { position:relative; background:#fff1ad; border:2px solid #111; padding:28px 24px; box-shadow:4px 4px #111; min-width:0; }
+.discovery-journal-note .discovery-tape { left:38%; width:80px; top:-11px; }.discovery-journal-note small { font:10px monospace; letter-spacing:.08em; }
+.discovery-journal-note h2 { font-size:24px; font-weight:900; margin:16px 0 12px; }.discovery-journal-note > p { font-size:13px; color:#645329; line-height:1.9; margin-bottom:20px; }
+.discovery-journal-note .discovery-member-login,.discovery-journal-note .discovery-owned,.discovery-journal-note .discovery-want { display:block; width:100%; padding:12px 14px; background:#111; color:#fff; border:2px solid #111; box-shadow:3px 3px #4ecdc4; font-size:14px; text-align:center; min-height:48px; font-weight:800; }
+.discovery-member-secondary { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }.discovery-member-secondary button { min-height:44px; padding:8px 5px; border:1px solid #111; background:#fffdfa; font-size:12px; font-weight:700; }
+.discovery-continue { margin-top:46px; }.discovery-continue .discovery-section-heading { margin-bottom:22px; }
+.discovery-continue-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }.discovery-thread { border:2px solid #111; background:#fffdfa; padding:24px 26px; position:relative; box-shadow:3px 3px #111; }
+.discovery-thread small { font:10px monospace; letter-spacing:.08em; }.discovery-thread h3 { font-size:23px; font-weight:900; margin:13px 0 10px; }.discovery-thread p { font-size:13px; line-height:1.9; color:#65574f; margin-bottom:18px; }
+.discovery-thread > div { display:flex; flex-wrap:wrap; gap:7px 18px; }.discovery-thread a { display:inline-block; min-height:40px; padding:9px 0; font-size:13px; font-weight:800; border-bottom:2px solid #4ecdc4; }.discovery-thread.is-similar { background:#d9f2ee; }.discovery-thread.is-similar a { border-bottom-color:#111; }
+.discovery-detail-end { margin-top:35px; padding-top:22px; color:#65574f; }.discovery-detail-end > span { font-size:11px; }
+@media(max-width:1000px) { .discovery-detail-body { grid-template-columns:minmax(0,1.35fr) minmax(240px,1fr); gap:24px; }.discovery-journal-note { padding:24px 18px; }.discovery-synopsis { padding:22px; } }
+@media(max-width:620px) {
+ .discovery-opening-row { padding:22px 0; }.discovery-scope { gap:8px; margin-top:15px; }.discovery-scope > span { flex-basis:100%; margin:5px 0 0; font-size:11px; }
+ .discovery-card-meta { grid-template-columns:1fr; gap:3px; min-height:6.2em; align-content:start; }.discovery-card-meta > span:first-child { white-space:nowrap; display:block; text-overflow:ellipsis; }.discovery-rating { text-align:left; }
+ .discovery-card-bottom { gap:6px; flex-direction:column; min-height:83px; }.discovery-card-bottom > a { padding:5px 0; }.discovery-card-bottom .discovery-member-login { padding-top:5px; }
+ .discovery-detail-body { grid-template-columns:1fr; gap:28px; padding-top:24px; }.discovery-synopsis { padding:20px 17px; }.discovery-journal-note { padding:25px 20px; }
+ .discovery-member-actions.is-detail { width:100%; }.discovery-journal-note h2 { font-size:22px; }.discovery-continue { margin-top:34px; }.discovery-continue-grid { grid-template-columns:1fr; gap:18px; }.discovery-thread { padding:22px 20px; }.discovery-thread h3 { font-size:21px; }
+ .discovery-continue .discovery-section-heading small { display:none; }.discovery-detail-end { gap:5px; }.discovery-detail-end > span { flex-basis:100%; }
+}

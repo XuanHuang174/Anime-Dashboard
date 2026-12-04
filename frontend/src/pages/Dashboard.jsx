@@ -776,6 +776,14 @@ function Dashboard() {
     setCurationRequest({id,key:Date.now()});setWorkspace('curations')
   }
   const collectWork = item => setCollectRequest({records:[{id:item.id,title:item.title}]})
+  useEffect(() => {
+    if (isSharedJournal || isAdminJournalReview) return
+    const params = new URLSearchParams(location.search), id = params.get('record')
+    if (!id || !/^[1-9]\d{0,14}$/.test(id) || params.has('arrange') || params.has('curation')) return
+    params.delete('record')
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true })
+    setWorkspace('journal'); openPlanRecord(Number(id), { readOnly: true })
+  }, [location.search, planSession, isSharedJournal, isAdminJournalReview])
   useEffect(()=>{
     if(isSharedJournal||isAdminJournalReview)return
     const params=new URLSearchParams(location.search), id=params.get('curation')

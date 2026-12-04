@@ -24,6 +24,11 @@ class DiscoveryTests(APITestCase):
                       season='2026-7', status_type='TV', tags='日常系,音乐', nsfw=False,
                       cover_url=f'https://media.example.test/covers/{identity}.jpg', synopsis='公开简介。' * 100)
         values.update(changes)
+        # B2 fixtures explicitly carry source observations; never infer them in production.
+        parts = values['season'].split('-')
+        release = '-'.join(part.zfill(2) if index else part for index, part in enumerate(parts))
+        values.update(source_release=release if release[:4].isdigit() else '', rating_count=1000,
+                      collection_count=2000, discovery_regions='|日本|', discovery_metadata_version=1)
         return RecommendationAnime.objects.create(bangumi_id=identity, **values)
 
     def test_anonymous_and_expired_login_only_read_public_catalog(self):
@@ -75,7 +80,7 @@ class DiscoveryTests(APITestCase):
 
     def test_newest_oldest_and_unknown_dates(self):
         self.work(1, season='2026-1'); self.work(2, season='2026-7'); self.work(3, season='未知')
-        self.assertEqual([r['bangumi_id'] for r in self.client.get(self.url).data['results']], [2, 1, 3])
+        self.assertEqual([r['bangumi_id'] for r in self.client.get(self.url, {'sort': 'newest', 'scope': 'all'}).data['results']], [2, 1, 3])
         self.assertEqual([r['bangumi_id'] for r in self.client.get(self.url, {'sort': 'oldest'}).data['results']], [1, 2])
         self.assertEqual(discovery_fields('2026-02-31', 'TV', '')['discovery_year'], 0)
 

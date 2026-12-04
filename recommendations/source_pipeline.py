@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .normalization import clean_id, clean_nsfw, clean_score, clean_season, clean_tags, text
+from .discovery_metadata import source_metadata
 
 
 MANIFEST_URL = 'https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json'
@@ -220,6 +221,7 @@ def normalize_subject(row):
         'synopsis': text(row.get('summary')),
         'nsfw': clean_nsfw(row.get('nsfw')),
     }
+    result.update(source_metadata(row))
     # Omit missing cover rather than clearing a previously hosted image on a
     # subsequent full archive import. API enrichment adds real image URLs.
     images = row.get('images') or {}

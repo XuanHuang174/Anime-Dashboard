@@ -132,6 +132,15 @@ def fetch_subject(client, identity, limiter, headers, retries=2, sleep=time.slee
 
 def merge_metadata(row, api, refresh=False):
     result = dict(row)
+    from .discovery_metadata import FIELDS
+    for key in FIELDS:
+        value = api.get(key)
+        # API does not expose archive meta_tags consistently. Missing region or
+        # classification must never erase an explicit archive observation.
+        if key in ('discovery_regions', 'discovery_excluded', 'discovery_metadata_version'):
+            continue
+        if value is not None and value != '' and (refresh or result.get(key) in (None, '')):
+            result[key] = value
     for key in ('title_zh', 'title_jp', 'score', 'tags', 'season', 'status_type', 'synopsis', 'cover_url'):
         value = api.get(key)
         # Never clear archive data/R2 covers with a missing API field. A zero

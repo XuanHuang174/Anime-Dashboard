@@ -9,6 +9,7 @@ from django.utils.html import strip_tags
 
 from .models import RecommendationAnime
 from .normalization import clean_id, clean_nsfw, clean_score, clean_season, clean_tags, text
+from .discovery_metadata import FIELDS as DISCOVERY_SOURCE_FIELDS, integer, release_bounds, REGIONS
 
 
 FIELD_ALIASES = {
@@ -22,6 +23,7 @@ FIELD_ALIASES = {
     'synopsis': ('synopsis', 'summary', 'description'),
     'nsfw': ('nsfw',),
 }
+FIELD_ALIASES.update({field: (field,) for field in DISCOVERY_SOURCE_FIELDS})
 
 
 def is_hosted_cover(url):
@@ -48,7 +50,28 @@ def normalize_row(row, id_field=None):
         if key is None:
             continue  # Absent fields preserve existing data in incremental updates.
         value = row[key]
-        if field == 'score':
+        if field in ('rating_count', 'collection_count', 'source_rank'):
+            if value is not None and integer(value) is None:
+                raise ValueError('目录统计必须为非负整数或 null')
+            values[field] = value
+        elif field == 'source_release':
+            if value and not release_bounds(value)[0]:
+                raise ValueError('发行日期必须保留来源精度')
+            values[field] = value
+        elif field == 'discovery_regions':
+            if not isinstance(value, str) or len(value) > 128 or any(region not in REGIONS for region in value.strip('|').split('|') if region):
+                raise ValueError('地区必须来自明确来源分类')
+            regions = sorted({region for region in value.strip('|').split('|') if region})
+            values[field] = '|' + '|'.join(regions) + '|' if regions else ''
+        elif field == 'discovery_excluded':
+            if type(value) is not bool:
+                raise ValueError('作品分类必须为布尔值')
+            values[field] = value
+        elif field == 'discovery_metadata_version':
+            if type(value) is not int or value != 1:
+                raise ValueError('目录元数据版本不兼容')
+            values[field] = value
+        elif field == 'score':
             values[field] = clean_score(value)
         elif field == 'tags':
             values[field] = clean_tags(value)

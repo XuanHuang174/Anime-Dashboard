@@ -43,10 +43,23 @@ class RecommendationAnime(models.Model):
     discovery_month = models.PositiveSmallIntegerField(default=0, editable=False)
     discovery_type = models.CharField(max_length=16, default='', blank=True, editable=False)
     discovery_topics = models.CharField(max_length=1024, default='', blank=True, editable=False)
+    rating_count = models.PositiveIntegerField(null=True, blank=True, default=None)
+    collection_count = models.PositiveIntegerField(null=True, blank=True, default=None)
+    source_rank = models.PositiveIntegerField(null=True, blank=True, default=None)
+    source_release = models.CharField(max_length=10, default='', blank=True)
+    discovery_regions = models.CharField(max_length=128, default='', blank=True)
+    discovery_excluded = models.BooleanField(default=False)
+    discovery_metadata_version = models.PositiveSmallIntegerField(default=0, editable=False)
+    discovery_release_start = models.DateField(null=True, blank=True, editable=False)
+    discovery_release_end = models.DateField(null=True, blank=True, editable=False)
+    discovery_merit = models.FloatField(default=0, editable=False)
+    discovery_release_key = models.PositiveIntegerField(default=0, editable=False)
 
     def save(self, *args, **kwargs):
         from .discovery_fields import discovery_fields
         values = discovery_fields(self.season, self.status_type, self.tags)
+        from .discovery_metadata import projections
+        values.update(projections(self))
         for field, value in values.items():
             setattr(self, field, value)
         if kwargs.get('update_fields') is not None:
@@ -60,6 +73,9 @@ class RecommendationAnime(models.Model):
         indexes = [
             models.Index(fields=['nsfw', '-discovery_year', '-discovery_month', 'bangumi_id'], name='discovery_newest_idx'),
             models.Index(fields=['nsfw', '-score', 'bangumi_id'], name='discovery_score_idx'),
+            models.Index(fields=['nsfw', '-discovery_merit', 'bangumi_id'], name='discovery_merit_idx'),
+            models.Index(fields=['nsfw', '-collection_count', 'bangumi_id'], name='discovery_popular_idx'),
+            models.Index(fields=['nsfw', '-discovery_release_key', 'bangumi_id'], name='discovery_release_idx'),
         ]
         constraints = [
             models.CheckConstraint(

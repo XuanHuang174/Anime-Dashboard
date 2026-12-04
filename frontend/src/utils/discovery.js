@@ -5,7 +5,7 @@ export const rememberDiscovery = (key, value) => {
   if (positions.size > 16) positions.delete(positions.keys().next().value)
 }
 export const discoveryPosition = key => positions.get(key)
-export const DISCOVERY_KEYS = ['q', 'tag', 'year', 'quarter', 'type', 'sort', 'cursor']
+export const DISCOVERY_KEYS = ['q', 'tag', 'year', 'quarter', 'type', 'sort', 'cursor', 'scope', 'release', 'region', 'min_votes']
 export function discoveryReturn(value) {
   if (!value || value.pathname !== '/discover' || typeof value.search !== 'string' || /[\u0000-\u001f]/.test(value.search)
     || value.search && !value.search.startsWith('?')) return '/discover'
@@ -19,6 +19,9 @@ export function validateDiscovery(data, detailId) {
     && ['title', 'original', 'season', 'type', 'cover', 'href'].every(key => typeof item[key] === 'string')
     && item.href === `/discover/${item.bangumi_id}` && Array.isArray(item.tags) && item.tags.every(tag => typeof tag === 'string')
     && (item.score === null || typeof item.score === 'number' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 10)
+    && ['rating_count', 'collection_count'].every(key => item[key] == null || Number.isInteger(item[key]) && item[key] >= 0 && item[key] <= 2147483647)
+    && (item.release === undefined || typeof item.release === 'string' && item.release.length <= 10)
+    && (item.release_state === undefined || ['unknown', 'upcoming', 'uncertain', 'released'].includes(item.release_state))
   if (detailId !== undefined) {
     if (!validItem(data.item) || data.item.bangumi_id !== detailId || typeof data.item.synopsis !== 'string' || data.item.synopsis.length > 20000
       || data.item.source_url !== `https://bgm.tv/subject/${detailId}`) invalid()
@@ -26,4 +29,16 @@ export function validateDiscovery(data, detailId) {
     || !['next', 'previous'].every(key => data[key] === null || typeof data[key] === 'string')
     || !['tags', 'types'].every(key => Array.isArray(data.filters?.[key]) && data.filters[key].every(value => typeof value === 'string'))) invalid()
   return data
+}
+
+export function validateDiscoveryJournal(data, ids, session) {
+  if (data?.version !== 'discovery-journal.v1' || !Number.isSafeInteger(data.owner_id) || data.owner_id < 1 || session !== `subject:${data.owner_id}`
+      || !Array.isArray(data.results) || data.results.length > ids.length) throw new Error('手账状态归属不一致，请重新登录。')
+  const rows = {}
+  for (const row of data.results) {
+    if (!ids.includes(row.bangumi_id) || rows[row.bangumi_id] || !(row.record_id === null && row.watch_status === null
+        || Number.isSafeInteger(row.record_id) && row.record_id > 0 && ['plan', 'watching', 'completed', 'on_hold'].includes(row.watch_status))) throw new Error('手账状态不完整，请重新读取。')
+    rows[row.bangumi_id] = row
+  }
+  return rows
 }
