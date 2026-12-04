@@ -36,6 +36,8 @@ class RecommendationAnime(models.Model):
     status_type = models.CharField('作品类型', max_length=32, blank=True, default='')
     synopsis = models.TextField('简介', blank=True, default='')
     nsfw = models.BooleanField('成人内容标记', null=True, blank=True, default=None, db_index=True)
+    public_source_tags = models.CharField(max_length=4000, null=True, blank=True, default=None, editable=False)
+    source_observations = models.JSONField(default=dict, blank=True, editable=False)
     created_at = models.DateTimeField('入库时间', auto_now_add=True)
     updated_at = models.DateTimeField('更新时间', auto_now=True)
 
@@ -57,7 +59,7 @@ class RecommendationAnime(models.Model):
 
     def save(self, *args, **kwargs):
         from .discovery_fields import discovery_fields
-        values = discovery_fields(self.season, self.status_type, self.tags)
+        values = discovery_fields(self.season, self.status_type, self.public_source_tags if self.public_source_tags is not None else self.tags)
         from .discovery_metadata import projections
         values.update(projections(self))
         for field, value in values.items():

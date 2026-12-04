@@ -16,7 +16,7 @@ export default function PublicSiteLayout() {
     const saved = !preview && location.pathname === '/' && (homePosition(location.key) || (location.state?.restoreHome ? lastHomePosition() : null))
     const hashTarget = !saved && location.pathname === '/' && location.hash === '#explore'
     if (!saved && !hashTarget) {
-      if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      if (navigationType !== 'POP' && location.pathname !== '/discover') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
       return undefined
     }
     beginHomeRestore(location.key)

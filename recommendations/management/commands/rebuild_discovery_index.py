@@ -19,13 +19,13 @@ class Command(BaseCommand):
         last = scanned = changed = 0
         while True:
             with transaction.atomic():
-                query = RecommendationAnime.objects.filter(pk__gt=last).order_by('pk').only('pk', 'season', 'status_type', 'tags', 'score', 'rating_count', 'source_release', *FIELDS, *PROJECTION_FIELDS)
+                query = RecommendationAnime.objects.filter(pk__gt=last).order_by('pk').only('pk', 'season', 'status_type', 'tags', 'public_source_tags', 'score', 'rating_count', 'source_release', *FIELDS, *PROJECTION_FIELDS)
                 if options['apply']:
                     query = query.select_for_update()
                 rows = list(query[:size])
                 pending = []
                 for row in rows:
-                    values = discovery_fields(row.season, row.status_type, row.tags)
+                    values = discovery_fields(row.season, row.status_type, row.public_source_tags if row.public_source_tags is not None else row.tags)
                     values.update(projections(row))
                     if any(getattr(row, key) != value for key, value in values.items()):
                         for key, value in values.items():

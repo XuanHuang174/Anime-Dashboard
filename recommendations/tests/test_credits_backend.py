@@ -6,7 +6,8 @@ from unittest.mock import patch
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, connections, IntegrityError
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc
+from types import SimpleNamespace
 from django.utils import timezone
 from django.test import TransactionTestCase
 from django.test.utils import CaptureQueriesContext
@@ -21,6 +22,10 @@ from .test_credits_source import CreditsArchiveFixture
 
 class CreditsBackendTests(TransactionTestCase):
     def setUp(self):
+        # Fixed archive fixtures must not expire as the wall clock advances.
+        for module in ('credits_read', 'credits_coverage'):
+            clock = patch(f'recommendations.{module}.timezone', SimpleNamespace(now=lambda: datetime(2026, 10, 25, tzinfo=utc.utc)))
+            clock.start(); self.addCleanup(clock.stop)
         self.fixture = CreditsArchiveFixture()
         RecommendationAnime.objects.bulk_create([RecommendationAnime(bangumi_id=i, title_zh=f'目录{i}', nsfw=rating)
             for i, rating in ((1, False), (2, True), (3, None))])
@@ -44,6 +49,14 @@ class CreditsBackendTests(TransactionTestCase):
         self.assertEqual(before, list(RecommendationAnime.objects.values()))
         self.assertFalse(RecommendationPreference.objects.exists())
         self.assertEqual(CreditsAlias.objects.filter(search_key='synthetic actor').count(), 1)
+
+    def test_historical_refresh_only_baselines_new_participations(self):
+        from recommendations.creator_models import CreatorWorkPublication
+        publish_batch(self.batch(), historical_baseline=True)
+        self.assertTrue(CreatorWorkPublication.objects.exists())
+        self.assertFalse(CreatorWorkPublication.objects.filter(baseline=False).exists())
+        publish_batch(self.batch('dump-2026-10-21.000000Z'))
+        self.assertFalse(CreatorWorkPublication.objects.filter(baseline=False).exists())
 
     def test_partial_voice_keeps_previous_version_while_complete_studio_advances(self):
         publish_batch(self.batch()); old = CreditsHead.objects.get(bangumi_id=1, kind='voice_actor').current_id

@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 from django.utils.html import strip_tags
 
 from .models import RecommendationAnime
@@ -101,6 +102,17 @@ def normalize_row(row, id_field=None):
 @transaction.atomic
 def upsert_anime(bangumi_id, values):
     values = values.copy()
+    from .catalog_refresh import digest, TRACKED_FIELDS
+    existing = RecommendationAnime.objects.select_for_update().filter(bangumi_id=bangumi_id).first()
+    observations = dict(existing.source_observations) if existing else {}
+    # Generic imports have no pinned historical observation time. Mark the
+    # ingestion time conservatively so older archives cannot override them.
+    for key in TRACKED_FIELDS:
+        if key in values:
+            observations[key] = {'at': timezone.now().isoformat(), 'hash': digest(values[key]), 'source': 'import'}
+    values['source_observations'] = observations
+    if 'tags' in values:
+        values['public_source_tags'] = values['tags']
     # An unknown incremental classification must not downgrade an existing
     # adult/non-adult decision. New records still get the model's None default.
     if values.get('nsfw', False) is None:

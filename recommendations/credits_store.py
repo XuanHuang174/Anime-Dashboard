@@ -32,7 +32,7 @@ def _entities(model, snapshot, rows, identity_key):
 
 
 @transaction.atomic
-def publish_batch(prepared):
+def publish_batch(prepared, *, historical_baseline=False):
     body = {key: value for key, value in prepared.items() if key != 'fingerprint'}
     if digest(body) != prepared.get('fingerprint'):
         raise CreditsConflict('参与关系预检内容已变化。')
@@ -114,7 +114,10 @@ def publish_batch(prepared):
     CreditsHead.objects.bulk_create([head for head in affected if head.pk is None], batch_size=100)
     CreditsHead.objects.bulk_update([head for head in affected if head.pk is not None], ('last_attempt', 'current'), batch_size=100)
     from .creator_activity import publish
-    publish(new_observations)
+    if historical_baseline:
+        publish(new_observations, baseline=True)
+    else:
+        publish(new_observations)
     state.revision += 1; state.save(update_fields=('revision',))
     return {'changed': True, 'revision': state.revision, 'published': published,
             'quarantined': len(pending) - published, 'replayed': len(existing)}

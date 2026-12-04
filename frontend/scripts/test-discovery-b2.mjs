@@ -55,7 +55,7 @@ try {
   await page.getByRole('button',{name:'上一页',exact:true}).click(); await ready()
   await page.getByRole('button',{name:'全部已收录',exact:true}).click(); await page.waitForURL(/scope=all/); await ready()
   check('complete-scope-retains-future-work', (await ids()).includes(1900000100))
-  await page.getByRole('button',{name:/^筛选/}).click()
+  await page.getByRole('button',{name:/筛选/}).first().click()
   await page.getByLabel('放送状态',{exact:true}).selectOption('upcoming')
   await page.waitForURL(/release=upcoming/)
   await page.waitForFunction(()=>document.querySelector('.discovery-card')?.dataset.workId==='1900000100' && document.querySelectorAll('.discovery-card').length===1)

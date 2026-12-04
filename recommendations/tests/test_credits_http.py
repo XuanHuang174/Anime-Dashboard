@@ -6,7 +6,8 @@ from time import perf_counter
 import shutil
 import subprocess
 from django.conf import settings
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc
+from types import SimpleNamespace
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -30,6 +31,8 @@ ROOT = '/api/recommendations/credits/'
                    RECOMMENDATION_CREDITS_CANARY_USERS=[])
 class CreditsHTTPTests(TransactionTestCase):
     def setUp(self):
+        clock = patch('recommendations.credits_read.timezone', SimpleNamespace(now=lambda: datetime(2026, 10, 25, tzinfo=utc.utc)))
+        clock.start(); self.addCleanup(clock.stop)
         cache.clear()
         self.owner = get_user_model().objects.create_user('credits-owner')
         self.other = get_user_model().objects.create_user('credits-other')
@@ -254,7 +257,7 @@ class CreditsHTTPTests(TransactionTestCase):
         self.publish('dump-2026-10-21.000000Z', [1])
         self.assertEqual(self.get('subjects/1/').data['sections']['voice_actor']['status'], 'partial')
         self.assertEqual(self.get('entities/voice_actor/101/').status_code, 404)
-        CreditsSnapshot.objects.update(source_at=timezone.now() - timedelta(days=46))
+        CreditsSnapshot.objects.update(source_at=datetime(2026, 8, 1, tzinfo=utc.utc))
         self.assertEqual(self.get('subjects/1/').data['sections']['studio']['status'], 'stale')
         self.assertFalse(self.get('search/', kind='studio', q='合成').data['results'])
 

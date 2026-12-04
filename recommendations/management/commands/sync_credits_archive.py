@@ -52,7 +52,7 @@ def verified_resume(plan, report, path):
         raise SourceError('续跑报告超过读取上限。')
     previous = json.loads(path.read_text(encoding='utf-8'))
     keys = ('snapshot', 'plan_fingerprint', 'source_count', 'scope', 'batch_size',
-            'batch_count', 'catalog_identity_fingerprint')
+            'batch_count', 'catalog_identity_fingerprint', 'historical_baseline')
     if (not isinstance(previous, dict) or previous.get('mode') != 'apply'
             or any(previous.get(key) != report[key] for key in keys)):
         raise SourceError('续跑报告与当前归档、目录或批次计划不一致。')
@@ -111,6 +111,7 @@ class Command(BaseCommand):
         parser.add_argument('--report', type=Path, required=True)
         parser.add_argument('--timeout-seconds', type=int, default=600)
         parser.add_argument('--batch-size', type=int, default=10)
+        parser.add_argument('--historical-baseline', action='store_true', help='历史资料补齐仅建基线，不触发新作关注动态')
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--apply', action='store_true')
         mode.add_argument('--preview-only', action='store_true', help='显式只读预检，SQL 守卫禁止所有写库操作')
@@ -145,7 +146,10 @@ class Command(BaseCommand):
                     timeout_seconds=options['timeout_seconds']) as plan:
                 report = plan.preview(catalog)
                 report.update(mode='apply' if options['apply'] else 'preview', publication=[],
-                    batch_size=options['batch_size'], catalog_identity_fingerprint=digest(catalog))
+                    batch_size=options['batch_size'], catalog_identity_fingerprint=digest(catalog),
+                    historical_baseline=options['historical_baseline'])
+                if options['historical_baseline']:
+                    report['plan_fingerprint'] = digest([report['plan_fingerprint'], 'historical-baseline'])
                 report['batch_count'] = (len(plan.seeds) + options['batch_size'] - 1) // options['batch_size']
                 if options['apply']:
                     if options['expected_plan'] != report['plan_fingerprint']:
@@ -171,7 +175,8 @@ class Command(BaseCommand):
                             raise SourceError('目录已变化，停止后续批次，请重新预检。')
                         prepared = plan.batch(selected)
                         with connection.execute_wrapper(CreditsWriteGuard()):
-                            result = publish_batch(prepared)
+                            result = (publish_batch(prepared, historical_baseline=True) if options['historical_baseline']
+                                      else publish_batch(prepared))
                         report['publication'].append(result)
                         report['database_writes'] |= result['changed']
                         self.stdout.write(json.dumps({'batch': len(report['publication']), **result}))

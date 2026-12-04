@@ -28,26 +28,27 @@ def head():
     return Publication.objects.aggregate(value=Max('pk'))['value'] or 0
 
 
-def publish(observations):
+def publish(observations, *, baseline=False):
     """Inside Credits publication's transaction/global lock, after heads are set."""
     rows = []
-    for observation in observations:
-        if observation.coverage != 'observed':
+    from .credits_models import CreditsAssertion
+    observed = {observation.pk: observation for observation in observations if observation.coverage == 'observed'}
+    facts = CreditsAssertion.objects.filter(observation_id__in=observed, source_eligible=True).select_related('person', 'character')
+    seen = set()
+    for fact in facts:
+        observation = observed[fact.observation_id]
+        person = fact.person
+        if not person or person.snapshot_id != observation.snapshot_id or person.person_id != fact.source_person_id:
             continue
-        facts = observation.assertions.filter(source_eligible=True).select_related('person', 'character')
-        seen = set()
-        for fact in facts:
-            person = fact.person
-            if not person or person.snapshot_id != observation.snapshot_id or person.person_id != fact.source_person_id:
-                continue
-            if observation.kind == 'studio':
-                valid = person.person_type == 2 and fact.source_code == 67
-            else:
-                valid = (person.person_type == 1 and fact.source_code == 0 and fact.character is not None
-                    and fact.character.snapshot_id == observation.snapshot_id and fact.character.character_id == fact.source_character_id)
-            if valid and person.person_id not in seen:
-                rows.append(Publication(kind=observation.kind, person_id=person.person_id, bangumi_id=observation.bangumi_id, observation=observation))
-                seen.add(person.person_id)
+        if observation.kind == 'studio':
+            valid = person.person_type == 2 and fact.source_code == 67
+        else:
+            valid = (person.person_type == 1 and fact.source_code == 0 and fact.character is not None
+                and fact.character.snapshot_id == observation.snapshot_id and fact.character.character_id == fact.source_character_id)
+        key = (observation.pk, person.person_id)
+        if valid and key not in seen:
+            rows.append(Publication(kind=observation.kind, person_id=person.person_id, bangumi_id=observation.bangumi_id, observation=observation, baseline=baseline))
+            seen.add(key)
     Publication.objects.bulk_create(rows, ignore_conflicts=True, batch_size=500)
 
 

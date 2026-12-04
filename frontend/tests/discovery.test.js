@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoveryReturn, discoveryPosition, rememberDiscovery, validateDiscovery, validateDiscoveryJournal } from '../src/utils/discovery.js'
+import { DISCOVERY_QUICK_TAGS, distinctOriginalTitle, discoveryReturn, discoveryPosition, rememberDiscovery, validateDiscovery, validateDiscoveryJournal } from '../src/utils/discovery.js'
+
+test('common genre shortcuts follow catalog order and duplicate original names stay quiet', () => {
+  assert.deepEqual(DISCOVERY_QUICK_TAGS, ['', '日常', '治愈', '喜剧', '校园', '恋爱', '百合', '科幻', '奇幻'])
+  assert.equal(distinctOriginalTitle({ title:'CLANNAD ～AFTER STORY～', original:'CLANNAD ~AFTER STORY~' }), false)
+  assert.equal(distinctOriginalTitle({ title:'星际牛仔', original:'カウボーイビバップ' }), true)
+})
 
 test('discovery return preserves only its internal directory location', () => {
   assert.equal(discoveryReturn({ pathname: '/discover', search: '?tag=音乐&cursor=abc' }), '/discover?tag=音乐&cursor=abc')

@@ -5,6 +5,8 @@ export const rememberDiscovery = (key, value) => {
   if (positions.size > 16) positions.delete(positions.keys().next().value)
 }
 export const discoveryPosition = key => positions.get(key)
+export const DISCOVERY_QUICK_TAGS = ['', '日常', '治愈', '喜剧', '校园', '恋爱', '百合', '科幻', '奇幻']
+export const distinctOriginalTitle = item => Boolean(item.original && item.original.normalize('NFKC').replace(/[\p{P}\p{Z}\p{S}]/gu, '').toLowerCase() !== item.title.normalize('NFKC').replace(/[\p{P}\p{Z}\p{S}]/gu, '').toLowerCase())
 export const DISCOVERY_KEYS = ['q', 'tag', 'year', 'quarter', 'type', 'sort', 'cursor', 'scope', 'release', 'region', 'min_votes']
 export function discoveryReturn(value) {
   if (!value || value.pathname !== '/discover' || typeof value.search !== 'string' || /[\u0000-\u001f]/.test(value.search)

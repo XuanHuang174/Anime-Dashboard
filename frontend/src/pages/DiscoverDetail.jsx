@@ -7,7 +7,7 @@ import { usePublicSession } from '../hooks/usePublicReturn.js'
 import BackToTop from '../components/BackToTop.jsx'
 import DiscoveryJournalProvider, { DiscoveryJournalNote } from '../components/DiscoveryJournal.jsx'
 import { DiscoveryFailure, DiscoveryPoster } from './Discover.jsx'
-import { discoveryPosition, discoveryReturn, validateDiscovery } from '../utils/discovery.js'
+import { distinctOriginalTitle, discoveryReturn, validateDiscovery } from '../utils/discovery.js'
 import '../styles/discovery.css'
 
 export default function DiscoverDetail() {
@@ -30,15 +30,8 @@ export default function DiscoverDetail() {
   }, [bangumiId, attempt])
   useGSAP(() => {
     if (state.status !== 'ready' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const source = discoveryPosition(location.state?.discoveryReturn?.key)
-    const rect = source?.coverRect
-    const poster = root.current.querySelector('.discovery-detail-art .discovery-poster')
-    if (state.item.cover && source?.item === Number(bangumiId) && rect?.viewport === window.innerWidth && rect.top < window.innerHeight && rect.top + rect.height > 0) {
-      const target = poster.getBoundingClientRect()
-      gsap.fromTo(poster, { x: rect.left-target.left, y: rect.top-target.top, scaleX: rect.width/target.width, scaleY: rect.height/target.height, rotation: 0, transformOrigin: '0 0' },
-        { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: -1.5, duration: .38, clearProps: 'transform,transformOrigin', ease: 'power3.inOut' })
-    } else gsap.from('.discovery-detail-art', { y: 12, rotation: -2, opacity: .5, duration: .36, clearProps: 'transform,opacity', ease: 'power3.out' })
-    gsap.from('.discovery-detail-copy', { y: 10, opacity: .4, duration: .28, clearProps: 'transform,opacity', ease: 'power2.out' })
+    gsap.from('.discovery-detail-art', { y: 10, scale: .985, opacity: .4, duration: .26, clearProps: 'transform,opacity', ease: 'power2.out' })
+    gsap.from('.discovery-detail-copy', { y: 8, opacity: .4, duration: .24, delay: .04, clearProps: 'transform,opacity', ease: 'power2.out' })
   }, { scope: root, dependencies: [state.status, bangumiId], revertOnUpdate: true })
   const goBack = event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -53,7 +46,7 @@ export default function DiscoverDetail() {
     {state.status === 'ready' && <DiscoveryJournalProvider items={[item]}>
       <section className="discovery-detail-hero" aria-labelledby="discovery-work-title">
         <div className="discovery-detail-art"><span className="discovery-tape" aria-hidden="true" /><DiscoveryPoster item={item} detail /><small>PUBLIC WORK / 作品资料</small></div>
-        <div className="discovery-detail-copy"><span className="discovery-detail-ribbon">翻到的这一部</span><h1 id="discovery-work-title">{item.title}</h1>{item.original && <p className="discovery-original">{item.original}</p>}
+        <div className="discovery-detail-copy"><span className="discovery-detail-ribbon">翻到的这一部</span><h1 id="discovery-work-title">{item.title}</h1>{distinctOriginalTitle(item) && <p className="discovery-original">{item.original}</p>}
           <p className="discovery-detail-meta">{item.release || item.season || '放送时间待补充'} · {item.type || '类型待补充'}{item.release_state === 'upcoming' ? ' · 待播' : item.release_state === 'uncertain' ? ' · 放送状态待确认' : ''}</p>
           <div className="discovery-detail-tags">{item.tags.map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag}</Link>)}</div>
           <div className="discovery-source-score"><span>Bangumi 来源评分</span><strong>{item.score ? item.score.toFixed(1) : '—'}</strong><small>{item.rating_count == null ? '评分人数待补充' : `${item.rating_count.toLocaleString()} 人评分${item.rating_count < 100 ? ' · 样本较少' : ''}`}</small></div>

@@ -1,0 +1,56 @@
+/* Shared public visual rhythm; component dialogs keep their own typography. */
+.discovery-opening { background:#4ecdc4; border:3px solid #111; box-shadow:5px 5px #111; padding:20px 24px 0; margin-bottom:32px; }
+.discovery-edition { padding-bottom:12px; }
+.discovery-opening-row { grid-template-columns:minmax(0,1.4fr) minmax(240px,.8fr); gap:26px; padding:25px 0; }
+.discovery-opening-title { min-width:0; }
+.discovery-opening-title h1 { font-size:clamp(35px,4vw,56px); margin-top:12px; }
+.discovery-opening-title h1 b { color:#ffe66d; }
+.discovery-note { background:#ffe66d; transform:rotate(1deg); padding:18px 22px; }
+.discovery-note h2 { font-size:19px; margin:12px 0; }
+.discovery-note p { font-size:13px; }
+.discovery-note small { border-color:#1115; }
+.discovery-star { color:#ff8fab; right:32%; }
+.discovery-search { background:#fffdfa; margin:0; box-shadow:3px 3px #111; min-width:0; }
+.discovery-search-foot { margin:16px 0; color:#163e3a; font-size:11px; gap:10px; }
+.discovery-tabs { flex-wrap:wrap; gap:0; min-width:0; }
+.discovery-tabs button { font-size:13px; padding:10px 13px; min-height:44px; }
+.discovery-filter-top { align-items:flex-end; gap:12px; scroll-margin-top:90px; }
+.discovery-filter-toggle { flex-shrink:0; font-size:13px; min-height:44px; }
+.discovery-result-bar { scroll-margin-top:90px; }
+.discovery-results { min-height:calc(100svh - 140px); }
+.discovery-result-bar:focus-visible { outline:3px solid #16766e; outline-offset:5px; }
+.discovery-back-filters { min-height:44px; }
+.discovery-poster img { opacity:0; transition:opacity .18s ease-out; }
+.discovery-poster img.is-loaded { opacity:1; }
+.discovery-detail-hero { grid-template-columns:minmax(220px,300px) minmax(0,1fr); gap:38px; border:3px solid #111; box-shadow:5px 5px #111; padding:28px; background:linear-gradient(105deg,#ffe66d 0 32%,#4ecdc4 32%); }
+.discovery-detail-art { width:100%; max-width:300px; margin:0 auto; }
+.discovery-detail-copy { min-width:0; }
+.discovery-detail-copy h1 { font-size:clamp(26px,3vw,40px); }
+.discovery-original,.discovery-source,.discovery-source-score small { color:#214945; }
+.discovery-detail-meta { border-color:#1114; padding-top:16px; }
+.discovery-source-score { padding:14px 0; }
+.discovery-story-anchor { border-color:#111; margin-bottom:4px; }
+.discovery-synopsis h2 { scroll-margin-top:90px; }
+@media(max-width:1000px) {
+ .discovery-tabs button { padding:10px; }.discovery-filter-top { align-items:center; }
+ .discovery-detail-hero { grid-template-columns:minmax(180px,240px) minmax(0,1fr); gap:24px; padding:24px; }
+}
+@media(max-width:620px) {
+ .discovery-opening { padding:15px 14px 0; margin-bottom:26px; }
+ .discovery-opening-row { grid-template-columns:minmax(0,1fr); gap:18px; padding:18px 0; }
+ .discovery-opening-title > span { font-size:25px; }.discovery-opening-title h1 { font-size:clamp(29px,8vw,40px); margin-top:10px; }
+ .discovery-note { width:100%; border:2px solid #111; background:#ffe66d; box-shadow:3px 3px #111; padding:10px 12px; }
+ .discovery-note h2 { font-size:14px; margin:0; }.discovery-note .discovery-tape { display:none; }
+ .discovery-search { flex-wrap:wrap; }.discovery-search input { min-width:0; width:0; flex:1; font-size:14px; }
+ .discovery-search button { padding:8px; font-size:11px; }.discovery-search > i { margin-left:2px; }
+ .discovery-search-foot { flex-direction:column; align-items:flex-start; gap:6px; }
+ .discovery-filter-top { display:block; }.discovery-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); }
+ .discovery-tabs button { padding:8px 1px; font-size:12px; }.discovery-filter-toggle { display:block; margin-left:auto; }
+ .discovery-result-bar > div { flex-wrap:wrap; }.discovery-result-bar .discovery-back-filters { margin-right:auto; }
+ .discovery-detail-hero { grid-template-columns:90px minmax(0,1fr); padding:18px 15px; gap:14px 17px; background:linear-gradient(110deg,#ffe66d 0 30%,#4ecdc4 30%); }
+ .discovery-detail-copy { display:contents; }.discovery-detail-art { max-width:90px; grid-row:1/5; }
+ .discovery-detail-copy h1 { font-size:clamp(20px,5vw,27px); }.discovery-detail-meta { padding-top:3px; }
+ .discovery-detail-tags,.discovery-source-score,.discovery-story-anchor,.discovery-source { grid-column:1/-1; }
+ .discovery-source-score { padding:0; }.discovery-source { margin-top:0; }
+}
+@media(prefers-reduced-motion:reduce) { .discovery-poster img { transition:none; } }
