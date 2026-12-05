@@ -155,7 +155,7 @@ export default function Discover() {
       {state.status === 'error' && <DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} reset={() => { if (state.error?.response?.data?.code === 'discovery_cursor_invalid') { const next = new URLSearchParams(params); next.delete('cursor'); navigateResults(next) } else navigateResults(new URLSearchParams()) }} />}
       {state.status === 'loading' && <div className="discovery-skeletons" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} />)}</div>}
       {state.status === 'ready' && <DiscoveryJournalProvider items={state.data.results}>{state.data.results.length ? <div className="discovery-grid">{state.data.results.map((item, index) => <article className="discovery-card" key={item.bangumi_id} data-work-id={item.bangumi_id}>
-        
+
         <Link to={item.href} className="discovery-cover-link" state={{ discoveryReturn: { pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx } }}><DiscoveryPoster item={item} /><span className="discovery-cover-arrow" aria-hidden="true">↗</span><span className="discovery-sr">查看{item.title}的详情</span></Link>
         <div className="discovery-card-meta"><span>{item.release || item.season || '日期待补'} · {item.type || '类型待补'}{item.release_state === 'upcoming' ? ' · 待播' : item.release_state === 'uncertain' ? ' · 放送待确认' : ''}</span><DiscoveryRating item={item} /></div>
         <h3 title={item.title}><Link to={item.href} state={{ discoveryReturn: { pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx } }}>{item.title}</Link></h3><p className="discovery-card-tags">{item.tags.slice(0, 3).join(' / ') || '\u00a0'}</p>

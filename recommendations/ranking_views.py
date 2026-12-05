@@ -16,7 +16,7 @@ from .catalog_refresh import digest
 from .discovery_metadata import REGIONS
 from .discovery_views import public_catalog,summarize,current,LIST_FIELDS
 from .quality_readonly import readonly_snapshot
-from .ranking_contract import BOARDS,TYPES,VOTES,PAGE_SIZE,TOP_LIMIT,options_for,matching,eligible,ordered,statistics
+from .ranking_contract import BOARDS,TYPES,VOTES,PAGE_SIZE,TOP_LIMIT,options_for,matching,eligible,ordered,statistics,explore_ordered
 from .ranking_models import RankingState
 from .ranking_sources import POLICY,catalog_fingerprint,validate_body
 from .taxonomy import AVAILABLE_TAGS
@@ -67,7 +67,7 @@ class RankingView(APIView):
             base=matching(body['entries'],opts,today);qualified=eligible(base,opts,today)
             cohort=qualified if opts['sample']=='eligible' else base
             if self.kind=='list':cohort=ordered(qualified,opts['board'])[:TOP_LIMIT]
-            elif self.kind=='explore':cohort=sorted(cohort,key=lambda r:(r['release_start'] is None,r['release_start'] or '',r['id']))
+            elif self.kind=='explore':cohort=explore_ordered(cohort,opts['sort'])
             ranked=[(index,row) for index,row in enumerate(cohort,1)]
             public_count=len(cohort)
             if self.private:
@@ -78,7 +78,9 @@ class RankingView(APIView):
                     return (status is None if scope=='uncollected' else status!='completed' if scope=='hide_completed'
                         else status in ('plan','watching') if scope=='active' else status==scope)
                 ranked=[(index,row) for index,row in ranked if keep(row)]
-            revision_parts=[POLICY,body['id'],head.revision,opts,today.isoformat()]
+            # A new reader policy invalidates pre-upgrade chronological proofs;
+            # all views still share proofs when their complete options match.
+            revision_parts=[POLICY,body['id'],head.revision,opts,today.isoformat(),'public-workspace.v1']
             if self.private:revision_parts.append([request.user.pk,scope,sorted(membership.items())])
             revision=digest(revision_parts)
             if token:
@@ -90,7 +92,8 @@ class RankingView(APIView):
             else:token=signing.dumps({'revision':revision},salt=SALT)
             total=len(ranked);pages=max(1,math.ceil(total/PAGE_SIZE))
             if page>pages:raise ValidationError('该页不存在，请返回第一页。')
-            selected_pairs=ranked[(page-1)*PAGE_SIZE:page*PAGE_SIZE] if self.kind!='stats' else []
+            representative_rows=ordered(eligible(cohort,{**opts,'board':'merit','min_votes':100},today),'merit') if self.kind=='overview' else []
+            selected_pairs=list(enumerate(representative_rows[:4],1)) if self.kind=='overview' else ranked[(page-1)*PAGE_SIZE:page*PAGE_SIZE] if self.kind!='stats' else []
             selected=[row for _,row in selected_pairs]
             objects=list(public_catalog().filter(bangumi_id__in=[r['id'] for r in selected]).only(*LIST_FIELDS))
             lookup={r.bangumi_id:r for r in objects}
@@ -109,11 +112,13 @@ class RankingView(APIView):
                 'catalog_coverage':body['coverage'],'matching_count':len(base),'eligible_count':len(qualified),
                 'policy':{'official_rank':False,'ranking_unit':'bangumi_subject','top_limit':TOP_LIMIT,'prior_votes':100,'prior_score':7,
                     'score_display':'original_source','interest_measure':'cumulative_collection_states','realtime_heat':False,
-                    'result_order':(['release_start_asc','unknown_release_last','id_asc'] if self.kind=='explore' else 'ranking' if self.kind=='list' else None),
+                    'result_order':(opts['sort'] if self.kind=='explore' else 'ranking' if self.kind=='list' else None),
                     'rank_order':{'merit':['smoothed_score_desc','votes_desc','id_asc'],'score':['score_desc','votes_desc','id_asc'],'follow':['collection_desc','id_asc']}[opts['board']],
                     'released_means':'first_release_range_has_arrived_not_completed','private_data_used':self.private},
                 'filters':{'boards':BOARDS,'regions':(*REGIONS,'any','unknown'),'types':TYPES,'tags':AVAILABLE_TAGS,'min_votes':VOTES}}
-            if self.kind=='stats':payload['statistics']=statistics(cohort)
+            if self.kind in ('stats','overview'):payload['statistics']=statistics(cohort)
+            if self.kind=='overview':payload.update(results=results,representative_count=len(representative_rows),representative_policy={'minimum_votes':100,'order':'merit','released_only':True,'limit':4})
+            elif self.kind=='stats':pass
             else:payload.update(results=results,count=total,page=page,pages=pages,page_size=PAGE_SIZE,
                 truncated=self.kind=='list' and len(qualified)>TOP_LIMIT)
             if self.private:payload.update(owner_id=request.user.pk,journal_scope=scope,public_count=public_count,journal_version='owner-rankings.d3.v1')
@@ -127,6 +132,7 @@ class RankingView(APIView):
 
 class RankingStatisticsView(RankingView):kind='stats'
 class RankingExploreView(RankingView):kind='explore'
+class RankingOverviewView(RankingView):kind='overview'
 
 
 class RankingJournalView(RankingView):

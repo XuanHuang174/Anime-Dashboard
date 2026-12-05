@@ -5,7 +5,7 @@ from .home_views import HomeSectionView, PreviewHomeSectionView
 from .home_editorial_views import HomeEditorialView, HomeEditorialCandidatesView
 from recommendations.discovery_views import DiscoveryView
 from recommendations.season_views import SeasonView, SeasonJournalView
-from recommendations.ranking_views import RankingView, RankingStatisticsView, RankingExploreView, RankingJournalView, RankingStatusView
+from recommendations.ranking_views import RankingView, RankingStatisticsView, RankingExploreView, RankingJournalView, RankingStatusView, RankingOverviewView
 from recommendations.discovery_journal import DiscoveryJournalView, DiscoveryWantView
 from .rate_limit_views import RateLimitStatusView
 from .journal_poster_views import JournalPosterCollectionView, JournalPosterPreviewView, JournalPosterRunView
@@ -98,6 +98,7 @@ urlpatterns = [
     path('rankings/mine/', RankingJournalView.as_view(), name='rankings-mine'),
     path('rankings/status/', RankingStatusView.as_view(), name='rankings-status'),
     path('rankings/stats/', RankingStatisticsView.as_view(), name='rankings-stats'),
+    path('rankings/overview/', RankingOverviewView.as_view(), name='rankings-overview'),
     path('rankings/explore/', RankingExploreView.as_view(), name='rankings-explore'),
     path('season/', SeasonView.as_view(), name='season'),
     path('season/mine/', SeasonJournalView.as_view(), name='season-mine'),

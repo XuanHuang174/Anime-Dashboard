@@ -3,6 +3,27 @@ import assert from 'node:assert/strict'
 import { rankingOptions,rankingQuery,rankingNavigation,validateRankings } from '../src/utils/rankings.js'
 import { discoveryReturn } from '../src/utils/discovery.js'
 const parse=s=>rankingOptions(new URLSearchParams(s))
+
+test('data defaults to overview while signed legacy pages retain work browsing',()=>{
+  assert.equal(parse('view=data').mode,'overview')
+  assert.equal(parse('view=data').options.sort,'merit')
+  assert.equal(parse('view=data&page=2&context=signed').mode,'works')
+  assert.throws(()=>parse('view=data&data_mode=overview&page=2&context=signed'))
+  assert.throws(()=>parse('view=merit&sort=oldest'))
+  for(const sort of ['merit','popular','oldest','newest'])assert.equal(parse(`view=data&data_mode=works&sort=${sort}`).options.sort,sort)
+  const next=rankingNavigation(new URLSearchParams('view=data&data_mode=works&page=2&context=signed'),{sort:'oldest'})
+  assert(!next.has('page'));assert(!next.has('context'));assert.equal(parse(next.toString()).mode,'works')
+})
+
+test('overview rejects narrowed statistics, low vote representatives, duplicates and private policy',()=>{
+  const {options}=parse('view=data')
+  const item=id=>({bangumi_id:id,rank:null,title:'work',original:'work',season:'2020-01',type:'TV',cover:'',href:`/discover/${id}`,tags:[],score:8,rating_count:100,collection_count:20,metric_status:{rating:'verified',collection:'verified'}})
+  const data={version:'public-rankings.d1.v1',kind:'overview',options,context:'signed',source:{snapshot:'a'.repeat(64),revision:1,live:false,archive_at:'2026-12-01T00:00:00Z',computed_at:'2026-12-05T00:00:00Z',archive_name:'archive.zip',as_of:'2026-12-05'},catalog_coverage:{public_count:10},policy:{official_rank:false,private_data_used:false,realtime_heat:false},matching_count:10,eligible_count:4,filters:{tags:[],types:[],regions:[],min_votes:[]},statistics:{sample_count:10,topic_denominator:10,topics_overlap:true,years:[{year:2020,count:10}],decades:[{from:2020,count:10}],topics:[],scores:[{key:'8-9',count:10}],rating_counts:[{key:'100-499',count:10}],year_unknown:0,topics_unknown:10,region_unknown:0,collection_unknown:0},representative_count:4,representative_policy:{minimum_votes:100,order:'merit',released_only:true,limit:4},results:[1,2,3,4].map(item)}
+  assert.equal(validateRankings(data,'overview',options),data)
+  for(const mutate of [d=>d.statistics.sample_count=4,d=>d.results[0].rating_count=99,d=>d.results[1]=d.results[0],d=>d.policy.private_data_used=true,d=>d.representative_policy.released_only=false,d=>d.representative_count=11]){
+    const bad=structuredClone(data);mutate(bad);assert.throws(()=>validateRankings(bad,'overview',options))
+  }
+})
 test('ranking defaults and query replay preserve complete cohort intent',()=>{
   const {options}=parse('')
   assert.equal(options.sample,'eligible');assert.equal(options.min_votes,100)

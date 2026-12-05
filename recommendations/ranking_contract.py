@@ -13,14 +13,14 @@ TOP_LIMIT=100
 
 
 def options_for(params,kind):
-    allowed={'board','region','year','quarter','type','tag','min_votes','page','context','sample','release','score_band'}
+    allowed={'board','region','year','quarter','type','tag','min_votes','page','context','sample','release','score_band','sort'}
     if set(params)-allowed or any(len(params.getlist(k))!=1 for k in params):raise ValueError('榜单参数不正确。')
     board=params.get('board','merit')
     opts={'board':board,'region':params.get('region','日本'),'year':params.get('year',''),
         'quarter':params.get('quarter',''),'type':params.get('type',''),'tag':params.get('tag',''),
         'min_votes':params.get('min_votes','0' if board=='follow' else '100'),
         'sample':params.get('sample','eligible' if kind=='list' else 'all'),
-        'release':params.get('release','released'),'score_band':params.get('score_band','')}
+        'release':params.get('release','released'),'score_band':params.get('score_band',''),'sort':params.get('sort','merit')}
     page=params.get('page','1')
     if (board not in BOARDS or opts['region'] not in ('any','unknown',*REGIONS)
         or opts['year'] and not re.fullmatch('[1-9][0-9]{3}',opts['year'])
@@ -30,8 +30,9 @@ def options_for(params,kind):
         or opts['sample'] not in ('all','eligible') or opts['release'] not in ('released','all')
         or kind=='list' and (opts['sample']!='eligible' or opts['release']!='released' or opts['score_band'])
         or opts['score_band'] not in ('',*SCORE_BANDS)
+        or opts['sort'] not in ('merit','popular','newest','oldest') or kind=='list' and opts['sort']!='merit'
         or not re.fullmatch('[1-9][0-9]{0,3}',page) or int(page)>2500
-        or kind=='stats' and page!='1'):
+        or kind in ('stats','overview') and page!='1'):
         raise ValueError('榜单、年份季度、样本门槛或分布区间不正确。')
     opts['min_votes']=int(opts['min_votes'])
     return opts,int(page)
@@ -75,6 +76,18 @@ def ordered(rows,board):
     if board=='follow':return sorted(rows,key=lambda r:(-r['collection'],r['id']))
     if board=='score':return sorted(rows,key=lambda r:(-r['score'],-r['votes'],r['id']))
     return sorted(rows,key=lambda r:(-merit(r),-r['votes'],r['id']))
+
+
+def explore_ordered(rows,sort):
+    if sort=='popular':return sorted(rows,key=lambda r:(r['collection'] is None,-(r['collection'] or 0),r['id']))
+    if sort in ('newest','oldest'):
+        return sorted(rows,key=lambda r:(r['release_start'] is None,
+            (int(r['release_start'].replace('-',''))*(-1 if sort=='newest' else 1)) if r['release_start'] else 0,r['id']))
+    def key(r):
+        valid=r['rating_status']=='verified' and r['score'] is not None
+        group=0 if valid and r['votes']>=100 else 1 if valid else 2 if r['rating_status']=='verified' else 3 if r['rating_status']=='missing' else 4
+        return group,-merit(r) if valid else 0,-(r['votes'] or 0),r['id']
+    return sorted(rows,key=key)
 
 
 def statistics(rows):
