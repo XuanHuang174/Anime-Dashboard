@@ -1,5 +1,6 @@
 // Prefetch code only; never fetch an authenticated API or cache user data.
 export const publicRouteModules={
+  '/pick':()=>import('../pages/QuickPick.jsx'),
   '/discover':()=>import('../pages/Discover.jsx'),
   '/season':()=>import('../pages/Season.jsx'),
   '/rankings':()=>import('../pages/Rankings.jsx'),

@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createPickController,validatePick,pickIntent} from '../src/utils/quickPick.js'
+const conditions={tag:'',type:''}
+const row={key:'public:1',record_id:null,bangumi_id:1,title:'合成作品',original:'',season:'2020-4',type:'TV',cover:'',href:'/discover/1',tags:['日常'],score:8}
+const fixture=()=>({version:'quick-pick.e2.v1',owner_id:null,source:'public',conditions,count:1,seen:1,results:[row],cursor:'signed-cursor',next:null,filters:{tags:['日常'],types:['TV']},policy:{writes:false,personalized:false}})
+const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve}}
+test('pick response checks scope, owner, exact links and unique three-work batch',()=>{
+  const d=fixture();assert.equal(validatePick(d,'public',conditions,'anonymous'),d)
+  for(const patch of [{version:'old'},{source:'mine'},{owner_id:4},{results:[{...row,href:'https://bad.test'}]},{results:[row,row]},{results:[{...row,score:'8'}]},{next:'token'},{seen:2},{policy:{writes:true,personalized:true}}])assert.throws(()=>validatePick({...d,...patch},'public',conditions,'anonymous'))
+})
+test('own selection accepts local-only records and rejects another account',()=>{
+  const d={...fixture(),source:'mine',owner_id:7,results:[{...row,key:'mine:10',record_id:10,bangumi_id:null,href:'/dashboard?record=10',score:null}]}
+  assert.equal(validatePick(d,'mine',conditions,'subject:7'),d)
+  for(const session of ['anonymous','subject:8'])assert.throws(()=>validatePick(d,'mine',conditions,session))
+})
+test('selection is idle until requested and uses separate private GET only',async()=>{
+  let calls=[];const d={...fixture(),source:'mine',owner_id:7,results:[] ,count:0,seen:0}
+  const c=createPickController({client:{get:async(path,opts)=>{calls.push([path,opts]);return{data:d}}},getSession:()=> 'subject:7'})
+  assert.equal(c.getSnapshot().status,'idle');assert.equal(calls.length,0);assert.equal(await c.read('mine',conditions),true)
+  assert.equal(calls[0][0],'quick-pick/mine/');assert.equal(calls[0][1].optionalAuth,false);c.dispose()
+})
+test('changing conditions invalidates late results, preserving the newest applied conditions',async()=>{
+  const a=deferred(),b=deferred();let calls=0;const c=createPickController({client:{get:()=>++calls===1?a.promise:b.promise},getSession:()=> 'anonymous'})
+  const first=c.read('public',conditions),next=c.read('public',{tag:'日常',type:''});b.resolve({data:{...fixture(),conditions:{tag:'日常',type:''}}});await next;a.resolve({data:fixture()});await first
+  assert.equal(c.getSnapshot().data.conditions.tag,'日常');c.dispose()
+})
+test('a failed group retry preserves its original cursor and conditions',async()=>{
+  const calls=[];const c=createPickController({client:{get:async(path,opts)=>{calls.push(opts.params);if(calls.length===1)throw Error('network');return{data:fixture()}}},getSession:()=> 'anonymous'})
+  await c.read('public',conditions,'original-cursor');assert.equal(c.getSnapshot().data,null);await c.retry();assert.deepEqual(calls[0],calls[1]);c.dispose()
+})
+test('expired cursor conflict is explicit and does not silently start another group',async()=>{
+  let calls=0;const c=createPickController({client:{get:async()=>{calls++;throw{response:{status:409}}}},getSession:()=> 'anonymous'})
+  await c.read('public',conditions,'expired');assert.equal(calls,1);assert.equal(c.getSnapshot().conflict,true);assert.equal(c.getSnapshot().data,null);c.dispose()
+})
+test('account switch or unmount cannot release previous private responses',async()=>{
+  let owner='subject:7';const a=deferred();const c=createPickController({client:{get:()=>a.promise},getSession:()=>owner})
+  const task=c.read('mine',conditions);owner='subject:8';a.resolve({data:fixture()});assert.equal(await task,false);assert.equal(c.getSnapshot().data,null);c.dispose()
+  const b=deferred(),next=createPickController({client:{get:()=>b.promise},getSession:()=> 'anonymous'});const read=next.read('public',conditions);next.dispose();b.resolve({data:fixture()});assert.equal(await read,false);assert.equal(next.getSnapshot().data,null)
+})
+test('return intent remembers only conditions, group cursor and scroll, with bounded account lifetime',()=>{
+  const intent={source:'mine',conditions,cursor:'signed-cursor',y:500};pickIntent('own','subject:7',intent);assert.equal(pickIntent('own','subject:7').y,500)
+  assert.equal(pickIntent('own','subject:8'),null);assert.equal(pickIntent('own','subject:7'),null)
+  for(let i=0;i<20;i++)pickIntent(String(i),'anonymous',{...intent,source:'public'})
+  assert.equal(pickIntent('0','anonymous'),null);assert.equal(pickIntent('19','anonymous').cursor,'signed-cursor')
+})

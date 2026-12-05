@@ -13,7 +13,7 @@ export default function PublicSiteLayout() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const session = usePublicSession()
-  const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/') || location.pathname === '/season' || location.pathname === '/rankings'
+  const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/') || location.pathname === '/season' || location.pathname === '/rankings' || location.pathname === '/pick'
   const prefetch = event => {
     const href=event.target.closest('a[href]')?.getAttribute('href')
     if(href?.startsWith('/')&&!href.startsWith('//'))prefetchPublicRoute(href.split(/[?#]/)[0])

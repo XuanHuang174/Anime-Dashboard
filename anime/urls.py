@@ -13,6 +13,7 @@ from .tag_cleanup import TagCleanupViewSet
 from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
 from .plan_calendar_views import PlanCalendarSettingsView, PlanCalendarDownloadView, PlanCalendarFeedView
+from recommendations.quick_pick import QuickPickView, PrivateQuickPickView, QuickPickOptionsView
 from .watch_review_views import WatchReviewView, WatchReviewEntriesView
 from .curation_views import PrivateCurationView, CurationDeletionImpactView, CurationExportView, CurationMembershipView
 from .import_plan_views import ImportPlanCollectionView, ImportPlanDetailView, ImportPlanScanView, ImportPlanApplyView, JournalRestoreDiffView, ImportPlanControlView, ImportPlanUndoView, ImportPlanReportView
@@ -103,6 +104,9 @@ urlpatterns = [
     path('rankings/explore/', RankingExploreView.as_view(), name='rankings-explore'),
     path('season/', SeasonView.as_view(), name='season'),
     path('season/mine/', SeasonJournalView.as_view(), name='season-mine'),
+    path('quick-pick/', QuickPickView.as_view(), name='quick-pick'),
+    path('quick-pick/options/', QuickPickOptionsView.as_view(), name='quick-pick-options'),
+    path('quick-pick/mine/', PrivateQuickPickView.as_view(), name='quick-pick-mine'),
     path('discovery/', DiscoveryView.as_view(), name='discovery'),
     path('discovery/journal/', DiscoveryJournalView.as_view(), name='discovery-journal'),
     path('discovery/<int:bangumi_id>/want/', DiscoveryWantView.as_view(), name='discovery-want'),

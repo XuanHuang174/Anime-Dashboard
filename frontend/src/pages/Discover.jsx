@@ -133,7 +133,7 @@ export default function Discover() {
   return <main className="discovery-page" ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
     <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover" aria-current="page">动画目录</Link><Link to="/season">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
     <section className="discovery-opening" aria-labelledby="discovery-title">
-      <div className="workspace-title"><h1 id="discovery-title">动画目录</h1><Link to="/showcase">站长的公开记录 ↗</Link></div>
+      <div className="workspace-title"><h1 id="discovery-title">动画目录</h1><Link to="/pick">帮我选一部 ↗</Link></div>
       <form className="discovery-search" role="search" onSubmit={event => { event.preventDefault(); update({ q: text.trim() }) }}>
         <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><label className="discovery-sr" htmlFor="discovery-query">查找动画</label><input id="discovery-query" type="search" value={text} maxLength={120} onChange={event => setText(event.target.value)} placeholder="番名、日文名或 Bangumi ID" /><button type="submit">查找动画 ↗</button>
       </form><div className="discovery-search-foot"><span>公开动画目录 · 以当前收录资料为准</span><Link to={`/showcase?${new URLSearchParams({ search: text.trim(), page_size: '24' })}`}>只想翻站长的手账？ ↗</Link></div>

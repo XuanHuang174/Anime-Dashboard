@@ -19,7 +19,7 @@ export default function DiscoverDetail() {
   const origin = useRef({ id: bangumiId, value: location.state?.discoveryReturn })
   if (origin.current.id !== bangumiId || location.state?.discoveryReturn) origin.current = { id: bangumiId, value: location.state?.discoveryReturn }
   const returnTo = discoveryReturn(origin.current.value)
-  const returnLabel = returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
+  const returnLabel = returnTo.startsWith('/pick') ? '帮我选一部' : returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
     setExpanded(false); setState({ status: 'loading', identity: bangumiId }); window.scrollTo({ top: 0, behavior: 'instant' })

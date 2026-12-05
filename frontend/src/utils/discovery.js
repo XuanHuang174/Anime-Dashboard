@@ -9,7 +9,7 @@ export const DISCOVERY_QUICK_TAGS = ['', '日常', '治愈', '喜剧', '校园',
 export const distinctOriginalTitle = item => Boolean(item.original && item.original.normalize('NFKC').replace(/[\p{P}\p{Z}\p{S}]/gu, '').toLowerCase() !== item.title.normalize('NFKC').replace(/[\p{P}\p{Z}\p{S}]/gu, '').toLowerCase())
 export const DISCOVERY_KEYS = ['q', 'tag', 'year', 'quarter', 'type', 'sort', 'cursor', 'scope', 'release', 'region', 'min_votes']
 export function discoveryReturn(value) {
-  if (!value || !['/discover','/season','/rankings'].includes(value.pathname) || typeof value.search !== 'string' || /[\u0000-\u001f]/.test(value.search)
+  if (!value || !['/discover','/season','/rankings','/pick'].includes(value.pathname) || typeof value.search !== 'string' || /[\u0000-\u001f]/.test(value.search)
     || value.search && !value.search.startsWith('?')) return '/discover'
   return value.pathname + value.search
 }

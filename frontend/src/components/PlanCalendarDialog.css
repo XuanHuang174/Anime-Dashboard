@@ -7,6 +7,8 @@
 .calendar-heading>span,.calendar-muted,.calendar-export small { color:#62584d; font-size:13px; }
 .calendar-scope { display:flex; gap:10px; flex-wrap:wrap; }
 .calendar-scope [aria-pressed=true] { background:#111; color:#fff; box-shadow:3px 3px #4ecdc4; }
+.watch-plans .calendar-scope button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible) { background:#111; color:#fff; }
+.watch-plans .calendar-scope button[aria-pressed=false]:not(:disabled):is(:hover,:focus-visible) { background:#eaf7f2; color:#111; }
 .plan-calendar-dialog legend { font-weight:800; margin-bottom:9px; }
 .calendar-list,.calendar-missing ul { list-style:none; padding:0; margin:10px 0; }
 .calendar-list li { display:grid; grid-template-columns:100px minmax(0,1fr) auto; gap:12px; padding:12px 0; border-bottom:1px solid #ddd0c4; }

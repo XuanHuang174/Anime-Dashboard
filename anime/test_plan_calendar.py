@@ -6,6 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection, close_old_connections
 from django.test.utils import CaptureQueriesContext
 from django.test import override_settings
@@ -22,6 +23,7 @@ ENDPOINT = '/api/watch-plans/calendar/'
 @override_settings(FRONTEND_URL='https://journal.example.test')
 class PlanCalendarTests(APITransactionTestCase):
     def setUp(self):
+        cache.clear()  # Isolate rate-limit budgets when run with public API suites.
         self.user = get_user_model().objects.create_user('calendar-owner')
         self.other = get_user_model().objects.create_user('calendar-other')
         self.client.force_authenticate(self.user)

@@ -36,6 +36,7 @@ def health_check(request):
         'ranking_journal_policy': 'owner-rankings.d3.v1',
         'public_workspace_policy': 'overview-workspace.v1',
         'plan_calendar_policy': 'journal.plan-calendar.e1.v1',
+        'quick_pick_policy': 'quick-pick.e2.v1',
     })
 
 
@@ -61,6 +62,7 @@ urlpatterns = [
     path('discover/', TemplateView.as_view(template_name='index.html')),
     path('season/', TemplateView.as_view(template_name='index.html')),
     path('rankings/', TemplateView.as_view(template_name='index.html')),
+    path('pick/', TemplateView.as_view(template_name='index.html')),
     path('discover/<int:bangumi_id>/', TemplateView.as_view(template_name='index.html')),
     path('dashboard/', TemplateView.as_view(template_name='index.html')),
     path('admin-login/', TemplateView.as_view(template_name='index.html')),
