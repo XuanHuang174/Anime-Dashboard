@@ -19,6 +19,7 @@ import ResetPasswordPage from '../pages/ResetPasswordPage.jsx'
 
 const Discover = lazy(() => import('../pages/Discover.jsx'))
 const DiscoverDetail = lazy(() => import('../pages/DiscoverDetail.jsx'))
+const Season = lazy(() => import('../pages/Season.jsx'))
 const publicDiscovery = Page => <Suspense fallback={<p className="public-home-section-state" role="status">正在翻开动画目录…</p>}><Page /></Suspense>
 
 function AppRouter() {
@@ -27,6 +28,7 @@ function AppRouter() {
       <Route element={<PublicSiteLayout />}>
         <Route path="/" element={<PublicHomePage />} />
         <Route path="/discover" element={publicDiscovery(Discover)} />
+        <Route path="/season" element={publicDiscovery(Season)} />
         <Route path="/discover/:bangumiId" element={publicDiscovery(DiscoverDetail)} />
         <Route path="/showcase" element={<ShowcasePage />} />
         <Route path="/featured" element={<FeaturedColumn />} />

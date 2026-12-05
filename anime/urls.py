@@ -4,6 +4,7 @@ from .resource_search import AnimeResourceSearchView
 from .home_views import HomeSectionView, PreviewHomeSectionView
 from .home_editorial_views import HomeEditorialView, HomeEditorialCandidatesView
 from recommendations.discovery_views import DiscoveryView
+from recommendations.season_views import SeasonView
 from recommendations.discovery_journal import DiscoveryJournalView, DiscoveryWantView
 from .rate_limit_views import RateLimitStatusView
 from .journal_poster_views import JournalPosterCollectionView, JournalPosterPreviewView, JournalPosterRunView
@@ -92,6 +93,7 @@ router.register(
 
 app_name = "anime_api"
 urlpatterns = [
+    path('season/', SeasonView.as_view(), name='season'),
     path('discovery/', DiscoveryView.as_view(), name='discovery'),
     path('discovery/journal/', DiscoveryJournalView.as_view(), name='discovery-journal'),
     path('discovery/<int:bangumi_id>/want/', DiscoveryWantView.as_view(), name='discovery-want'),

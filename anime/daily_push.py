@@ -42,6 +42,14 @@ def fetch_today_bangumi_items(*, request_get=requests.get):
     if not isinstance(payload, list):
         raise ValueError("Bangumi calendar returned an invalid payload.")
 
+    # Reuse only the successful public download. No new schedule, account read,
+    # notification or mail request; failure cannot alter the existing push flow.
+    try:
+        from recommendations.season_calendar import observe_response
+        observe_response(payload, response.content)
+    except Exception:
+        logger.warning('Public weekday snapshot was not refreshed; retaining the previous observation.')
+
     today_weekday = timezone.localdate().isoweekday()
     for group in payload:
         weekday = group.get("weekday") if isinstance(group, dict) else None

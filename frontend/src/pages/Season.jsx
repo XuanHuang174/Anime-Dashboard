@@ -1,0 +1,107 @@
+import { useEffect,useLayoutEffect,useRef,useState } from 'react'
+import { Link,useLocation,useSearchParams } from 'react-router-dom'
+import api from '../api/api.js'
+import { DiscoveryFailure,DiscoveryPoster,DiscoveryRating } from './Discover.jsx'
+import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
+import BackToTop from '../components/BackToTop.jsx'
+import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
+import { adjacentSeason,currentSeason,observedTime,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS } from '../utils/season.js'
+import '../styles/discovery.css'
+import '../styles/discovery-b2.css'
+import '../styles/season.css'
+
+function SeasonCard({item,origin,reference=false}) {
+  const linkState={discoveryReturn:origin}
+  return <article className={`season-card${reference?' is-reference':''}`} data-work-id={item.bangumi_id}>
+    <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料`}><DiscoveryPoster item={item}/></Link>
+    <div className="season-card-copy"><span className="season-card-period">{item.release||item.season||'开播日期待补'} · {item.type||'类型待补'}</span>
+      <h3><Link to={item.href} state={linkState}>{item.title}</Link></h3>
+      <p className="season-card-tags">{item.tags.slice(0,3).join(' / ')||'题材待补充'}</p>
+      {item.source_weekday && <p className="season-card-weekday">来源{WEEKDAYS[item.source_weekday-1]} · 时刻待确认</p>}
+      <DiscoveryRating item={item}/>
+      <div className="season-card-actions"><Link to={item.href} state={linkState}>查看资料 ↗</Link>{!reference&&<DiscoveryJournalAction item={item}/>}</div>
+    </div>
+  </article>
+}
+
+export default function Season() {
+  const location=useLocation(),[params,setParams]=useSearchParams(),opts=seasonOptions(params)
+  const root=useRef(null),target=useRef(null),pending=useRef(null),restoring=useRef(false),keyboard=useRef(false)
+  const [attempt,retry]=useState(0),[resource,setResource]=useState({status:'loading',query:location.search})
+  const state=resource.query===location.search?resource:{status:'loading'}
+  const data=state.data,ready=state.status==='ready',selection=data?.options||opts
+  useEffect(()=>{
+    const controller=new AbortController()
+    setResource({status:'loading',query:location.search})
+    api.get(`season/${location.search}`,{signal:controller.signal,optionalAuth:true,connectionRetry:false}).then(({data})=>{
+      if(!controller.signal.aborted)setResource({status:'ready',query:location.search,data:validateSeason(data)})
+    }).catch(error=>{if(!controller.signal.aborted)setResource({status:'error',query:location.search,error})})
+    return()=>controller.abort()
+  },[location.search,attempt])
+  useLayoutEffect(()=>{
+    restoring.current=!pending.current&&!!discoveryPosition(location.key)
+    if(!pending.current&&!restoring.current)window.scrollTo({top:0,behavior:'instant'})
+    const save=()=>{if(!restoring.current)rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY})}
+    const cancel=()=>{pending.current=null;restoring.current=false}
+    const onKey=e=>{if(e.target===document.body&&['PageDown','PageUp','ArrowDown','ArrowUp','Home','End'].includes(e.key))cancel()}
+    window.addEventListener('scroll',save,{passive:true});window.addEventListener('wheel',cancel,{passive:true});window.addEventListener('touchstart',cancel,{passive:true});window.addEventListener('keydown',onKey)
+    return()=>{window.removeEventListener('scroll',save);window.removeEventListener('wheel',cancel);window.removeEventListener('touchstart',cancel);window.removeEventListener('keydown',onKey)}
+  },[location.key])
+  useLayoutEffect(()=>{
+    if(state.status==='loading')return
+    const frame=requestAnimationFrame(()=>{
+      const saved=discoveryPosition(location.key)
+      if(restoring.current&&saved){window.scrollTo({top:saved.y,behavior:'instant'});if(saved.item)root.current.querySelector(`[data-work-id="${saved.item}"] a`)?.focus({preventScroll:true})}
+      restoring.current=false
+      if(pending.current?.query===location.search){const focus=pending.current.focus;pending.current=null;target.current?.scrollIntoView({block:'start',behavior:'instant'});if(focus)target.current?.focus({preventScroll:true})}
+    })
+    return()=>cancelAnimationFrame(frame)
+  },[state.status,location.key,attempt])
+  const update=changes=>{
+    const next=new URLSearchParams(params)
+    for(const [key,value] of Object.entries(changes))if(value===''||value===null)next.delete(key);else next.set(key,String(value))
+    next.delete('page');next.delete('snapshot')
+    const query=next.toString()?'?'+next.toString():''
+    if(query===location.search)return
+    pending.current={query,focus:keyboard.current};setParams(next)
+  }
+  const turn=page=>{
+    const next=new URLSearchParams(params);next.set('page',String(page));next.set('snapshot',data.snapshot)
+    pending.current={query:'?'+next.toString(),focus:keyboard.current};setParams(next)
+  }
+  const changeView=view=>update({view,...(view==='week'&&!['','TV','WEB'].includes(opts.type)?{type:''}:{})})
+  const reset=()=>{pending.current={query:'',focus:keyboard.current};if(location.search)setParams({});else retry(n=>n+1)}
+  const reload=()=>{
+    if(params.has('snapshot')||params.has('page')){
+      const next=new URLSearchParams(params);next.delete('snapshot');next.delete('page')
+      pending.current={query:next.toString()?'?'+next.toString():'',focus:keyboard.current};setParams(next)
+    }else{pending.current={query:location.search,focus:keyboard.current};retry(n=>n+1)}
+  }
+  const previous=adjacentSeason(selection.year,selection.quarter,-1),next=adjacentSeason(selection.year,selection.quarter,1)
+  const origin={pathname:'/season',search:location.search,key:location.key}
+  const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{y:window.scrollY,item:Number(work.dataset.workId)})}
+  return <main className="season-page" ref={root} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
+    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season" aria-current="page">本季与放送</Link></nav>
+    <header className="season-opening"><div><span className="season-eyebrow">SEASON NOTES / 本季选片簿</span><h1>这个季度，<br/>留几部给自己。</h1><p>先挑喜欢的，再安排时间。</p></div><aside><span className="season-edition">{selection.year} · {SEASON_NAMES[selection.quarter]}</span><p>公开作品目录<br/>日本 · TV / WEB 为主</p><Link to="/discover?scope=all">在全部已收录中找找 ↗</Link></aside></header>
+    <section className="season-controls" aria-label="本季浏览条件">
+      <div className="season-control-row"><div className="season-tabs" aria-label="浏览视图"><button type="button" aria-pressed={opts.view==='season'} onClick={()=>changeView('season')}>本季选片</button><button type="button" aria-pressed={opts.view==='week'} onClick={()=>changeView('week')}>本周放送</button></div>
+        <div className="season-quarter-controls"><button type="button" aria-label="上一季度" disabled={!previous} onClick={()=>update(previous)}>←</button><label>年份<input aria-label="选片年份" type="number" min="1000" max="9999" key={selection.year} defaultValue={selection.year} onBlur={e=>{if(e.target.validity.valid&&/^[1-9]\d{3}$/.test(e.target.value))update({year:e.target.value})}} onKeyDown={e=>{if(e.key==='Enter')e.target.blur()}}/></label><label>季度<select aria-label="选片季度" value={opts.quarter} onChange={e=>update({quarter:e.target.value})}>{Object.entries(SEASON_NAMES).map(([q,name])=><option key={q} value={q}>{name} / {q}月起</option>)}</select></label><button type="button" aria-label="下一季度" disabled={!next} onClick={()=>update(next)}>→</button></div></div>
+      <div className="season-filter-row"><label>题材<select value={opts.tag} onChange={e=>update({tag:e.target.value})}><option value="">不限题材</option>{(data?.filters.tags||[]).map(tag=><option key={tag}>{tag}</option>)}</select></label><label>作品类型<select value={opts.type} onChange={e=>update({type:e.target.value})}><option value="">TV / WEB</option>{(opts.view==='week'?['TV','WEB']:['TV','WEB','OVA','剧场版']).map(type=><option key={type}>{type}</option>)}</select></label><label>排序<select value={opts.sort} onChange={e=>update({sort:e.target.value})}><option value="release">开播时间</option><option value="popular">来源关注人数</option></select></label><button type="button" onClick={reset}>恢复当季默认</button></div>
+      <p className="season-coverage">以当前已收录资料为准 · 不设评分人数门槛 · 日期不明的作品不猜测季度</p>
+    </section>
+    {opts.view==='week'&&<div className="season-weekdays" aria-label="来源放送星期">{WEEKDAYS.map((day,i)=><button type="button" key={day} aria-pressed={opts.day===i+1} onClick={()=>update({day:i+1})}>{day.replace('星期','周')}{ready&&data.calendar.available_for_selection&&<small>{data.days[i].count} 部</small>}</button>)}</div>}
+    <div className="season-results-heading" ref={target} tabIndex={-1} aria-label="本季查找结果"><h2>{opts.view==='season'?`${selection.year} ${SEASON_NAMES[selection.quarter]}选片`:`来源${WEEKDAYS[opts.day-1]}`}</h2><span role="status" aria-live="polite">{ready?`${data.count} 部 · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'正在翻开资料…':'资料未能读取'}</span><button className="season-back-controls" type="button" onClick={()=>{root.current.querySelector('.season-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.season-tabs button')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
+    <section className="season-results-panel" aria-label="选片与放送作品">
+    {state.status==='loading'&&<div className="season-loading" role="status">正在核对目录与来源星期…</div>}
+    {state.status==='error'&&<DiscoveryFailure error={state.error} retry={reload} reset={reset}/>}
+    {ready&&<>
+      <div className={`season-source is-${data.calendar.status}`}><strong>来源星期表</strong><span>最近核对：{observedTime(data.calendar.observed_at)}{data.calendar.observed_at?'（北京时间）':''}</span><a href={data.calendar.source_url} target="_blank" rel="noopener noreferrer">查看来源 ↗</a><p>{data.calendar.status==='missing'?'星期来源尚未接入，本季目录仍可浏览。':data.calendar.status==='stale'?'上次资料已保留，但来源较旧，暂不列作本周参考。':'仅提供来源放送星期，具体时刻待确认；不代表国内平台上线或本集已经更新。'}</p></div>
+      {opts.view==='week'&&!data.calendar.available_for_selection&&<div className="season-empty" role="status"><h3>这一季暂没有可用的本周参考表。</h3><p>当前星期表不能用于还原往季或确认下季排期。</p><button type="button" onClick={()=>update({...currentSeason(),view:'week'})}>查看当季星期表</button></div>}
+      {data.results.length>0?<DiscoveryJournalProvider items={data.results}><div className={`season-grid${opts.view==='week'?' is-week':''}`}>{data.results.map(item=><SeasonCard item={item} origin={origin} key={item.bangumi_id}/>)}</div></DiscoveryJournalProvider>:opts.view==='season'||data.calendar.available_for_selection?<div className="season-empty" role="status"><h3>这一页暂没有匹配作品。</h3><p>{opts.view==='week'?'这个星期暂无符合条件的来源记录，不代表当天一定没有放送。':'可以调整题材或作品类型，也可以去完整目录继续查找。'}</p><Link to="/discover?scope=all">翻翻全部已收录 ↗</Link></div>:null}
+      <div className="season-pagination"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></div>
+      {opts.view==='season'&&data.reference_count>0&&<section className="season-reference" aria-labelledby="season-reference-title"><div className="season-reference-heading"><h2 id="season-reference-title">跨季放送参考</h2><button type="button" onClick={()=>changeView('week')}>去星期表继续翻 ↗</button></div><p>首播早于所选季度，近期来源星期表仍有收录；尚未据此确认续播或更新集数。这里预览 {data.reference_results.length} / {data.reference_count} 部。</p><div className="season-grid">{data.reference_results.map(item=><SeasonCard key={item.bangumi_id} item={item} origin={origin} reference/>)}</div></section>}
+    </>}
+    </section>
+    <BackToTop theme="memphis"/>
+  </main>
+}

@@ -11,14 +11,14 @@ export default function PublicSiteLayout() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const session = usePublicSession()
-  const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/')
+  const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/') || location.pathname === '/season'
 
   useLayoutEffect(() => {
     const preview = new URLSearchParams(location.search).get('home_preview') === '1'
     const saved = !preview && location.pathname === '/' && (homePosition(location.key) || (location.state?.restoreHome ? lastHomePosition() : null))
     const hashTarget = !saved && location.pathname === '/' && location.hash === '#explore'
     if (!saved && !hashTarget) {
-      if (navigationType !== 'POP' && location.pathname !== '/discover') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      if (navigationType !== 'POP' && !['/discover','/season'].includes(location.pathname)) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
       return undefined
     }
     beginHomeRestore(location.key)

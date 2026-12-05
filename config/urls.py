@@ -30,6 +30,7 @@ def health_check(request):
         'message': 'Anime API is running',
         'rate_limit_policy': 'rate-limits.v2',
         'catalog_admission_policy': 'public-only.c1.v1',
+        'season_calendar_policy': 'public-season.c2.v1',
     })
 
 
@@ -53,6 +54,7 @@ urlpatterns = [
     path('featured/', TemplateView.as_view(template_name='index.html')),
     path('showcase/', TemplateView.as_view(template_name='index.html')),
     path('discover/', TemplateView.as_view(template_name='index.html')),
+    path('season/', TemplateView.as_view(template_name='index.html')),
     path('discover/<int:bangumi_id>/', TemplateView.as_view(template_name='index.html')),
     path('dashboard/', TemplateView.as_view(template_name='index.html')),
     path('admin-login/', TemplateView.as_view(template_name='index.html')),

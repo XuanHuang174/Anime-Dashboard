@@ -16,6 +16,7 @@ export default function DiscoverDetail() {
   const state = resource.identity === bangumiId ? resource : { status: 'loading' }
   const { authenticated } = usePublicSession()
   const returnTo = discoveryReturn(location.state?.discoveryReturn)
+  const returnLabel = returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
     setExpanded(false); setState({ status: 'loading', identity: bangumiId }); window.scrollTo({ top: 0, behavior: 'instant' })
@@ -40,9 +41,9 @@ export default function DiscoverDetail() {
   const item = state.item
   const longSynopsis = Boolean(item && (item.synopsis.length > 650 || item.synopsis.split('\n').length > 8))
   return <main className="discovery-page discovery-detail-page" ref={root}>
-    <div className="discovery-breadcrumb"><Link to={returnTo} onClick={goBack}>← 返回动画目录</Link><span>发现动画 / 作品资料</span></div>
+    <div className="discovery-breadcrumb"><Link to={returnTo} onClick={goBack}>← 返回{returnLabel}</Link><span>发现动画 / 作品资料</span></div>
     {state.status === 'loading' && <div className="discovery-state" role="status">正在翻开这部作品的资料…</div>}
-    {state.status === 'error' && <><h1>这一页暂时无法读取</h1><DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} /><Link to={returnTo} onClick={goBack}>继续浏览动画目录 →</Link></>}
+    {state.status === 'error' && <><h1>这一页暂时无法读取</h1><DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} /><Link to={returnTo} onClick={goBack}>继续浏览{returnLabel} →</Link></>}
     {state.status === 'ready' && <DiscoveryJournalProvider items={[item]}>
       <section className="discovery-detail-hero" aria-labelledby="discovery-work-title">
         <div className="discovery-detail-art"><span className="discovery-tape" aria-hidden="true" /><DiscoveryPoster item={item} detail /><small>PUBLIC WORK / 作品资料</small></div>
