@@ -114,7 +114,7 @@ function SeasonWorkspace({session,authenticated}) {
   const origin={pathname:'/season',search:location.search,key:location.key}
   const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{y:window.scrollY,item:Number(work.dataset.workId)})}
   return <main className="season-page" ref={root} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
-    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season" aria-current="page">本季与放送</Link></nav>
+    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season" aria-current="page">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
     <header className="season-opening"><div><span className="season-eyebrow">SEASON NOTES / 本季选片簿</span><h1>这个季度，<br/>留几部给自己。</h1><p>先挑喜欢的，再安排时间。</p></div><aside><span className="season-edition">{selection.year} · {SEASON_NAMES[selection.quarter]}</span><p>公开作品目录<br/>日本 · TV / WEB 为主</p><Link to="/discover?scope=all">在全部已收录中找找 ↗</Link></aside></header>
     <section className="season-controls" aria-label="本季浏览条件">
       <div className="season-control-row"><div className="season-tabs" aria-label="浏览视图"><button type="button" aria-pressed={opts.view==='season'} onClick={()=>changeView('season')}>本季选片</button><button type="button" aria-pressed={opts.view==='week'} onClick={()=>changeView('week')}>本周放送</button></div>

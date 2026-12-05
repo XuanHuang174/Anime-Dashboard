@@ -16,7 +16,7 @@ export default function DiscoverDetail() {
   const state = resource.identity === bangumiId ? resource : { status: 'loading' }
   const { authenticated } = usePublicSession()
   const returnTo = discoveryReturn(location.state?.discoveryReturn)
-  const returnLabel = returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
+  const returnLabel = returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
     setExpanded(false); setState({ status: 'loading', identity: bangumiId }); window.scrollTo({ top: 0, behavior: 'instant' })

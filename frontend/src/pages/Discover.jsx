@@ -135,7 +135,7 @@ export default function Discover() {
     }
   }
   return <main className="discovery-page" ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
-    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover" aria-current="page">动画目录</Link><Link to="/season">本季与放送</Link></nav>
+    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover" aria-current="page">动画目录</Link><Link to="/season">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
     <section className="discovery-opening" aria-labelledby="discovery-title">
       <div className="discovery-edition"><span>DISCOVERY / 动画索引簿</span><span>从这里，翻到下一部 ↘</span></div>
       <div className="discovery-opening-row"><div className="discovery-opening-title"><span>好故事，</span><h1 id="discovery-title">总有下一页<b>。</b></h1></div><aside className="discovery-note"><span className="discovery-tape" aria-hidden="true" /><i className="fa-solid fa-bookmark" aria-hidden="true" /><h2>先遇见，再记下来。</h2><p>从名字、题材或某个年份出发。<br />找到喜欢的，再放进自己的手账。</p><small>BROWSE → KEEP</small></aside><span className="discovery-star" aria-hidden="true">✳</span></div>
