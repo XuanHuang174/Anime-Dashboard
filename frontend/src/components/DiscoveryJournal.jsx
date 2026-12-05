@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import api from '../api/api.js'
 import useSeriesSession, { seriesSession } from '../hooks/useSeriesSession.js'
@@ -72,7 +72,13 @@ function MemberJournal({ session, authenticated, items, children }) {
   </RecommendationPlanProvider></Journal.Provider>
 }
 
-export function DiscoveryJournalAction({ item, detail = false, secondary = false }) {
+function ActionMenu({children}) {
+  const menu=useRef(null)
+  useEffect(()=>{const close=e=>{if(menu.current&&!menu.current.contains(e.target))menu.current.open=false};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close)},[])
+  return <details className="discovery-action-menu" ref={menu} onToggle={()=>{if(!menu.current?.open)return;const panel=menu.current.querySelector('div');panel.style.transform='';const box=panel.getBoundingClientRect(),width=document.documentElement.clientWidth;panel.style.transform=`translateX(${Math.max(8-box.left,Math.min(0,width-8-box.right))}px)`}} onKeyDown={e=>{if(e.key==='Escape'){menu.current.open=false;menu.current.querySelector('summary')?.focus()}}}><summary>更多操作</summary><div onClick={e=>{if(e.target.closest('button'))menu.current.open=false}}>{children}</div></details>
+}
+
+export function DiscoveryJournalAction({ item, detail = false, secondary = false, compact = false }) {
   const context = useContext(Journal), location = useLocation()
   const login = <Link className="discovery-member-login" to="/login" state={{ from: location }}>{detail ? '登录后，给它留一页 ↗' : '登录记下'}</Link>
   if (!context?.authenticated) return login
@@ -85,7 +91,7 @@ export function DiscoveryJournalAction({ item, detail = false, secondary = false
   return <div className={`discovery-member-actions${detail ? ' is-detail' : ''}`}>
     {recordId ? <Link className="discovery-owned" to={`/dashboard?record=${recordId}`}>{labels[status] || '已记下'} · 查看手账 ↗</Link>
       : <button type="button" className="discovery-want" disabled={operation?.status === 'adding'} onClick={() => want.add(adapted)} aria-label={`将${item.title}加入想看`}>{operation?.status === 'adding' ? '正在记下…' : '＋ 想看'}</button>}
-    {(detail || secondary) && <div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></div>}
+    {(detail || secondary) && (compact?<ActionMenu><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></ActionMenu>:<div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></div>)}
     {operation?.error && <p role="alert">{operation.error.message}<Link to="/dashboard">去手账核对 ↗</Link></p>}
   </div>
 }
