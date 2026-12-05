@@ -24,6 +24,7 @@ const DiscoverDetail = lazy(() => import('../pages/DiscoverDetail.jsx'))
 const Season = lazy(publicRouteModules['/season'])
 const Rankings = lazy(publicRouteModules['/rankings'])
 const QuickPick = lazy(publicRouteModules['/pick'])
+const SiteFeedback = lazy(publicRouteModules['/feedback'])
 const publicDiscovery = Page => <Suspense fallback={<PublicRouteLoading/>}><Page /></Suspense>
 
 function AppRouter() {
@@ -35,6 +36,7 @@ function AppRouter() {
         <Route path="/season" element={publicDiscovery(Season)} />
         <Route path="/rankings" element={publicDiscovery(Rankings)} />
         <Route path="/pick" element={publicDiscovery(QuickPick)} />
+        <Route path="/feedback" element={publicDiscovery(SiteFeedback)} />
         <Route path="/discover/:bangumiId" element={publicDiscovery(DiscoverDetail)} />
         <Route path="/showcase" element={<ShowcasePage />} />
         <Route path="/featured" element={<FeaturedColumn />} />

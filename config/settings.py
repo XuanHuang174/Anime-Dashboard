@@ -305,6 +305,7 @@ REST_FRAMEWORK = {
         'recommendation_read': '60/minute',
         'recommendation_identity': '30/minute',
         'recommendation_write': '30/minute',
+        'site_feedback': '3/minute', 'site_feedback_hour': '20/hour',
     },
     # Custom throttles resolve trusted networks rather than guessing hop counts.
     'NUM_PROXIES': 0,

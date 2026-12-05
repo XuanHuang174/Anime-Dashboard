@@ -339,12 +339,13 @@ SQLite 下的后端回归可以使用隔离配置运行；涉及 PostgreSQL 并�
 - [x] [公共页面四批体验优化：返回对齐、紧凑工作区、概览与代表作品、加载交互及联动验收](docs/public-workspace-refresh.md)。
 - [x] E1：[私人观看计划日历订阅、全天日期预览、暂停／换链接／撤销、一次性导出及首页悬停修正](docs/plan-calendar-round2-e1.md)。部署前先应用 anime 0043；日历应用自行刷新，不承诺即时提醒。
 - [x] E2：[轻量选片：公共／我的想看、三部候选与无重复换组、筛选和详情返回、日历按钮对比度修正](docs/quick-pick-round2-e2.md)。无新增迁移；仅主动选片，不改偏好或原有安排。
+- [x] E3：[四种手账状态收录、紧凑卡片操作、选片入口补齐、反馈核对与本人历史、后台处理及回复](docs/workspace-round2-e3.md)。部署前先应用 anime 0044，再发布后端与前端；不推测观看日期，不覆盖已有长评。
 
 公共目录、本季与榜单已接入；现有推荐与私人接口的权限边界继续保留。
 
 ## 反馈与致谢
 
-欢迎通过 [Issues](https://github.com/XuanHuang174/Anime-Dashboard/issues) 提交使用反馈、布局问题和功能建议。描述问题时，附上操作步骤、设备／浏览器和经过遮挡的截图会更有帮助。
+可通过站内页脚“反馈与建议”提交使用问题、资料纠错和功能建议；登录后可查询本人反馈与站内回复。也欢迎通过 [Issues](https://github.com/XuanHuang174/Anime-Dashboard/issues) 反馈公开问题，描述时请避免包含私人资料。
 
 - 作品资料与关联信息感谢 [Bangumi](https://bgm.tv/)、[Bangumi Archive](https://github.com/bangumi/Archive) 及 [AniList](https://anilist.co/) 等公开来源。
 - 推荐探索的早期产品思路参考了 [Neptune-ux-sys/nep2.0](https://github.com/Neptune-ux-sys/nep2.0)，并围绕私人手账、来源依据与观看闭环继续实现。

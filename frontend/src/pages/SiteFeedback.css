@@ -1,0 +1,16 @@
+.site-feedback-page{max-width:1040px;width:100%;box-sizing:border-box;padding:24px 24px 70px;margin:auto;color:#111}
+.site-feedback-page .workspace-title h1{font-size:30px}.feedback-tabs,.feedback-actions,.feedback-list-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}
+.site-feedback-page :is(button,input,select,textarea),.admin-feedback-panel :is(button,input,select,textarea){color:#111;font:inherit;max-width:100%;min-width:0;min-height:44px;border:2px solid #111;background:#fffdf9;padding:10px 13px;box-sizing:border-box;border-radius:0}
+.site-feedback-page button,.admin-feedback-panel button{cursor:pointer;font-weight:800}.site-feedback-page button:not(:disabled):hover,.admin-feedback-panel button:not(:disabled):hover{background:#e5f6f0;color:#111}
+.site-feedback-page button:disabled,.admin-feedback-panel button:disabled{opacity:.5;cursor:default}.site-feedback-page :is(button,input,textarea,select):focus-visible,.admin-feedback-panel :is(button,input,textarea,select):focus-visible{outline:3px solid #087c72;outline-offset:3px}
+.site-feedback-page .feedback-tabs button[aria-pressed=true]{background:#111;color:#fff;box-shadow:3px 3px #4ecdc4}
+.feedback-sheet{min-width:0;border:2px solid #111;background:#fff5ee;padding:24px;color:#111;box-sizing:border-box}.feedback-sheet p{line-height:1.85;margin:12px 0;overflow-wrap:anywhere}
+.feedback-sheet label{display:block;font-weight:800;font-size:14px;margin:14px 0;min-width:0}.feedback-sheet label :is(input,select,textarea){display:block;width:100%;margin-top:8px}
+.feedback-sheet fieldset{padding:0;border:0;min-width:0}.feedback-sheet textarea{min-height:150px;resize:vertical}.feedback-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.feedback-sheet .feedback-check{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.8}.feedback-sheet .feedback-check input{width:20px;height:20px;min-height:20px;flex-shrink:0;margin:3px 0;accent-color:#087c72}
+.feedback-sheet .feedback-primary{background:#ffe66d;color:#111;box-shadow:3px 3px #111;font-weight:900}
+.feedback-context,.feedback-error,.feedback-reply{padding:12px 14px;background:#e5f6f0;border-left:4px solid #4ecdc4;font-size:13px}.feedback-error{background:#fff2be;border-color:#ff8fab}
+.feedback-description{white-space:pre-wrap;overflow-wrap:anywhere}.feedback-preview .feedback-description{padding:18px;border:1px solid #d9cec3;background:#fffdf9}
+.feedback-receipt{font-family:monospace;font-size:13px;overflow-wrap:anywhere}.feedback-record{border-top:2px solid #111;padding:18px 0;margin-top:18px}.feedback-record header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}.feedback-record header>span{background:#ffe66d;padding:3px 8px}
+.admin-feedback-panel{margin:30px auto;max-width:1200px;color:#111}.admin-feedback-panel>h2{font-size:28px;font-weight:900;background:#ffe66d;padding:15px;border:3px solid #111;margin-bottom:20px}
+@media(max-width:640px){.site-feedback-page{padding:18px 18px 50px}.feedback-sheet{padding:15px}.feedback-fields{grid-template-columns:1fr;gap:0}.feedback-actions button{flex:1 1 auto}.site-feedback-page .workspace-title{flex-wrap:wrap}.site-feedback-page .workspace-title h1{font-size:25px}}

@@ -14,6 +14,8 @@ from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
 from .plan_calendar_views import PlanCalendarSettingsView, PlanCalendarDownloadView, PlanCalendarFeedView
 from recommendations.quick_pick import QuickPickView, PrivateQuickPickView, QuickPickOptionsView
+from recommendations.discovery_entry import DiscoveryEntryView
+from .site_feedback import FeedbackView, GuestFeedbackView, StaffFeedbackView
 from .watch_review_views import WatchReviewView, WatchReviewEntriesView
 from .curation_views import PrivateCurationView, CurationDeletionImpactView, CurationExportView, CurationMembershipView
 from .import_plan_views import ImportPlanCollectionView, ImportPlanDetailView, ImportPlanScanView, ImportPlanApplyView, JournalRestoreDiffView, ImportPlanControlView, ImportPlanUndoView, ImportPlanReportView
@@ -110,6 +112,11 @@ urlpatterns = [
     path('discovery/', DiscoveryView.as_view(), name='discovery'),
     path('discovery/journal/', DiscoveryJournalView.as_view(), name='discovery-journal'),
     path('discovery/<int:bangumi_id>/want/', DiscoveryWantView.as_view(), name='discovery-want'),
+    path('discovery/<int:bangumi_id>/entry/', DiscoveryEntryView.as_view(), name='discovery-entry'),
+    path('site-feedback/', FeedbackView.as_view(), name='site-feedback'),
+    path('site-feedback/guest/', GuestFeedbackView.as_view(), name='site-feedback-guest'),
+    path('staff/site-feedback/', StaffFeedbackView.as_view(), name='staff-site-feedback'),
+    path('staff/site-feedback/<uuid:receipt>/', StaffFeedbackView.as_view(), name='staff-site-feedback-item'),
     path('discovery/<int:bangumi_id>/', DiscoveryView.as_view(), name='discovery-detail'),
     path('journal-posters/', JournalPosterCollectionView.as_view()),
     path('journal-posters/preview/', JournalPosterPreviewView.as_view()),

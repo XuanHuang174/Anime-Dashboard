@@ -6,6 +6,7 @@ import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
 import { DiscoveryPoster,DiscoveryRating } from './Discover.jsx'
 import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
+import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import RankingOverview from '../components/RankingOverview.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
@@ -117,7 +118,7 @@ function RankingsWorkspace({session,authenticated}) {
   const drill=changes=>update({...changes,data_mode:'works'})
   const selectChart=value=>{setChart(value);rememberDiscovery(location.key,{...discoveryPosition(location.key),chart:value})}
   return <main className="rankings-page" ref={root} data-query={location.search} data-ready={ready} onClickCapture={remember} onToggleCapture={e=>{const name=e.target.dataset.rankingSection;if(name){const saved=discoveryPosition(location.key)||{};rememberDiscovery(location.key,{...saved,expanded:[...(saved.expanded||[]).filter(n=>n!==name),...(e.target.open?[name]:[])]})}}} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
-    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season">本季与放送</Link><Link to="/rankings" aria-current="page">榜单与数据</Link></nav>
+    <PublicExploreNav/>
     <header className="workspace-title"><h1>榜单与数据</h1><Link to="/discover">动画目录 ↗</Link></header>
     <div className="rankings-tabs" aria-label="榜单视图">{Object.entries(RANKING_VIEWS).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>update({view:key})}>{label}</button>)}</div>
     {selection&&<section className={`rankings-controls${filtersOpen?' is-expanded':''}`} aria-label="榜单筛选条件">

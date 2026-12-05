@@ -7,6 +7,7 @@ import { clearTokens } from '../auth/tokenStorage.js'
 import AdminAuditConfirmModal from '../components/AdminAuditConfirmModal.jsx'
 import AdminRecommendationAccessPanel from '../components/AdminRecommendationAccessPanel.jsx'
 import AdminPublicJournalPanel from '../components/AdminPublicJournalPanel.jsx'
+import AdminSiteFeedback from '../components/AdminSiteFeedback.jsx'
 import AdminRejectReasonModal from '../components/AdminRejectReasonModal.jsx'
 import DetailModal from '../components/DetailModal.jsx'
 import FilterBar from '../components/FilterBar.jsx'
@@ -72,6 +73,7 @@ const ADMIN_MODULES = [
     status: '已接入',
     enabled: true,
   },
+  {key:'feedback',number:'04',eyebrow:'Feedback',title:'反馈处理',description:'查看问题与资料纠错，更新处理进度和回复。',icon:'fa-comment-dots',color:'bg-[#4ecdc4]',shadow:'shadow-[9px_9px_0_#ff8fab]',status:'已启用',enabled:true},
 ]
 
 function normalizeNextUrl(nextUrl) {
@@ -649,6 +651,8 @@ function AdminDashboard() {
         <AdminPublicJournalPanel />
       ) : currentModule?.key === 'module-3' ? (
         <AdminRecommendationAccessPanel />
+      ) : currentModule?.key === 'feedback' ? (
+        <AdminSiteFeedback />
       ) : (
         <section className="admin-console-panel mx-auto mt-8 flex min-h-[420px] max-w-[1100px] flex-col items-center justify-center border-4 border-black bg-[#fff5ee] p-8 text-center text-black shadow-[10px_10px_0_#4ecdc4]">
           <span className={`flex h-24 w-24 items-center justify-center border-4 border-black text-4xl shadow-[7px_7px_0_#111] ${currentModule?.color || 'bg-[#ff5b68]'}`}>

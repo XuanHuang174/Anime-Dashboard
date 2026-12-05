@@ -1,6 +1,7 @@
 import SearchableSelect from '../components/SearchableSelect.jsx'
 import WorkspaceDisclosure from '../components/WorkspaceDisclosure.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
+import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import gsap from 'gsap'
@@ -131,7 +132,7 @@ export default function Discover() {
     }
   }
   return <main className="discovery-page" ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
-    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover" aria-current="page">动画目录</Link><Link to="/season">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
+    <PublicExploreNav/>
     <section className="discovery-opening" aria-labelledby="discovery-title">
       <div className="workspace-title"><h1 id="discovery-title">动画目录</h1><Link to="/pick">帮我选一部 ↗</Link></div>
       <form className="discovery-search" role="search" onSubmit={event => { event.preventDefault(); update({ q: text.trim() }) }}>

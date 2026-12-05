@@ -37,7 +37,7 @@ def want_contract(record, bangumi_id, created, content_rating='non_adult'):
 
 
 @transaction.atomic
-def add_want(*, user, bangumi_id, scope_context=None):
+def add_want(*, user, bangumi_id, scope_context=None, initial=None):
     if not getattr(user, 'is_authenticated', False):
         raise NotFound('该作品不可用于推荐。')
     try:
@@ -99,7 +99,7 @@ def add_want(*, user, bangumi_id, scope_context=None):
     # Reuse authoritative Bangumi identities even when the shared row is hidden;
     # ordinary users never reactivate it. Eligibility was checked against safe_catalog()
     # under lock above, with legacy/length conflicts still rejected before here.
-    record, created = UserAnimeRecord.objects.get_or_create(user=user, anime=shared, defaults={
+    defaults = {
         'watch_status': UserAnimeRecord.WatchStatus.PLAN_TO_WATCH,
         'personal_score': None, 'review': '', 'watched_eps': 0, 'total_eps': 0,
         'metadata_initialized': True,
@@ -107,7 +107,14 @@ def add_want(*, user, bangumi_id, scope_context=None):
         'private_airing_period': metadata['airing_period'], 'private_studio': shared.studio,
         'private_episodes': shared.episodes, 'private_description': catalog.synopsis,
         'private_poster_url': metadata['poster_url'], 'private_base_tags': tags,
-    })
+    }
+    # The discovery entry service validates these current-state values before
+    # creation. Creating a baseline avoids inventing a viewing event/date today.
+    if initial is not None:
+        if set(initial) - {'watch_status', 'watched_eps', 'total_eps', 'personal_score'}:
+            raise ValueError('Unsupported initial journal fields')
+        defaults.update(initial)
+    record, created = UserAnimeRecord.objects.get_or_create(user=user, anime=shared, defaults=defaults)
     if created:
         initialize_record_tag_colors(record=record, user=user)
     publication = publish_new_showcase_record(record=record, created=created)

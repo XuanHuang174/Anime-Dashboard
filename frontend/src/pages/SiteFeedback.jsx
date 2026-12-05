@@ -1,0 +1,46 @@
+import {useEffect,useMemo,useState,useSyncExternalStore} from 'react'
+import {useLocation} from 'react-router-dom'
+import api from '../api/api.js'
+import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
+import usePublicReturn,{usePublicSession} from '../hooks/usePublicReturn.js'
+import {createExplicitOperation} from '../utils/explicitOperation.js'
+import {FEEDBACK_MODULES as MODULES,FEEDBACK_CATEGORIES as CATEGORIES,FEEDBACK_STATUSES as STATUSES,feedbackBody,validateFeedbackReceipt,validateFeedbackList} from '../utils/siteFeedback.js'
+import './SiteFeedback.css'
+
+export default function SiteFeedback(){
+  const session=useSeriesSession(),login=usePublicSession(),back=usePublicReturn(),[tab,setTab]=useState('new'),[formState,setFormState]=useState({dirty:false,busy:false}),[leaving,setLeaving]=useState(false)
+  useEffect(()=>{setLeaving(false);setTab('new')},[session])
+  return <main className="site-feedback-page"><header className="workspace-title"><h1>反馈与建议</h1><button type="button" disabled={formState.busy} onClick={()=>formState.dirty?setLeaving(true):back.back()}>← 返回上一页</button></header>{leaving&&<div className="feedback-error" role="alert"><p>{formState.pending?'反馈可能已经保存，请先重试原操作核对。离开会清空本页草稿。':'反馈尚未提交，返回会清空本页草稿。'}</p><div className="feedback-actions"><button type="button" onClick={()=>setLeaving(false)}>继续填写反馈</button><button type="button" disabled={formState.busy} onClick={back.back}>放弃草稿并返回</button></div></div>}<div className="feedback-tabs"><button type="button" aria-pressed={tab==='new'||!login.authenticated} onClick={()=>setTab('new')}>写反馈</button>{login.authenticated&&<button type="button" aria-pressed={tab==='mine'} onClick={()=>setTab('mine')}>我的反馈</button>}</div><div hidden={tab==='mine'&&login.authenticated}><FeedbackComposer key={`${session}:${login.authenticated}`} authenticated={login.authenticated} checking={login.checking} onState={setFormState}/></div>{tab==='mine'&&login.authenticated&&<FeedbackList key={session}/>}</main>
+}
+
+function FeedbackComposer({authenticated,checking,onState}){
+  const location=useLocation(),ctx=location.state?.feedbackContext
+  const initial=()=>({category:Object.hasOwn(CATEGORIES,ctx?.category)?ctx.category:'issue',module:Object.hasOwn(MODULES,ctx?.module)?ctx.module:'general',bangumi_id:Number.isSafeInteger(ctx?.bangumi_id)&&ctx.bangumi_id>0?ctx.bangumi_id:null,description:'',contact:'',diagnostics:false})
+  const [form,setForm]=useState(initial),[preview,setPreview]=useState(null),[sent,setSent]=useState(null),[error,setError]=useState('')
+  const engine=useMemo(()=>createExplicitOperation({client:api,url:authenticated?'site-feedback/':'site-feedback/guest/',getSession:seriesSession,initial:{},validate:(d,owner)=>validateFeedbackReceipt(d,owner,!authenticated)}),[authenticated])
+  const s=useSyncExternalStore(engine.subscribe,engine.getSnapshot),busy=s.status==='saving',blocked=busy||Boolean(s.pending)||checking
+  useEffect(()=>{engine.activate();return()=>engine.dispose()},[engine])
+  useEffect(()=>{onState({dirty:!sent&&Boolean(form.description||s.pending),busy,pending:Boolean(s.pending)});return()=>onState({dirty:false,busy:false})},[sent,form.description,s.pending,busy,onState])
+  useEffect(()=>{if(sent||!form.description&&!s.pending)return;const warn=e=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[sent,form.description,s.pending])
+  const check=e=>{e.preventDefault();setError('');try{setPreview(feedbackBody(form,[innerWidth,innerHeight]))}catch(problem){setError(problem.message)}}
+  const send=async(retry=false)=>{const result=await engine.submit(preview,retry);if(result)setSent(result)}
+  if(sent)return <section className="feedback-sheet" role="status"><h2>反馈已收到</h2><p>回执号：<strong className="feedback-receipt">{sent.receipt}</strong></p><p>处理状态：{STATUSES[sent.status]}</p><p>{authenticated?'可在“我的反馈”查看处理进度与回复。':'请保存本次回执号。访客反馈不会自动关联到以后登录的账号。'}</p><button type="button" onClick={()=>{setSent(null);setPreview(null);setForm(initial());setError('')}}>再写一条反馈</button></section>
+  return <section className="feedback-sheet" aria-label="反馈表单"><p>{authenticated?'反馈关联当前账号，可查询处理进度。':'以访客身份提交；联系方式可留空。'}</p>{(s.error||error)&&<div className="feedback-error" role="alert"><p>{error||s.error}</p>{s.pending&&<button type="button" onClick={()=>send(true)}>重试原反馈提交</button>}</div>}
+    {!preview?<form onSubmit={check}><fieldset disabled={blocked}><div className="feedback-fields"><label>反馈类型<select aria-label="反馈类型" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{Object.entries(CATEGORIES).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label><label>相关模块<select aria-label="相关模块" value={form.module} onChange={e=>setForm({...form,module:e.target.value})}>{Object.entries(MODULES).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label></div>
+      {form.bangumi_id&&<p className="feedback-context">关联作品：Bangumi {form.bangumi_id} <button type="button" onClick={()=>setForm({...form,bangumi_id:null})}>移除作品关联</button></p>}
+      <label>问题描述<textarea aria-label="问题描述" value={form.description} minLength={5} maxLength={2000} required onChange={e=>setForm({...form,description:e.target.value})} placeholder="发生了什么？你预期应该怎样？"/></label><small>{form.description.length} / 2000</small>
+      <label>联系邮箱（可选）<input aria-label="联系邮箱（可选）" type="email" maxLength={254} value={form.contact} onChange={e=>setForm({...form,contact:e.target.value})} placeholder="方便联系时再填写"/></label>
+      <label className="feedback-check"><input type="checkbox" checked={form.diagnostics} onChange={e=>setForm({...form,diagnostics:e.target.checked})}/>附带所选模块、页面版本与屏幕尺寸</label>
+      {form.diagnostics&&<p className="feedback-context">诊断预览：{MODULES[form.module]} · public-workspace.e3.v1 · {innerWidth} × {innerHeight}。不读取浏览记录、私人长评或订阅链接。</p>}
+    </fieldset><button type="submit" className="feedback-primary" disabled={blocked}>核对反馈内容</button></form>:<div className="feedback-preview"><h2>提交前，再看一眼</h2><p>{CATEGORIES[preview.category]} · {MODULES[preview.module]}{preview.bangumi_id?` · Bangumi ${preview.bangumi_id}`:''}</p><p className="feedback-description">{preview.description}</p><p>联系邮箱：{preview.contact||'未提供'}</p><p>{preview.diagnostics.viewport?`附带诊断：${preview.diagnostics.version} · ${preview.diagnostics.viewport.join(' × ')}`:'未附带诊断信息'}</p><div className="feedback-actions"><button type="button" className="feedback-primary" disabled={blocked||s.conflict} onClick={()=>send()}>{busy?'正在提交…':'确认提交反馈'}</button><button type="button" disabled={blocked} onClick={()=>setPreview(null)}>返回修改反馈</button></div>{s.conflict&&<p>原操作与账号或内容不一致，请刷新页面后重新核对。</p>}</div>}
+  </section>
+}
+
+export function FeedbackList({staff=false,onSelect,refreshKey=0}){
+  const session=useSeriesSession(),[page,setPage]=useState(1),[status,setStatus]=useState(''),[attempt,setAttempt]=useState(0),[state,setState]=useState({status:'loading'})
+  useEffect(()=>{const controller=new AbortController();setState({status:'loading'});api.get(staff?'staff/site-feedback/':'site-feedback/',{params:{page,status},signal:controller.signal,connectionRetry:false}).then(({data})=>{if(!controller.signal.aborted&&seriesSession()===session)setState({status:'ready',data:validateFeedbackList(data,session,staff)})}).catch(()=>{if(!controller.signal.aborted&&seriesSession()===session)setState({status:'error'})});return()=>controller.abort()},[page,status,attempt,session,staff,refreshKey])
+  return <section className="feedback-sheet" aria-label={staff?'反馈处理队列':'我的反馈记录'}><div className="feedback-list-tools"><label>处理状态<select aria-label="反馈处理状态" value={status} onChange={e=>{setPage(1);setStatus(e.target.value)}}><option value="">全部状态</option>{Object.entries(STATUSES).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label><button type="button" onClick={()=>setAttempt(v=>v+1)}>刷新反馈列表</button></div>
+    {state.status==='loading'&&<p role="status">正在读取反馈…</p>}{state.status==='error'&&<div role="alert"><p>反馈暂未读取，请重试。</p>{page>1&&<button type="button" onClick={()=>setPage(1)}>返回反馈第一页</button>}</div>}
+    {state.data&&<><p>{state.data.count} 条 · 第 {state.data.page} / {state.data.pages} 页</p>{!state.data.count&&<p>当前没有反馈记录。</p>}{state.data.results.map(row=><article key={row.receipt} className="feedback-record"><header><strong>{CATEGORIES[row.category]} · {MODULES[row.module]}</strong><span>{STATUSES[row.status]}</span></header><p className="feedback-receipt">{row.receipt}</p><small>提交于 {new Date(row.created_at).toLocaleString('zh-CN')}</small>{row.bangumi_id&&<p>关联作品：Bangumi {row.bangumi_id}</p>}<p className="feedback-description">{row.description}</p>{row.public_reply&&<div className="feedback-reply"><strong>处理回复</strong><p className="feedback-description">{row.public_reply}</p></div>}{staff&&<><p>提交者：{row.owner_id?`账号 ${row.owner_id}`:'访客'} · 联系邮箱：{row.contact||'未提供'}</p><button type="button" onClick={()=>onSelect(row)}>处理这条反馈</button></>}</article>)}<div className="feedback-actions"><button type="button" disabled={page===1} onClick={()=>setPage(v=>v-1)}>上一页反馈</button><button type="button" disabled={page===state.data.pages} onClick={()=>setPage(v=>v+1)}>下一页反馈</button></div></>}
+  </section>
+}

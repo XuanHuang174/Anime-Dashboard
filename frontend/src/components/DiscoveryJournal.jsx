@@ -14,10 +14,12 @@ import RecommendationCurationProvider from './recommendations/RecommendationCura
 import RecommendationCurationEntry from './recommendations/RecommendationCurationEntry.jsx'
 import '../styles/recommendations.css'
 import '../styles/recommendations-theme.css'
+import {DiscoveryEntryDialog,DiscoveryEntryForm,JournalStatusMenu} from './DiscoveryEntry.jsx'
+import {ENTRY_STATES} from '../utils/discoveryEntry.js'
+import SiteFeedbackLink from './SiteFeedbackLink.jsx'
 
 const Journal = createContext(null)
 const EMPTY_CLIENT = {}
-const labels = { plan: '已想看', watching: '在看', completed: '看过', on_hold: '搁置' }
 
 export default function DiscoveryJournalProvider({ items, children }) {
   const session = useSeriesSession(), login = usePublicSession()
@@ -27,6 +29,7 @@ export default function DiscoveryJournalProvider({ items, children }) {
 function MemberJournal({ session, authenticated, items, children }) {
   const ids = items.map(item => item.bangumi_id).join(',')
   const [revision, refresh] = useState(0), [resource, setResource] = useState(null)
+  const [entry,setEntry]=useState(null),[notice,setNotice]=useState(null)
   const current = () => authenticated && session === seriesSession()
   const syncSession = () => {
     // The refresh interceptor may clear tokens in this tab without a native
@@ -66,32 +69,39 @@ function MemberJournal({ session, authenticated, items, children }) {
     }
   }, [resource, ids, session, authenticated, want.reconcile])
   const state = current() && resource?.key === ids ? resource : null
-  const value = { authenticated: current(), state, want, refresh: () => refresh(value => value+1) }
+  const saved=data=>{if(!current())return;setEntry(null);setNotice({id:data.bangumi_id,text:data.record?`已记为${ENTRY_STATES[data.record.watch_status]}`:'已核对原操作，记录当前已移除。'});notifyRecommendationChange();refresh(value=>value+1)}
+  const value = { authenticated: current(), state, want, refresh: () => refresh(value => value+1),openEntry:(item,choice)=>setEntry({item,choice}),saved,notice }
   return <Journal.Provider value={value}><RecommendationPlanProvider key={`${session}:${authenticated}`} client={client}>
-    <RecommendationCurationProvider client={client} title="从作品收录到片单">{children}</RecommendationCurationProvider>
+    <RecommendationCurationProvider client={client} title="从作品收录到片单">{children}{entry&&current()&&<DiscoveryEntryDialog {...entry} onClose={()=>setEntry(null)} onSaved={saved}/>}</RecommendationCurationProvider>
   </RecommendationPlanProvider></Journal.Provider>
 }
 
 function ActionMenu({children}) {
   const menu=useRef(null)
   useEffect(()=>{const close=e=>{if(menu.current&&!menu.current.contains(e.target))menu.current.open=false};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close)},[])
-  return <details className="discovery-action-menu" ref={menu} onToggle={()=>{if(!menu.current?.open)return;const panel=menu.current.querySelector('div');panel.style.transform='';const box=panel.getBoundingClientRect(),width=document.documentElement.clientWidth;panel.style.transform=`translateX(${Math.max(8-box.left,Math.min(0,width-8-box.right))}px)`}} onKeyDown={e=>{if(e.key==='Escape'){menu.current.open=false;menu.current.querySelector('summary')?.focus()}}}><summary>更多操作</summary><div onClick={e=>{if(e.target.closest('button'))menu.current.open=false}}>{children}</div></details>
+  return <details className="discovery-action-menu" ref={menu} onToggle={()=>{if(!menu.current?.open)return;const panel=menu.current.querySelector('div');panel.style.transform='';const box=panel.getBoundingClientRect(),width=document.documentElement.clientWidth;panel.style.transform=`translateX(${Math.max(8-box.left,Math.min(0,width-8-box.right))}px)`}} onKeyDown={e=>{if(e.key==='Escape'){menu.current.open=false;menu.current.querySelector('summary')?.focus()}}}><summary aria-label="更多作品操作" title="更多操作">⋯</summary><div onClick={e=>{if(e.target.closest('button,a'))menu.current.open=false}}>{children}</div></details>
 }
 
 export function DiscoveryJournalAction({ item, detail = false, secondary = false, compact = false }) {
   const context = useContext(Journal), location = useLocation()
   const login = <Link className="discovery-member-login" to="/login" state={{ from: location }}>{detail ? '登录后，给它留一页 ↗' : '登录记下'}</Link>
-  if (!context?.authenticated) return login
+  if (!context?.authenticated) return <div className="discovery-member-actions">{login}{(detail||secondary)&&<ActionMenu><SiteFeedbackLink item={item}>资料纠错</SiteFeedbackLink></ActionMenu>}</div>
   const { state, want } = context, row = state?.rows?.[item.bangumi_id], operation = want.operations[item.bangumi_id]
   if (state?.status === 'error') return <span className="discovery-member-error">{state.expired ? login : <button type="button" onClick={context.refresh}>重读手账状态</button>}</span>
   if (!state || state.status !== 'ready') return <button type="button" disabled>读取手账…</button>
   if (!row) return <span>资料已变化，请刷新</span>
   const recordId = row.record_id || operation?.recordId, status = row.watch_status || operation?.watchStatus
   const adapted = { bangumiId: item.bangumi_id, title: item.title, watchStatus: status || null }
-  return <div className={`discovery-member-actions${detail ? ' is-detail' : ''}`}>
-    {recordId ? <Link className="discovery-owned" to={`/dashboard?record=${recordId}`}>{labels[status] || '已记下'} · 查看手账 ↗</Link>
-      : <button type="button" className="discovery-want" disabled={operation?.status === 'adding'} onClick={() => want.add(adapted)} aria-label={`将${item.title}加入想看`}>{operation?.status === 'adding' ? '正在记下…' : '＋ 想看'}</button>}
-    {(detail || secondary) && (compact?<ActionMenu><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></ActionMenu>:<div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></div>)}
+  return <JournalControls {...{context,item,detail,secondary,compact,recordId,status,adapted,operation,want}}/>
+}
+
+function JournalControls({context,item,detail,secondary,compact,recordId,status,adapted,operation,want}){
+  const [inline,setInline]=useState(null),[inlineBusy,setInlineBusy]=useState(false)
+  const choose=value=>{if(inlineBusy)return;if(value==='plan'&&!recordId){setInline(null);want.add(adapted)}else if(detail)setInline(value);else context.openEntry(item,value)}
+  return <div className={`discovery-member-actions${detail?' is-detail':''}`}>
+    {operation?.status==='adding'?<button type="button" disabled>正在记下…</button>:detail?<div className="entry-detail-controls"><div className="entry-detail-buttons" aria-label="记入我的手账">{Object.entries(ENTRY_STATES).map(([value,label])=><button type="button" key={value} disabled={inlineBusy} aria-pressed={status===value} onClick={()=>choose(value)}>{label}</button>)}{recordId&&<Link className="discovery-owned" to={`/dashboard?record=${recordId}`}>查看我的手账 ↗</Link>}</div>{inline&&<DiscoveryEntryForm {...{item}} choice={inline} onBusy={setInlineBusy} onClose={()=>setInline(null)} onSaved={data=>{setInline(null);context.saved(data)}}/>}</div>:<JournalStatusMenu {...{status,recordId}} onChoose={choose}/>}
+    {(detail||secondary)&&(compact?<ActionMenu><RecommendationPlanEntry item={adapted} disabled={operation?.status==='adding'}/><RecommendationCurationEntry item={adapted} disabled={operation?.status==='adding'}/><SiteFeedbackLink item={item}>资料纠错</SiteFeedbackLink></ActionMenu>:<div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status==='adding'}/><RecommendationCurationEntry item={adapted} disabled={operation?.status==='adding'}/><SiteFeedbackLink item={item}>资料纠错</SiteFeedbackLink></div>)}
+    {!detail&&context.notice?.id===item.bangumi_id&&<p role="status">{context.notice.text}</p>}
     {operation?.error && <p role="alert">{operation.error.message}<Link to="/dashboard">去手账核对 ↗</Link></p>}
   </div>
 }

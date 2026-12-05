@@ -7,6 +7,7 @@ import '../styles/public-workspace.css'
 import { beginHomeRestore, endHomeRestore, homePosition, lastHomePosition, rememberHome } from '../utils/homeScroll.js'
 import { usePublicPositionRestore } from '../hooks/usePublicHistory.js'
 import { prefetchPublicRoute } from '../utils/publicRouteModules.js'
+import SiteFeedbackLink from './SiteFeedbackLink.jsx'
 
 export default function PublicSiteLayout() {
   usePublicPositionRestore()
@@ -83,7 +84,7 @@ export default function PublicSiteLayout() {
     <div id="public-content"><Outlet /></div>
     <footer className="public-site-footer">
       <span>发现喜欢的动画，写进自己的手账。</span>
-      <div><Link to={SHOWCASE_PATH}>站长的手账</Link><Link to="/featured">精选专栏</Link>
+      <div><Link to={SHOWCASE_PATH}>站长的手账</Link><Link to="/featured">精选专栏</Link><SiteFeedbackLink/>
         <a href="https://github.com/XuanHuang174/Anime-Dashboard" target="_blank" rel="noopener noreferrer">项目与来源 ↗</a></div>
     </footer>
     </div>

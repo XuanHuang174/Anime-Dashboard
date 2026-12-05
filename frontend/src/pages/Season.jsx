@@ -6,6 +6,7 @@ import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
 import { DiscoveryFailure,DiscoveryPoster,DiscoveryRating } from './Discover.jsx'
 import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
+import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
 import { adjacentSeason,currentSeason,observedTime,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS,JOURNAL_SCOPES } from '../utils/season.js'
@@ -118,7 +119,7 @@ function SeasonWorkspace({session,authenticated}) {
   const origin={pathname:'/season',search:location.search,key:location.key,index:window.history.state?.idx}
   const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{y:window.scrollY,item:Number(work.dataset.workId)})}
   return <main className="season-page" ref={root} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
-    <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season" aria-current="page">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
+    <PublicExploreNav/>
     <header className="workspace-title"><h1>本季与放送</h1><Link to="/discover?scope=all">完整动画目录 ↗</Link></header>
     <section className={`season-controls${filtersOpen?' is-expanded':''}`} aria-label="本季浏览条件">
       <div className="season-control-row"><div className="season-tabs" aria-label="浏览视图"><button type="button" aria-pressed={opts.view==='season'} onClick={()=>changeView('season')}>本季选片</button><button type="button" aria-pressed={opts.view==='week'} onClick={()=>changeView('week')}>本周放送</button></div>

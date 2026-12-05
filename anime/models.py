@@ -606,6 +606,45 @@ class WatchPlan(models.Model):
         indexes = [models.Index(fields=('queue', 'priority', 'position'), name='watch_plan_queue_order')]
 
 
+class DiscoveryEntryOperation(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    operation_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    bangumi_id = models.PositiveIntegerField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('user', 'operation_id'), name='discovery_entry_operation')]
+
+
+class SiteFeedback(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True)
+    receipt = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    operation_id = models.UUIDField(unique=True)
+    request_hash = models.CharField(max_length=64)
+    actor_key = models.CharField(max_length=64)
+    category = models.CharField(max_length=8, choices=(('issue', '页面或操作问题'), ('data', '作品资料纠错'), ('idea', '功能建议')))
+    module = models.CharField(max_length=24)
+    bangumi_id = models.PositiveIntegerField(null=True, blank=True)
+    description = models.TextField(max_length=2000)
+    contact = models.EmailField(max_length=254, blank=True, default='')
+    diagnostics = models.JSONField(default=dict)
+    status = models.CharField(max_length=10, default='open', choices=(('open', '待处理'), ('working', '处理中'), ('resolved', '已处理'), ('closed', '已关闭')))
+    public_reply = models.TextField(max_length=1000, blank=True, default='')
+    staff_note = models.TextField(max_length=1000, blank=True, default='')
+    revision = models.PositiveIntegerField(default=0)
+    review_operation = models.UUIDField(null=True, editable=False)
+    review_hash = models.CharField(max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=('status', '-created_at'), name='site_feedback_queue'),
+                   models.Index(fields=('user', '-created_at'), name='site_feedback_owner')]
+        constraints = [models.CheckConstraint(condition=models.Q(status__in=('open','working','resolved','closed')), name='site_feedback_status'),
+                       models.CheckConstraint(condition=models.Q(category__in=('issue','data','idea')), name='site_feedback_category')]
+
+
 class PlanCalendarSubscription(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plan_calendar_subscription')
     state = models.CharField(max_length=8, default='revoked', choices=(('active', '启用'), ('paused', '暂停'), ('revoked', '撤销')))
