@@ -2,6 +2,7 @@ import { validateDiscovery } from './discovery.js'
 
 export const SEASON_NAMES = { 1:'冬季',4:'春季',7:'夏季',10:'秋季' }
 export const WEEKDAYS = ['星期一','星期二','星期三','星期四','星期五','星期六','星期日']
+export const JOURNAL_SCOPES = { '':'全部作品',active:'我的想看／在看',plan:'我的想看',watching:'我的在看',completed:'我的看过',on_hold:'我的搁置' }
 export function currentSeason(now = new Date()) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now)
   const get=type=>Number(parts.find(p=>p.type===type).value)
@@ -20,9 +21,11 @@ export function seasonOptions(params) {
     view:params.get('view')==='week'?'week':'season',day:/^[1-7]$/.test(params.get('day')||'')?Number(params.get('day')):now.day,
     type:params.get('type')||'',tag:params.get('tag')||'',sort:params.get('sort')==='popular'?'popular':'release'}
 }
-export function validateSeason(data) {
+export function validateSeason(data, {session='anonymous',mine=''}={}) {
   const fail=()=>{throw new Error('本季资料格式已变化，请重新读取。')}
   if(data?.version!=='public-season.c2.v1'||!Array.isArray(data.results)||data.results.length>24||!Array.isArray(data.reference_results)||data.reference_results.length>6)fail()
+  if(mine ? !Object.hasOwn(JOURNAL_SCOPES,mine)||data.journal_scope!==mine||data.options?.mine!==mine||!Number.isSafeInteger(data.owner_id)||session!==`subject:${data.owner_id}`
+    : data.owner_id!==undefined||data.journal_scope!==undefined||data.options?.mine!==undefined)fail()
   for(const rows of [data.results,data.reference_results]) {
     if(new Set(rows.map(r=>r.bangumi_id)).size!==rows.length)fail()
     validateDiscovery({version:'public-discovery.v1',results:rows,next:null,previous:null,filters:{tags:[],types:[]}})

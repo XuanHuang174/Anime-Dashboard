@@ -16,6 +16,11 @@ test('weekday-only contracts cannot quietly acquire guessed times or unordered d
  const data={version:'public-season.c2.v1',results:[],reference_results:[],count:0,reference_count:0,page:1,pages:1,snapshot:'signed',days:Array.from({length:7},(_,i)=>({weekday:i+1,count:0})),
   calendar:{status:'missing',precise_times:false,available_for_selection:false,source_url:'https://api.bgm.tv/calendar'},reference_confirmed_ongoing:false,options:{year:2026,quarter:10,view:'season'},filters:{tags:[]}}
  assert.equal(validateSeason(data),data)
+ const privateData={...data,owner_id:7,journal_scope:'active',options:{...data.options,mine:'active'}}
+ assert.equal(validateSeason(privateData,{session:'subject:7',mine:'active'}),privateData)
+ assert.throws(()=>validateSeason(privateData,{session:'subject:8',mine:'active'}))
+ assert.throws(()=>validateSeason(privateData))
+ assert.throws(()=>validateSeason(data,{session:'subject:7',mine:'active'}))
  assert.throws(()=>validateSeason({...data,days:data.days.slice().reverse()}))
  assert.throws(()=>validateSeason({...data,calendar:{...data.calendar,precise_times:true}}))
  assert.equal(observedTime('invalid'),'尚未取得来源')

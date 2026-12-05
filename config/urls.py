@@ -31,6 +31,7 @@ def health_check(request):
         'rate_limit_policy': 'rate-limits.v2',
         'catalog_admission_policy': 'public-only.c1.v1',
         'season_calendar_policy': 'public-season.c2.v1',
+        'season_journal_policy': 'owner-season.c3.v1',
     })
 
 

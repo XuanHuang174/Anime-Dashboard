@@ -184,6 +184,7 @@ function LoginPage() {
         password,
       })
       saveTokens(response.data)
+      window.dispatchEvent(new StorageEvent('storage', { key: 'anime_journal_access_token' }))
       navigate(loginDestination(location.state?.from), { replace: true, state: location.state?.from?.state })
     } catch (requestError) {
       const fallback = mode === 'register'

@@ -72,7 +72,7 @@ function MemberJournal({ session, authenticated, items, children }) {
   </RecommendationPlanProvider></Journal.Provider>
 }
 
-export function DiscoveryJournalAction({ item, detail = false }) {
+export function DiscoveryJournalAction({ item, detail = false, secondary = false }) {
   const context = useContext(Journal), location = useLocation()
   const login = <Link className="discovery-member-login" to="/login" state={{ from: location }}>{detail ? '登录后，给它留一页 ↗' : '登录记下'}</Link>
   if (!context?.authenticated) return login
@@ -85,7 +85,7 @@ export function DiscoveryJournalAction({ item, detail = false }) {
   return <div className={`discovery-member-actions${detail ? ' is-detail' : ''}`}>
     {recordId ? <Link className="discovery-owned" to={`/dashboard?record=${recordId}`}>{labels[status] || '已记下'} · 查看手账 ↗</Link>
       : <button type="button" className="discovery-want" disabled={operation?.status === 'adding'} onClick={() => want.add(adapted)} aria-label={`将${item.title}加入想看`}>{operation?.status === 'adding' ? '正在记下…' : '＋ 想看'}</button>}
-    {detail && <div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></div>}
+    {(detail || secondary) && <div className="discovery-member-secondary"><RecommendationPlanEntry item={adapted} disabled={operation?.status === 'adding'} /><RecommendationCurationEntry item={adapted} disabled={operation?.status === 'adding'} /></div>}
     {operation?.error && <p role="alert">{operation.error.message}<Link to="/dashboard">去手账核对 ↗</Link></p>}
   </div>
 }
