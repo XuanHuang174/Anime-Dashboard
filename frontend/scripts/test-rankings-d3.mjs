@@ -91,7 +91,8 @@ try{
  failSource=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('alert').waitFor()
  check('pending-source-refresh-removes-stale-results',await page.locator('.ranking-row').count()===0);failSource=false
  await page.getByRole('button',{name:'重新读取当前条件',exact:true}).click();await ready()
- await page.evaluate(()=>{localStorage.removeItem('anime_journal_access_token');localStorage.removeItem('anime_journal_refresh_token');window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))});await page.getByLabel('私人观看范围',{exact:true}).selectOption('plan');await page.getByRole('link',{name:'登录后继续 ↗',exact:true}).waitFor()
+ await page.getByLabel('私人观看范围',{exact:true}).selectOption('plan');await ready()
+ await page.evaluate(()=>{localStorage.removeItem('anime_journal_access_token');localStorage.removeItem('anime_journal_refresh_token');window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))});await page.getByRole('link',{name:'登录后继续 ↗',exact:true}).waitFor()
  check('logout-removes-private-results',await page.locator('.ranking-row').count()===0)
  await page.goto(origin+'/');await page.locator('#home-rankings-title').waitFor();const home=page.locator('.public-home-rankings')
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});check(`homepage-entry-responsive-${width}`,await home.evaluate(n=>n.scrollWidth<=n.clientWidth+1))}
