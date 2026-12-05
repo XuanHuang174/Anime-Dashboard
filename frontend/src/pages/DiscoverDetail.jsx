@@ -15,7 +15,9 @@ export default function DiscoverDetail() {
   const [resource, setState] = useState({ status: 'loading', identity: bangumiId }), [attempt, setAttempt] = useState(0), [expanded, setExpanded] = useState(false)
   const state = resource.identity === bangumiId ? resource : { status: 'loading' }
   const { authenticated } = usePublicSession()
-  const returnTo = discoveryReturn(location.state?.discoveryReturn)
+  const origin = useRef({ id: bangumiId, value: location.state?.discoveryReturn })
+  if (origin.current.id !== bangumiId || location.state?.discoveryReturn) origin.current = { id: bangumiId, value: location.state?.discoveryReturn }
+  const returnTo = discoveryReturn(origin.current.value)
   const returnLabel = returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
@@ -36,7 +38,11 @@ export default function DiscoverDetail() {
   }, { scope: root, dependencies: [state.status, bangumiId], revertOnUpdate: true })
   const goBack = event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    if (location.state?.discoveryReturn?.key && window.history.state?.idx > 0) { event.preventDefault(); navigate(-1) }
+    const index = window.history.state?.idx, sourceIndex = origin.current.value?.index
+    if (origin.current.value?.key && Number.isInteger(index) && index > 0) {
+      event.preventDefault()
+      navigate(Number.isInteger(sourceIndex) && sourceIndex >= 0 && sourceIndex < index ? sourceIndex-index : -1)
+    }
   }
   const item = state.item
   const longSynopsis = Boolean(item && (item.synopsis.length > 650 || item.synopsis.split('\n').length > 8))
@@ -51,11 +57,11 @@ export default function DiscoverDetail() {
           <p className="discovery-detail-meta">{item.release || item.season || '放送时间待补充'} · {item.type || '类型待补充'}{item.release_state === 'upcoming' ? ' · 待播' : item.release_state === 'uncertain' ? ' · 放送状态待确认' : ''}</p>
           <div className="discovery-detail-tags">{item.tags.map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag}</Link>)}</div>
           <div className="discovery-source-score"><span>Bangumi 来源评分</span><strong>{item.score ? item.score.toFixed(1) : '—'}</strong><small>{item.rating_count == null ? '评分人数待补充' : `${item.rating_count.toLocaleString()} 人评分${item.rating_count < 100 ? ' · 样本较少' : ''}`}</small></div>
-          <a className="discovery-story-anchor" href="#discovery-story-title">读读这个故事 ↓</a>
+          <a className="discovery-story-anchor" href="#discovery-story-title" onClick={event=>{event.preventDefault();const heading=root.current.querySelector('#discovery-story-title');heading?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});heading?.focus({preventScroll:true})}}>阅读简介 ↓</a>
           <div className="discovery-source">资料来自标准作品目录 · <a href={item.source_url} target="_blank" rel="noopener noreferrer">查看 Bangumi 来源 ↗</a></div>
         </div>
       </section>
-      <div className="discovery-detail-body"><section className="discovery-synopsis" aria-labelledby="discovery-story-title"><h2 id="discovery-story-title"><span className="discovery-inline-number">02</span> 故事从这里开始</h2><p className={!expanded && longSynopsis ? 'is-collapsed' : ''}>{item.synopsis ? expanded ? item.synopsis : item.synopsis.slice(0, 650) + (item.synopsis.length > 650 ? '…' : '') : '这部作品的简介尚未补充。可以前往来源页面查看资料。'}</p>{longSynopsis && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}{item.synopsis_truncated && <p>简介较长，完整资料可前往 Bangumi 来源页面查看。</p>}</section>
+      <div className="discovery-detail-body"><section className="discovery-synopsis" aria-labelledby="discovery-story-title"><h2 id="discovery-story-title" tabIndex={-1}>作品简介</h2><p className={!expanded && longSynopsis ? 'is-collapsed' : ''}>{item.synopsis ? expanded ? item.synopsis : item.synopsis.slice(0, 650) + (item.synopsis.length > 650 ? '…' : '') : '这部作品的简介尚未补充。可以前往来源页面查看资料。'}</p>{longSynopsis && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}{item.synopsis_truncated && <p>简介较长，完整资料可前往 Bangumi 来源页面查看。</p>}</section>
         <DiscoveryJournalNote item={item} />
       </div>
       <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title"><span>03</span> 沿着这部，继续翻</h2><small>FOLLOW THE THREAD</small></div><div className="discovery-continue-grid">

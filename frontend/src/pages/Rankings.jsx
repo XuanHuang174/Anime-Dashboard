@@ -114,7 +114,7 @@ function RankingsWorkspace({session,authenticated}) {
   },[ready,location.search,attempt,session,mine])
   const reset=()=>go(new URLSearchParams())
   const turn=page=>{const next=new URLSearchParams(params);next.set('page',String(page));next.set('context',data.context);go(next)}
-  const origin={pathname:'/rankings',search:location.search,key:location.key}
+  const origin={pathname:'/rankings',search:location.search,key:location.key,index:window.history.state?.idx}
   const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY,item:Number(work.dataset.workId)})}
   const error=state.error||parseError,status=error?.response?.status
   const failure=status===409?'资料版本已变化，请重新读取当前条件。':status===503?'榜单来源暂未就绪或正在更新。':status===429?'读取较频繁，请稍后重试。':error?.message||'资料暂未能读取。'

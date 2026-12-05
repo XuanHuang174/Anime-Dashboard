@@ -111,7 +111,7 @@ function SeasonWorkspace({session,authenticated}) {
     }else{pending.current={query:location.search,focus:keyboard.current};retry(n=>n+1)}
   }
   const previous=adjacentSeason(selection.year,selection.quarter,-1),next=adjacentSeason(selection.year,selection.quarter,1)
-  const origin={pathname:'/season',search:location.search,key:location.key}
+  const origin={pathname:'/season',search:location.search,key:location.key,index:window.history.state?.idx}
   const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{y:window.scrollY,item:Number(work.dataset.workId)})}
   return <main className="season-page" ref={root} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
     <nav className="public-explore-nav" aria-label="动画探索入口"><Link to="/discover">动画目录</Link><Link to="/season" aria-current="page">本季与放送</Link><Link to="/rankings">榜单与数据</Link></nav>
@@ -133,7 +133,7 @@ function SeasonWorkspace({session,authenticated}) {
       <div className={`season-source is-${data.calendar.status}`}><strong>来源星期表</strong><span>最近核对：{observedTime(data.calendar.observed_at)}{data.calendar.observed_at?'（北京时间）':''}</span><a href={data.calendar.source_url} target="_blank" rel="noopener noreferrer">查看来源 ↗</a><p>{data.calendar.status==='missing'?'星期来源尚未接入，本季目录仍可浏览。':data.calendar.status==='stale'?'上次资料已保留，但来源较旧，暂不列作本周参考。':'仅提供来源放送星期，具体时刻待确认；不代表国内平台上线或本集已经更新。'}</p></div>
       {opts.view==='week'&&!data.calendar.available_for_selection&&<div className="season-empty" role="status"><h3>这一季暂没有可用的本周参考表。</h3><p>当前星期表不能用于还原往季或确认下季排期。</p><button type="button" onClick={()=>update({...currentSeason(),view:'week'})}>查看当季星期表</button></div>}
       {data.results.length>0?<DiscoveryJournalProvider items={data.results}><div className={`season-grid${opts.view==='week'?' is-week':''}`}>{data.results.map(item=><SeasonCard item={item} origin={origin} key={item.bangumi_id}/>)}</div></DiscoveryJournalProvider>:opts.view==='season'||data.calendar.available_for_selection?<div className="season-empty" role="status"><h3>这一页暂没有匹配作品。</h3><p>{opts.view==='week'?'这个星期暂无符合条件的来源记录，不代表当天一定没有放送。':'可以调整题材或作品类型，也可以去完整目录继续查找。'}</p><Link to="/discover?scope=all">翻翻全部已收录 ↗</Link></div>:null}
-      <div className="season-pagination"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></div>
+      <div className="season-pagination"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></div>
       {opts.view==='season'&&data.reference_count>0&&<section className="season-reference" aria-labelledby="season-reference-title"><div className="season-reference-heading"><h2 id="season-reference-title">跨季放送参考</h2><button type="button" onClick={()=>changeView('week')}>去星期表继续翻 ↗</button></div><p>首播早于所选季度，近期来源星期表仍有收录；尚未据此确认续播或更新集数。这里预览 {data.reference_results.length} / {data.reference_count} 部。</p><DiscoveryJournalProvider items={data.reference_results}><div className="season-grid">{data.reference_results.map(item=><SeasonCard key={item.bangumi_id} item={item} origin={origin} reference/>)}</div></DiscoveryJournalProvider></section>}
     </>}
     </section>

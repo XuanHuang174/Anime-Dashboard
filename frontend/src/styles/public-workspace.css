@@ -1,0 +1,21 @@
+/* Shared public content edges: 1328 outer, 1280 content, same as the navigation. */
+.public-site-layout :is(.discovery-page,.season-page,.rankings-page){width:100%;max-width:1328px;padding-left:24px;padding-right:24px;box-sizing:border-box}
+.public-site-layout .public-site-nav__inner{max-width:1328px;padding-inline:24px}
+.public-site-layout .public-home-page{padding-inline:max(24px,calc((100% - 1280px)/2))}
+.public-site-layout .public-site-footer{padding-inline:max(24px,calc((100% - 1280px)/2))}
+.public-site-layout :is(.season-results-heading,.rankings-results-heading){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
+.public-site-layout :is(.season-results-heading,.rankings-results-heading)>span{text-align:center;font-variant-numeric:tabular-nums}
+.public-site-layout :is(.season-results-heading,.rankings-results-heading)>button{justify-self:end}
+.public-site-layout :is(.season-pagination,.ranking-pagination){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
+.public-site-layout :is(.season-pagination,.ranking-pagination)>button:first-child{justify-self:end}
+.public-site-layout :is(.season-pagination,.ranking-pagination)>button:last-child{justify-self:start}
+.public-site-layout :is(.season-pagination,.ranking-pagination)>span{text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:620px){
+ .public-site-layout :is(.discovery-page,.season-page,.rankings-page){padding-inline:16px}
+ .public-site-layout .public-site-nav__inner{padding-inline:16px}
+ .public-site-layout .public-home-page{padding-inline:16px}
+ .public-site-layout .public-site-footer{padding-inline:16px}
+ .public-site-layout :is(.season-results-heading,.rankings-results-heading){grid-template-columns:minmax(0,1fr) auto;gap:9px}
+ .public-site-layout :is(.season-results-heading,.rankings-results-heading)>span{grid-column:1/-1;grid-row:2}
+ .public-site-layout :is(.season-pagination,.ranking-pagination){gap:10px}
+}

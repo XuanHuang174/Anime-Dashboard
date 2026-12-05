@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { PublicSessionContext, usePublicSession } from '../hooks/usePublicReturn.js'
 import { EXPLORE_PATH, SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import '../styles/public-site.css'
+import '../styles/public-workspace.css'
 import { beginHomeRestore, endHomeRestore, homePosition, lastHomePosition, rememberHome } from '../utils/homeScroll.js'
 import { usePublicPositionRestore } from '../hooks/usePublicHistory.js'
 
