@@ -67,7 +67,6 @@ export default function HomePage() {
 
   return <main className="public-home-page" ref={root} data-home-loading={selection.status === 'loading' || checking} data-home-status={selection.status}>
     {preview && <div className="public-home-preview-banner" role="status"><strong>首页草稿预览 · 仅本人可见</strong><span>{selection.status === 'error' ? '草稿未能读取，请回到编排面板重新预览。' : '尚未发布到公开首页'}</span></div>}
-    <div className="public-home-intro"><span>ANIME × MY JOURNAL</span><p>今天，也有值得记下的喜欢。</p><i aria-hidden="true" /><small>翻开新的一页 ↙</small></div>
     <div className="public-home-opening">
       <section className="public-home-hero" aria-labelledby="home-title">
         <div className="public-home-color-left" data-home-motion="panel-left" aria-hidden="true" />
@@ -83,9 +82,8 @@ export default function HomePage() {
           <div className="public-home-ring" /><div className="public-home-halftone" /><div className="public-home-art-star" />
           <SiteArtwork artwork="home" className="public-home-character" alt="" loading="eager" fetchPriority="high"
             sizes="(max-width: 760px) 82vw, (max-width: 1328px) 46vw, 600px" />
-          <span className="public-home-art-caption">KEEP THE GOOD SCENES.</span><span className="public-home-sticker">喜欢，就记下来！</span>
+          <span className="public-home-sticker">喜欢，就记下来！</span>
         </div>
-        <span className="public-home-side-label" aria-hidden="true">DISCOVER · WATCH · REMEMBER</span>
       </section>
       <aside className={`public-home-personal${authenticated ? ' is-member' : ''}`} aria-labelledby="home-journal-title" aria-busy={checking} data-home-motion="ticket">
         <span className="public-home-ticket-icon" aria-hidden="true"><i className="fa-solid fa-bookmark" /></span>
@@ -121,7 +119,6 @@ export default function HomePage() {
     <section className="public-home-season" aria-labelledby="home-season-title"><div><span>SEASON NOTES / 选片与放送</span><h2 id="home-season-title">这一季，想留住哪些故事？</h2><p>从已收录的本季作品出发，再翻翻来源星期表。</p></div><div><Link to="/season">挑选本季作品 ↗</Link><Link to="/season?view=week">查看本周放送 ↗</Link></div></section>
     <section className="public-home-season public-home-rankings" aria-labelledby="home-rankings-title"><div><span>RANKINGS & DATA / 榜单与数据探索</span><h2 id="home-rankings-title">看看口碑，也看看样本。</h2><p>从公共榜单找到线索，沿着完整数据继续发现。</p></div><div><Link to="/rankings">翻翻口碑榜 ↗</Link><Link to="/rankings?view=score">查看评分榜 ↗</Link><Link to="/rankings?view=follow">查看关注榜 ↗</Link><Link to="/rankings?view=data">探索作品数据 ↗</Link></div></section>
     <HomeFeatured />
-    <div className="public-home-ribbon"><span>把喜欢留在这里。</span><span aria-hidden="true">YOUR NEXT PAGE STARTS HERE ↗</span></div>
     <p className="public-home-credit">首页插画：X / @yng_hoti</p>
     <BackToTop theme="memphis" />
   </main>

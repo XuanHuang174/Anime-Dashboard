@@ -355,7 +355,7 @@ function FeaturedColumn() {
           <button
             type="button"
             onClick={returnTarget.back}
-            className="featured-header-reveal mb-7 inline-flex items-center gap-2 rounded-full border-4 border-black bg-white px-5 py-2.5 text-sm font-black shadow-[5px_5px_0_#111] active:translate-x-[5px] active:translate-y-[5px] active:shadow-none"
+            className="public-back-button featured-header-reveal mb-7 inline-flex items-center gap-2 rounded-full border-4 border-black bg-white px-5 py-2.5 text-sm font-black shadow-[5px_5px_0_#111]"
           >
             <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
             {returnTarget.label}

@@ -20,7 +20,7 @@ await context.route('**/*',async route=>{
  return route.continue()
 })
 const page=await context.newPage();page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message))
-const ready=()=>page.locator('.rankings-page[data-ready=true]').waitFor()
+const ready=()=>page.waitForFunction(()=>{const n=document.querySelector('.rankings-page');return n?.dataset.ready==='true'&&n.dataset.query===location.search})
 try{
  await page.goto(origin+'/rankings?view=data');await ready()
  assert.equal(reads.filter(p=>p==='/api/rankings/overview/').length,1)
@@ -32,7 +32,7 @@ try{
  for(const width of [1440,768,390,320]){
   await page.setViewportSize({width,height:900})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overview overflow '+width)
-  for(const name of ['题材','年份','人数','评分']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await page.locator('.ranking-sample h3').innerText(),sample)}
+  for(const name of ['题材','年份','人数','评分']){await page.locator('.workspace-chart-tabs').getByRole('button',{name,exact:true}).click();assert.equal(await page.locator('.ranking-sample h3').innerText(),sample)}
   checks.push('overview-tabs-'+width)
  }
  await page.setViewportSize({width:1440,height:900})
