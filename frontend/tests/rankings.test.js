@@ -37,3 +37,24 @@ test('format validation rejects inconsistent full sample and public policy',()=>
   const bad=structuredClone(base);bad.statistics.sample_count=1;assert.throws(()=>validateRankings(bad,'stats',options))
   const privateData=structuredClone(base);privateData.policy.private_data_used=true;assert.throws(()=>validateRankings(privateData,'stats',options))
 })
+test('private intent is explicit, never sent to public statistics, and switches reset proofs',()=>{
+  assert.equal(parse('mine=hide_completed').mine,'hide_completed')
+  assert.throws(()=>parse('view=data&mine=plan'))
+  assert.throws(()=>parse('mine=other'))
+  const current=new URLSearchParams('mine=plan&page=2&context=private')
+  const next=rankingNavigation(current,{view:'data'})
+  assert(!next.has('mine'));assert(!next.has('context'));assert.equal(parse(next.toString()).options.sample,'all')
+  assert(!rankingQuery(parse('mine=plan').options).includes('mine'))
+})
+test('private lists retain public rank holes and require the exact current owner',()=>{
+  const {options}=parse('mine=plan')
+  const item=(id,rank)=>({bangumi_id:id,rank,title:'work',original:'original',season:'2020-01',type:'TV',cover:'',href:`/discover/${id}`,tags:[],score:8,rating_count:100,collection_count:20,metric_status:{rating:'verified',collection:'verified'}})
+  const data={version:'public-rankings.d1.v1',kind:'list',options,context:'signed',source:{snapshot:'a'.repeat(64),revision:1,live:false,archive_at:'2026-12-01T00:00:00Z',computed_at:'2026-12-05T00:00:00Z',archive_name:'archive.zip',as_of:'2026-12-05'},catalog_coverage:{public_count:120},policy:{official_rank:false,private_data_used:true,realtime_heat:false},matching_count:120,eligible_count:120,filters:{tags:[],types:[],regions:[],min_votes:[]},owner_id:7,journal_scope:'plan',journal_version:'owner-rankings.d3.v1',public_count:100,count:2,page:1,pages:1,page_size:20,results:[item(2,2),item(8,38)]}
+  assert.equal(validateRankings(data,'list',options,1,{mine:'plan',session:'subject:7'}),data)
+  assert.throws(()=>validateRankings(data,'list',options,1,{mine:'plan',session:'subject:8'}))
+  assert.throws(()=>validateRankings(data,'list',options))
+  const outOfTop=structuredClone(data);outOfTop.results[1].rank=101
+  assert.throws(()=>validateRankings(outOfTop,'list',options,1,{mine:'plan',session:'subject:7'}))
+  const duplicate=structuredClone(data);duplicate.results[1].rank=2
+  assert.throws(()=>validateRankings(duplicate,'list',options,1,{mine:'plan',session:'subject:7'}))
+})
