@@ -606,6 +606,49 @@ class WatchPlan(models.Model):
         indexes = [models.Index(fields=('queue', 'priority', 'position'), name='watch_plan_queue_order')]
 
 
+class PlanCalendarSubscription(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plan_calendar_subscription')
+    state = models.CharField(max_length=8, default='revoked', choices=(('active', '启用'), ('paused', '暂停'), ('revoked', '撤销')))
+    scope = models.CharField(max_length=6, default='active', choices=(('active', '全部活跃计划'), ('high', '仅优先看')))
+    revision = models.PositiveIntegerField(default=0)
+    policy_sequence = models.PositiveIntegerField(default=0)
+    token_hash = models.CharField(max_length=64, unique=True, null=True, editable=False)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(state__in=('active', 'paused', 'revoked')), name='plan_calendar_state'),
+            models.CheckConstraint(condition=models.Q(scope__in=('active', 'high')), name='plan_calendar_scope'),
+        ]
+
+
+class PlanCalendarEvent(models.Model):
+    subscription = models.ForeignKey(PlanCalendarSubscription, on_delete=models.CASCADE, related_name='events')
+    # Deliberately not a FK: retain a minimal cancellation after a work/plan
+    # deletion. No notes, ratings or deleted titles are kept in that tombstone.
+    record_id = models.PositiveBigIntegerField()
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    day = models.DateField()
+    summary = models.CharField(max_length=200)
+    cancelled = models.BooleanField(default=False)
+    sequence = models.PositiveIntegerField()
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('subscription', 'record_id'), name='plan_calendar_record')]
+        indexes = [models.Index(fields=('subscription', 'cancelled', 'changed_at'), name='plan_calendar_feed')]
+
+
+class PlanCalendarOperation(models.Model):
+    subscription = models.ForeignKey(PlanCalendarSubscription, on_delete=models.CASCADE, related_name='operations')
+    operation_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('subscription', 'operation_id'), name='plan_calendar_operation')]
+
+
 class WatchPlanOperation(models.Model):
     queue = models.ForeignKey(WatchPlanQueue, on_delete=models.CASCADE, related_name='operations')
     operation_id = models.UUIDField()

@@ -35,6 +35,7 @@ def health_check(request):
         'ranking_policy': 'public-rankings.d1.v1',
         'ranking_journal_policy': 'owner-rankings.d3.v1',
         'public_workspace_policy': 'overview-workspace.v1',
+        'plan_calendar_policy': 'journal.plan-calendar.e1.v1',
     })
 
 

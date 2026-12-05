@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 from rest_framework.routers import DefaultRouter
 from .resource_search import AnimeResourceSearchView
 from .home_views import HomeSectionView, PreviewHomeSectionView
@@ -12,6 +12,7 @@ from .journal_poster_views import JournalPosterCollectionView, JournalPosterPrev
 from .tag_cleanup import TagCleanupViewSet
 from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
+from .plan_calendar_views import PlanCalendarSettingsView, PlanCalendarDownloadView, PlanCalendarFeedView
 from .watch_review_views import WatchReviewView, WatchReviewEntriesView
 from .curation_views import PrivateCurationView, CurationDeletionImpactView, CurationExportView, CurationMembershipView
 from .import_plan_views import ImportPlanCollectionView, ImportPlanDetailView, ImportPlanScanView, ImportPlanApplyView, JournalRestoreDiffView, ImportPlanControlView, ImportPlanUndoView, ImportPlanReportView
@@ -117,6 +118,9 @@ urlpatterns = [
     path('watch-review/', WatchReviewView.as_view(), name='watch-review'),
     path('watch-review/entries/', WatchReviewEntriesView.as_view(), name='watch-review-entries'),
     path('watch-plans/', WatchPlanQueueView.as_view(), name='watch-plan-queue'),
+    path('watch-plans/calendar/', PlanCalendarSettingsView.as_view(), name='plan-calendar-settings'),
+    path('watch-plans/calendar/download/', PlanCalendarDownloadView.as_view(), name='plan-calendar-download'),
+    re_path(r'^watch-plans/calendar/feed/(?P<token>[A-Za-z0-9_-]{43})\.ics$', PlanCalendarFeedView.as_view(), name='plan-calendar-feed'),
     path('watch-plans/reorder/', WatchPlanReorderView.as_view(), name='watch-plan-reorder'),
     path('watch-plans/batch/', WatchPlanBatchView.as_view(), name='watch-plan-batch'),
     path('records/<int:record_id>/watch-plan/', WatchPlanDetailView.as_view(), name='watch-plan-detail'),

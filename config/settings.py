@@ -321,8 +321,16 @@ for budget, default_rate in REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'].items():
 
 LOGGING = {
     'version': 1, 'disable_existing_loggers': False,
-    'handlers': {'rate_limit_console': {'class': 'logging.StreamHandler'}},
-    'loggers': {'anime.rate_limits': {'handlers': ['rate_limit_console'], 'level': 'WARNING', 'propagate': False}},
+    'filters': {'calendar_secrets': {'()': 'anime.calendar_logging.CalendarSecretFilter'}},
+    'handlers': {
+        'rate_limit_console': {'class': 'logging.StreamHandler'},
+        'calendar_console': {'class': 'logging.StreamHandler', 'filters': ['calendar_secrets']},
+    },
+    'loggers': {
+        'anime.rate_limits': {'handlers': ['rate_limit_console'], 'level': 'WARNING', 'propagate': False},
+        'django.request': {'handlers': ['calendar_console'], 'level': 'WARNING', 'propagate': False},
+        'django.server': {'handlers': ['calendar_console'], 'level': 'INFO', 'propagate': False},
+    },
 }
 
 SIMPLE_JWT = {

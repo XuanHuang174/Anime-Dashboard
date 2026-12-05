@@ -25,6 +25,22 @@ def invalidate_removed_watch_plan(sender, instance, **kwargs):
     queue = WatchPlanQueue.objects.select_for_update().filter(pk=instance.queue_id).first()
     if queue is not None:
         bump(queue)
+        from .plan_calendar import sync_record
+        sync_record(instance.record_id, queue.user_id)
+
+
+@receiver(post_save, sender=WatchPlan)
+def update_plan_calendar(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from .plan_calendar import sync_record
+        sync_record(instance.record_id, instance.queue.user_id)
+
+
+@receiver(post_save, sender=UserAnimeRecord)
+def update_plan_calendar_title(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from .plan_calendar import sync_record
+        sync_record(instance.pk, instance.user_id)
 
 
 DEFAULT_QUICK_FILTERS = (

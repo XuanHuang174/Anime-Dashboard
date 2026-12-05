@@ -211,5 +211,5 @@
 }
 
 .public-site-layout :is(.public-home-action,.public-home-season a,.public-home-public-links>a,.public-home-pick-books>a){transition:box-shadow .18s ease,background-color .18s ease}
-@media(hover:hover){.public-site-layout :is(.public-home-action,.public-home-pick-books>a):hover{box-shadow:4px 4px #168b85}.public-site-layout .public-home-feature:hover,.public-site-layout .public-home-season:not(.public-home-rankings) a:hover{box-shadow:5px 5px #fff}.public-site-layout .public-home-rankings a:hover{box-shadow:4px 4px #168b85}.public-site-layout .public-home-pick-tags>span:hover{background:#e2f2ec}}
+@media(hover:hover){.public-site-layout .public-home-action:hover{box-shadow:4px 4px #168b85}.public-site-layout .public-home-feature:hover{box-shadow:5px 5px #ff8fab}.public-site-layout .public-home-season:not(.public-home-rankings) a:hover{box-shadow:5px 5px #fff}.public-site-layout .public-home-rankings a:hover{box-shadow:4px 4px #168b85}.public-site-layout .public-home-pick-tags>span:hover{background:#e2f2ec}}
 @media(prefers-reduced-motion:reduce){.public-site-layout :is(.public-home-action,.public-home-season a,.public-home-public-links>a,.public-home-pick-books>a,.public-home-preview){transition:none!important}}
