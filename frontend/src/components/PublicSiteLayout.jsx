@@ -6,6 +6,7 @@ import '../styles/public-site.css'
 import '../styles/public-workspace.css'
 import { beginHomeRestore, endHomeRestore, homePosition, lastHomePosition, rememberHome } from '../utils/homeScroll.js'
 import { usePublicPositionRestore } from '../hooks/usePublicHistory.js'
+import { prefetchPublicRoute } from '../utils/publicRouteModules.js'
 
 export default function PublicSiteLayout() {
   usePublicPositionRestore()
@@ -13,6 +14,10 @@ export default function PublicSiteLayout() {
   const navigationType = useNavigationType()
   const session = usePublicSession()
   const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/') || location.pathname === '/season' || location.pathname === '/rankings'
+  const prefetch = event => {
+    const href=event.target.closest('a[href]')?.getAttribute('href')
+    if(href?.startsWith('/')&&!href.startsWith('//'))prefetchPublicRoute(href.split(/[?#]/)[0])
+  }
 
   useLayoutEffect(() => {
     const preview = new URLSearchParams(location.search).get('home_preview') === '1'
@@ -57,7 +62,7 @@ export default function PublicSiteLayout() {
   }, [location.key, location.pathname, location.search])
 
   return <PublicSessionContext.Provider value={session}>
-    <div className="public-site-layout" onClickCapture={event => {
+    <div className="public-site-layout" onPointerOver={prefetch} onFocusCapture={prefetch} onClickCapture={event => {
       if (location.pathname === '/' && new URLSearchParams(location.search).get('home_preview') !== '1' && event.target.closest('a')) rememberHome(location.key, event.target.closest('section[aria-labelledby]'))
     }}>
     <a className="public-site-skip" href="#public-content">跳到主要内容</a>

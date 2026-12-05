@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import PersonalScore from './PersonalScore.jsx'
 import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
+import PublicLoading from './PublicLoading.jsx'
 
 function SectionState({ resource, empty }) {
-  if (resource.status === 'loading') return <p className="public-home-section-state" role="status">正在翻开公开记录…</p>
+  if (resource.status === 'loading') return <PublicLoading variant="home" label="正在读取公开记录" onRetry={resource.retry}/>
   if (resource.status === 'error') return <div className="public-home-section-state" role="status"><span>这一页暂时未能读取。</span><button type="button" onClick={resource.retry}>重新读取</button></div>
   return empty ? <p className="public-home-section-state">{empty}</p> : null
 }

@@ -1,3 +1,4 @@
+import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
@@ -125,9 +126,9 @@ function SeasonWorkspace({session,authenticated}) {
       <div className="season-journal-filter"><label>浏览范围<select aria-label="私人观看范围" value={mine} onChange={e=>update({mine:e.target.value})}>{Object.entries(JOURNAL_SCOPES).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><p className="workspace-advanced-control">{mine?'仅显示当前账号已核对身份的私人记录，仍受所选季度、题材与公开目录范围限制。':'登录后可按私人观看状态筛选；公开放送星期与私人观看计划分别保存。'}</p></div>
     </section>
     {opts.view==='week'&&<div className="season-weekdays" aria-label="来源放送星期">{WEEKDAYS.map((day,i)=><button type="button" key={day} aria-pressed={opts.day===i+1} onClick={()=>update({day:i+1})}>{day.replace('星期','周')}{ready&&data.calendar.available_for_selection&&<small>{data.days[i].count} 部</small>}</button>)}</div>}
-    <div className="season-results-heading" ref={target} tabIndex={-1} aria-label="本季查找结果"><h2>{opts.view==='season'?`${selection.year} ${SEASON_NAMES[selection.quarter]}选片`:`来源${WEEKDAYS[opts.day-1]}`}</h2><span role="status" aria-live="polite">{ready?`${data.count} 部 · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'正在翻开资料…':'资料未能读取'}</span><button className="season-back-controls" type="button" onClick={()=>{root.current.querySelector('.season-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.season-tabs button')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
+    <div className="season-results-heading" ref={target} tabIndex={-1} aria-label="本季查找结果"><h2>{opts.view==='season'?`${selection.year} ${SEASON_NAMES[selection.quarter]}选片`:`来源${WEEKDAYS[opts.day-1]}`}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?`${data.count} 部 · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button className="season-back-controls" type="button" onClick={()=>{root.current.querySelector('.season-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.season-tabs button')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
     <section className="season-results-panel" aria-label="选片与放送作品">
-    {state.status==='loading'&&<div className="season-loading" role="status">正在核对目录与来源星期…</div>}
+    {state.status==='loading'&&<PublicLoading label="正在核对选片与放送资料" onRetry={()=>retry(n=>n+1)}/>}
     {state.status==='error'&&<DiscoveryFailure error={state.error} retry={reload} reset={reset}/>}
     {state.status==='login'&&<div className="season-empty"><h3>登录后，翻翻自己的这一季。</h3><p>登录会返回当前季度与浏览条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览全部作品</button></div>}
     {ready&&<>

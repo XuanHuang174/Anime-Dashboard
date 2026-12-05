@@ -52,6 +52,7 @@ try{
  fail=true;await page.goto(origin+'/rankings?view=data');await page.getByRole('alert').waitFor();assert.equal(await page.locator('.ranking-mini-row').count(),0);assert.equal(await page.locator('.workspace-chart').count(),0)
  fail=false;await page.getByRole('button',{name:'重新读取当前条件',exact:true}).click();await ready();checks.push('source-conflict-clear-and-retry')
  await mkdir(new URL('../../.tools/public-workspace-qa/',import.meta.url),{recursive:true})
+ await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
  await page.screenshot({path:fileURLToPath(new URL(`../../.tools/public-workspace-qa/overview-${live?'live':'local'}.png`,import.meta.url)),fullPage:true})
  assert.deepEqual(errors,[]);assert.deepEqual(writes,[])
  await writeFile(new URL(`../../.tools/public-workspace-qa/overview-${live?'live':'local'}.json`,import.meta.url),JSON.stringify({checks,errors,writes},null,2));console.log(JSON.stringify({checks:checks.length,errors,writes}))

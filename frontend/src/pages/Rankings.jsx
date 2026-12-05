@@ -1,3 +1,4 @@
+import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
@@ -133,9 +134,9 @@ function RankingsWorkspace({session,authenticated}) {
     <p className="rankings-private-note workspace-note">{view==='data'?'统计始终使用公共样本；私人观看范围只筛选榜单。':'私人筛选仅采用已核对身份的手账记录；保留公共名次，不重排或从百名之外补位。'}</p>
     {notice&&<p className="rankings-update-notice" role="status">{notice}</p>}
     <details className="rankings-rules" data-ranking-section="rules"><summary>浏览规则与排序口径</summary><p>口碑榜以 100 人、7 分为先验平滑排序；评分榜按来源原始评分排序，同分按评分人数、再按作品 ID。关注榜按想看、看过、在看、搁置、抛弃的累计收藏状态总量排序，同量按作品 ID，并非实时热度。展示分数均为来源原始评分。</p><p>榜单只列首播日期范围已到的正式作品，日期已到不代表完结。Top 100 是当前筛选范围内名次，并非 Bangumi 官方排名；系列中的不同条目分别计算。数据探索默认概览完整样本；浏览作品默认口碑优先，保留低样本、无评分和资料缺失条目。可另选首播新旧或累计收藏量排序，日期不明放在日期排序末尾。</p></details>
-    <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role="status" aria-live="polite">{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'正在核对来源…':'资料未能读取'}</span><button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
+    <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
     <section className="rankings-results-panel" aria-label="榜单与样本作品">
-      {state.status==='loading'&&<p className="rankings-message" role="status">正在翻开榜单与数据…</p>}
+      {state.status==='loading'&&<PublicLoading variant={view==='data'&&mode==='overview'?'overview':'rows'} label="正在核对榜单来源" onRetry={reload}/>}
       {state.status==='login'&&<div className="rankings-message"><h3>登录后，按自己的手账筛选。</h3><p>登录会返回当前榜单条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览公共榜单</button></div>}
       {state.status==='error'&&<div className="rankings-message" role="alert"><h3>{status===401?'登录状态已失效，请重新登录。':failure}</h3>{status===401&&<Link to="/login" state={{from:location}}>重新登录 ↗</Link>}<p>重新读取会保留筛选条件；也可以恢复默认继续浏览。</p><button type="button" onClick={reload}>重新读取当前条件</button><button type="button" onClick={reset}>恢复默认</button></div>}
       {ready&&<>

@@ -4,6 +4,8 @@ import SeriesNavigation from './SeriesNavigation.jsx'
 import RecommendationRoute from './RecommendationRoute.jsx'
 import PublicHomePage from '../App.jsx'
 import PublicSiteLayout from '../components/PublicSiteLayout.jsx'
+import { PublicRouteLoading } from '../components/PublicLoading.jsx'
+import { publicRouteModules } from '../utils/publicRouteModules.js'
 import ShowcasePage from '../pages/ShowcasePage.jsx'
 import AdminProtectedRoute from '../components/AdminProtectedRoute.jsx'
 import ProtectedRoute from '../components/ProtectedRoute.jsx'
@@ -17,11 +19,11 @@ import PublicUniverse from '../pages/PublicUniverse.jsx'
 import { PublicHistoryTracker } from '../hooks/usePublicHistory.js'
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx'
 
-const Discover = lazy(() => import('../pages/Discover.jsx'))
+const Discover = lazy(publicRouteModules['/discover'])
 const DiscoverDetail = lazy(() => import('../pages/DiscoverDetail.jsx'))
-const Season = lazy(() => import('../pages/Season.jsx'))
-const Rankings = lazy(() => import('../pages/Rankings.jsx'))
-const publicDiscovery = Page => <Suspense fallback={<p className="public-home-section-state" role="status">正在翻开动画目录…</p>}><Page /></Suspense>
+const Season = lazy(publicRouteModules['/season'])
+const Rankings = lazy(publicRouteModules['/rankings'])
+const publicDiscovery = Page => <Suspense fallback={<PublicRouteLoading/>}><Page /></Suspense>
 
 function AppRouter() {
   return (

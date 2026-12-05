@@ -30,6 +30,7 @@ const page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageer
 const check=(name,condition=true)=>{assert(condition,name);checks.push(name)}
 const ready=()=>page.waitForFunction(()=>{const n=document.querySelector('.rankings-page');return n?.dataset.ready==='true'&&n.dataset.query===location.search})
 const login=async who=>page.evaluate(tokens=>{localStorage.setItem('anime_journal_access_token',tokens.access);localStorage.setItem('anime_journal_refresh_token',tokens.refresh);window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))},fixture.users[who])
+const action=async selector=>{await page.locator('.discovery-action-menu summary').first().click();await page.locator(selector).first().click()}
 const ranks=()=>page.locator('.ranking-ordinal').allTextContents()
 try{
  await page.goto(origin+'/rankings?mine=plan');await page.getByRole('link',{name:'登录后继续 ↗',exact:true}).waitFor()
@@ -44,25 +45,25 @@ try{
  check('private-detail-returns-to-scope-page',new URL(page.url()).searchParams.get('mine')==='plan'&&new URL(page.url()).searchParams.get('page')==='2')
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForURL(url=>!url.searchParams.has('page'));await ready()
  check('focus-revalidates-source-and-private-membership',Number((await ranks())[0])===6)
- await page.locator('.rec-curation-entry').first().waitFor();await page.locator('.rec-curation-entry').first().click();await page.getByRole('dialog').waitFor()
+ await action('.rec-curation-entry');await page.getByRole('dialog').waitFor()
  const reads=calls.filter(c=>c.path==='/api/rankings/mine/').length
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForTimeout(150)
  check('refresh-waits-for-active-two-step-dialog',await page.getByRole('dialog').count()===1&&calls.filter(c=>c.path==='/api/rankings/mine/').length===reads)
  await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();await ready()
- await page.getByLabel('私人观看范围',{exact:true}).selectOption('completed');await ready();await page.locator('.rec-curation-entry').first().waitFor()
+ await page.getByLabel('私人观看范围',{exact:true}).selectOption('completed');await ready()
  const identity=Number(await page.locator('.ranking-row').first().getAttribute('data-work-id'))
  const journal=await context.request.get(`${backend}/api/discovery/journal/?ids=${identity}`,{headers:{Authorization:`Bearer ${fixture.users.D3SyntheticA.access}`}})
  const recordId=(await journal.json()).results[0].record_id
  const ownRecord=async()=>{const r=await context.request.get(`${backend}/api/records/${recordId}/`,{headers:{Authorization:`Bearer ${fixture.users.D3SyntheticA.access}`}});assert(r.ok());return r.json()}
  const before=await ownRecord()
- await page.locator('.rec-curation-entry').first().click();await page.getByRole('button',{name:'核对私人记录并选片单',exact:true}).click()
+ await action('.rec-curation-entry');await page.getByRole('button',{name:'核对私人记录并选片单',exact:true}).click()
  await page.getByLabel('收录方式',{exact:true}).selectOption('new');await page.getByLabel('片单名称',{exact:true}).fill('D3 合成榜单片单')
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForTimeout(150)
  check('two-step-collection-survives-deferred-refresh',await page.getByLabel('片单名称',{exact:true}).inputValue()==='D3 合成榜单片单')
  await page.getByRole('button',{name:'确认收录 1 部作品',exact:true}).click();await page.getByText('目标片单：D3 合成榜单片单',{exact:true}).waitFor();await page.getByRole('button',{name:'关闭片单面板',exact:true}).click();await ready()
  const after=await ownRecord();for(const field of ['watch_status','personal_score','review'])assert.deepEqual(after[field],before[field])
  check('collecting-existing-completed-record-preserves-private-fields')
- await page.locator('.rec-plan-entry').first().waitFor();await page.locator('.rec-plan-entry').first().click();await page.getByRole('button',{name:'核对手账并安排',exact:true}).click();await page.waitForURL(/\/dashboard/);await page.locator('.watch-plan-panel').waitFor()
+ await action('.rec-plan-entry');await page.getByRole('button',{name:'核对手账并安排',exact:true}).click();await page.waitForURL(/\/dashboard/);await page.locator('.watch-plan-panel').waitFor()
  check('plan-handoff-preserves-completed-record',(await ownRecord()).watch_status===before.watch_status)
  await page.goto(origin+'/rankings?mine=uncollected');await ready()
  const chosen=await page.locator('.ranking-row').first().getAttribute('data-work-id')
