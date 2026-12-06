@@ -1,4 +1,6 @@
-"""F1 preflight/publication and bounded read service. No user models or network."""
+"""Public preflight/publication and bounded reads. F3 refreshes opted-in
+derived calendars after publication commits; source reads never write or fetch.
+"""
 from collections import Counter, defaultdict
 from datetime import timedelta
 import re
@@ -280,6 +282,10 @@ def publish_schedule(body, *, expected_revision, catalog_rows):
     if not created and row.body != body:
         raise ValueError('Immutable snapshot contents differ')
     state.current = row; state.revision += 1; state.save(update_fields=('current','revision'))
+    # Public publication commits independently of per-owner derived ledgers.
+    # Failed reconciliation leaves feeds fail-closed and can be retried by CLI.
+    from anime.airing_calendar import sync_all
+    transaction.on_commit(sync_all, robust=True)
     return {'changed':True,'revision':state.revision,'snapshot':row.pk}
 
 

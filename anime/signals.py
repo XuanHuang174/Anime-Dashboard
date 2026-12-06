@@ -16,6 +16,28 @@ from .models import (
 )
 
 
+@receiver(post_save, sender=UserAnimeRecord)
+@receiver(post_delete, sender=UserAnimeRecord)
+def reconcile_episode_membership(sender, instance, raw=False, **kwargs):
+    if raw:return
+    from django.db import transaction
+    from .airing_calendar import safe_sync_owner
+    transaction.on_commit(lambda: safe_sync_owner(instance.user_id), robust=True)
+
+
+@receiver(post_save, sender='recommendations.RecommendationRecordIdentity')
+@receiver(post_delete, sender='recommendations.RecommendationRecordIdentity')
+@receiver(post_save, sender='recommendations.RecommendationIdentityOverride')
+@receiver(post_delete, sender='recommendations.RecommendationIdentityOverride')
+def reconcile_episode_identity(sender,instance,raw=False,**kwargs):
+    if raw:return
+    user_id=UserAnimeRecord.objects.filter(pk=instance.record_id).values_list('user_id',flat=True).first()
+    if user_id:
+        from django.db import transaction
+        from .airing_calendar import safe_sync_owner
+        transaction.on_commit(lambda:safe_sync_owner(user_id),robust=True)
+
+
 @receiver(post_delete, sender=WatchPlan)
 def invalidate_removed_watch_plan(sender, instance, **kwargs):
     # A deleted private work also changes its owner's queue. Cascade deletion

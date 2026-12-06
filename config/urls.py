@@ -41,6 +41,7 @@ def health_check(request):
         'site_feedback_policy': 'site-feedback.e3.v1',
         'airing_schedule_policy': 'public-airing.f1.v1',
         'airing_workspace_policy': 'public-airing.f2.v1',
+        'airing_calendar_policy': 'journal.airing-calendar.f3.v1',
     })
 
 

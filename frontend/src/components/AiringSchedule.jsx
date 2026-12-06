@@ -9,6 +9,7 @@ import DiscoveryJournalProvider,{DiscoveryJournalAction,DiscoveryDayPlanAction} 
 import SearchableSelect from './SearchableSelect.jsx'
 import WorkspaceDisclosure from './WorkspaceDisclosure.jsx'
 import PublicLoading from './PublicLoading.jsx'
+import {AiringCalendarButton} from './AiringCalendarDialog.jsx'
 import './AiringSchedule.css'
 
 const SOURCE_LABELS={fresh:'分集排程',stale:'来源较旧 · 仅作参考',missing:'分集来源尚未发布'}
@@ -47,6 +48,7 @@ export default function AiringWorkspace({privateView=false,active=true,onOpenRec
   return <section ref={root} className="airing-workspace" data-span={opts.span} aria-label={privateView?'我的站内日历':'新集放送日程'}>
     <div className="airing-toolbar"><div className="airing-view-tabs"><button type="button" aria-pressed={opts.span==='day'} onClick={()=>update({span:'day'})}>按日</button><button type="button" aria-pressed={opts.span==='week'} onClick={()=>update({span:'week'})}>按周</button></div><div className="airing-date-controls"><button type="button" aria-label="上一段日程" onClick={()=>update({date:shiftDay(opts.date,opts.span==='day'?-1:-7)})}>←</button><label><span className="airing-date-label">查看日期</span><input aria-label="日程日期" type="date" value={opts.date} onChange={e=>e.target.value&&update({date:e.target.value})}/></label><button type="button" aria-label="下一段日程" onClick={()=>update({date:shiftDay(opts.date,opts.span==='day'?1:7)})}>→</button><button type="button" onClick={()=>update({date:civilDay(new Date(),opts.tz)})}>回到今天</button></div><label>显示时区<select aria-label="日程时区" value={opts.tz} onChange={e=>update({tz:e.target.value})}>{Object.entries(AIRING_ZONES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     <div className="airing-filters"><label>观看范围<select aria-label="日程观看范围" value={mine} onChange={e=>update({mine:e.target.value})}>{Object.entries(JOURNAL_SCOPES).filter(([k])=>!privateView||k).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>{privateView?<label>显示内容<select aria-label="日历内容图层" value={opts.layers} onChange={e=>update({layers:e.target.value})}><option value="both">放送与我的安排</option><option value="broadcast">仅新集放送</option><option value="plans">仅我的安排</option></select></label>:<><details className="airing-filter-more" open={Boolean(opts.tag||opts.type)||undefined}><summary>更多筛选{opts.tag||opts.type?' · 已选':''}</summary><div className="airing-filter-fields"><div><label htmlFor="airing-topic">题材</label><SearchableSelect id="airing-topic" label="放送题材" value={opts.tag} options={data?.filters.tags||[]} onChange={tag=>update({tag})} allOption={{value:'',label:'不限题材'}} contained/></div><label>作品形式<select aria-label="放送作品形式" value={opts.type} onChange={e=>update({type:e.target.value})}><option value="">TV / WEB</option><option>TV</option><option>WEB</option></select></label></div></details><Link to="/dashboard?calendar=1">我的日历 ↗</Link></>}</div>
+    <div className="airing-subscription-entry"><AiringCalendarButton editable={!privateView||editable}/></div>
     {privateView&&<p className="airing-legend"><span>● 新集放送 · 具体时刻</span><span>■ 我的安排 · 全天日期，不换算时区</span></p>}{privateView&&<p className="airing-muted">观看范围只筛选新集放送；我的安排显示当前活跃计划。</p>}
     {ownerView&&!login.authenticated?<div className="airing-empty"><h3>登录后查看自己的日程</h3><Link to="/login" state={{from:location}}>登录并返回 ↗</Link></div>:<>
     {state.status==='loading'&&<PublicLoading label="正在核对放送与日历" onRetry={state.reload}/>}
@@ -75,7 +77,7 @@ export function WorkAiring({item}){
       {rows.length?<ol>{(expanded?rows:rows.slice(0,4)).map(row=><DetailEpisode key={row.key} row={row}/>)}</ol>:<p>暂未收录未来 31 天内可用的分集安排。</p>}
       {rows.length>4&&<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'收起近期排程 −':`展开其余已收录排程 ＋（${rows.length-4} 条）`}</button>}
       {state.data.references.length>0&&<References rows={state.data.references} origin={{pathname:'/discover',search:''}}/>}
-      <Link to="/season?view=week">查看完整放送日程 ↗</Link>
+      <div className="airing-subscription-entry"><Link to="/season?view=week">查看完整放送日程 ↗</Link><AiringCalendarButton work={item.bangumi_id}/></div>
       <p>这里只展示来源已经公布的排程，不推算整季集数。{state.data.count>rows.length?`此处最多展示 ${rows.length} / ${state.data.count} 条，可到日程按日期继续查看。`:''}</p>
     </>}
   </section>

@@ -645,6 +645,9 @@ class SiteFeedback(models.Model):
                        models.CheckConstraint(condition=models.Q(category__in=('issue','data','idea')), name='site_feedback_category')]
 
 
+from .airing_calendar_models import AiringCalendarSubscription, AiringCalendarEvent, AiringCalendarOperation  # noqa: E402,F401
+
+
 class PlanCalendarSubscription(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plan_calendar_subscription')
     state = models.CharField(max_length=8, default='revoked', choices=(('active', '启用'), ('paused', '暂停'), ('revoked', '撤销')))

@@ -1,7 +1,7 @@
 import logging
 import re
 
-_FEED = re.compile(r'(watch-plans/calendar/feed/)[A-Za-z0-9_-]+')
+_FEED = re.compile(r'((?:watch-plans|airing)/calendar/feed/)[A-Za-z0-9_-]+')
 
 
 def redact_calendar_url(text):

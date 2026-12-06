@@ -34,3 +34,6 @@
 @keyframes calendar-pulse { 50% { opacity:.45; } }
 @media(max-width:480px) { .calendar-list li { grid-template-columns:minmax(0,1fr) auto; gap:6px; }.calendar-list time { grid-column:1/-1; }.calendar-scope button { flex:1; }.plan-calendar-dialog .plan-actions button { flex:1 1 auto; } }
 @media(prefers-reduced-motion:reduce) { .calendar-loading { animation:none; } }
+
+/* Episode subscription controls only; existing workspace layouts stay intact. */
+.airing-calendar-picker{max-height:240px;overflow:auto;display:grid;gap:8px;padding:8px;border:1px solid #b8aaa1}.airing-calendar-picker label{display:flex;align-items:center;gap:8px}.airing-calendar-picker input{width:auto;min-width:0}.airing-subscription-entry{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0}.airing-calendar-dialog select,.airing-calendar-dialog input[type=text]{max-width:100%}

@@ -14,6 +14,7 @@ from .tag_cleanup import TagCleanupViewSet
 from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
 from .plan_calendar_views import PlanCalendarSettingsView, PlanCalendarDownloadView, PlanCalendarFeedView
+from .airing_calendar_views import AiringCalendarView, AiringCalendarFeedView, AiringCalendarDownloadView
 from recommendations.quick_pick import QuickPickView, PrivateQuickPickView, QuickPickOptionsView
 from recommendations.discovery_entry import DiscoveryEntryView
 from .site_feedback import FeedbackView, GuestFeedbackView, StaffFeedbackView
@@ -99,6 +100,9 @@ router.register(
 
 app_name = "anime_api"
 urlpatterns = [
+    path('airing/calendar/', AiringCalendarView.as_view(), name='airing-calendar'),
+    path('airing/calendar/download/', AiringCalendarDownloadView.as_view(), name='airing-calendar-download'),
+    re_path(r'^airing/calendar/feed/(?P<token>[A-Za-z0-9_-]{43})\.ics$', AiringCalendarFeedView.as_view(), name='airing-calendar-feed'),
     path('airing/', AiringView.as_view(), name='airing-workspace'),
     path('airing/mine/', PrivateAiringView.as_view(), name='private-airing-workspace'),
     path('airing/<int:bangumi_id>/', AiringView.as_view(), name='airing-detail'),
