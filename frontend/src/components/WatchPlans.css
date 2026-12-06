@@ -2,7 +2,7 @@
 .watch-plans *, .watch-plans *::before { box-sizing: border-box; }
 .watch-plans :where(button,input,select,textarea) { color: inherit; font: inherit; min-width: 0; max-width: 100%; min-height: 44px; border: 2px solid #111; background: white; border-radius: 0; padding: 9px 12px; }
 .watch-plans button { font-weight: 800; cursor: pointer; transition: background-color 140ms ease, box-shadow 140ms ease; }
-.watch-plans button:not(:disabled):hover { background: #eaf7f2; }
+.watch-plans button:not(:disabled,.workspace-disclosure-trigger):hover { background: #eaf7f2; }
 .watch-plans button:disabled { opacity: .5; cursor: default; }
 .watch-plans :where(button,input,select,textarea,summary):focus-visible { outline: 3px solid #087c72; outline-offset: 3px; }
 .watch-plans h2 { font-weight: 950; font-size: clamp(21px,3vw,30px); line-height: 1.4; margin: 12px 0 8px; }
@@ -31,6 +31,7 @@
 .plan-controls .plan-toolbar { border: 0; padding: 0; }
 .plan-help { font-size: 12px; color: #62584d; border-top: 1px solid #e4ded5; padding-top: 9px; }
 .plan-help summary { cursor: pointer; min-height: 32px; display: list-item; }
+.watch-plans .plan-help>.disclosure-summary { display:inline-flex; }
 .plan-help p { max-width: 850px; }
 .plan-workspace-header p { margin: 0; max-width: 700px; }
 .plan-workspace-header > button { flex-shrink: 0; box-shadow: 3px 3px #111; }

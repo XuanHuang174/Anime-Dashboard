@@ -1,3 +1,4 @@
+import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { openCardDetail } from '../utils/recommendationCardInteraction.js'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -146,7 +147,7 @@ function Explorer({ client: base = defaultClient, overlay = false, session }) {
 function ScopeControl({ client, adult, onApply }) {
   const [draft, setDraft] = useState(adult)
   useEffect(() => setDraft(adult), [adult])
-  return client.eligibility ? <details className="credits-scope"><summary>本次内容范围：{adult ? '包含已审核 NSFW' : '默认安全范围'}</summary>
+  return client.eligibility ? <details className="credits-scope"><DisclosureSummary>本次内容范围：{adult ? '包含已审核 NSFW' : '默认安全范围'}</DisclosureSummary>
     <RecommendationContentScopeToggle client={client} includeAdult={draft} onChange={setDraft} />
     <button className="rec-button" disabled={draft === adult} onClick={() => onApply(draft)}>应用内容范围</button>
   </details> : null
@@ -277,7 +278,7 @@ function EntityWorks({ client, kind, person, scope, session, cache, onReady, adu
         <RecommendationCover item={creditItem(row)} onDetail={() => controller.select(row.bangumi_id)} disabled={blocked} /><div className="rec-card-body"><h3><button type="button" className="rec-title-button" disabled={blocked} onClick={() => controller.select(row.bangumi_id)}>{row.title_zh || row.title_jp}</button></h3><RecommendationMeta item={creditItem(row)} /><SeriesBadges item={creditItem(row)} />
           <p className="credits-proof">{kind === 'studio' ? '参与职务：动画制作' : `饰演：${row.evidence.characters.slice(0, 3).map(c => c.name).join('、')}${row.evidence.characters.length > 3 ? ` 等 ${row.evidence.characters.length} 个角色` : ''}`}</p>
           {row.evidence.source_episode_note && <p>来源备注：{row.evidence.source_episode_note}</p>}
-          {kind === 'voice_actor' && (row.evidence.characters.length > 3 || row.evidence.characters.some(c => c.source_episode_note)) && <details><summary>完整角色与出演备注</summary>{row.evidence.characters.map(c => <p key={c.character_id}>{c.name}{c.source_episode_note ? `：${c.source_episode_note}` : ''}</p>)}</details>}
+          {kind === 'voice_actor' && (row.evidence.characters.length > 3 || row.evidence.characters.some(c => c.source_episode_note)) && <details><DisclosureSummary>完整角色与出演备注</DisclosureSummary>{row.evidence.characters.map(c => <p key={c.character_id}>{c.name}{c.source_episode_note ? `：${c.source_episode_note}` : ''}</p>)}</details>}
           <p className="credits-caption">放送时期：{row.release_period || '未知'} · Bangumi {row.bangumi_id}</p>
           <p className="credits-own-status">本人状态：{creditsWatchLabel(row.watch_status)}</p>
           <div className="credits-work-actions"><button className="rec-button rec-button--primary" disabled={blocked} onClick={() => controller.select(row.bangumi_id)}>查看详情 ↗</button>

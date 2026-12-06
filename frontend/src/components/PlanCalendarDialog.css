@@ -21,8 +21,9 @@
 .calendar-missing li button { flex-shrink:0; }
 .calendar-policy { border-left:4px solid #ff8fab; padding:1px 14px; background:#fff; margin:18px 0; }
 .calendar-actions,.calendar-export,.calendar-link { border-top:1px solid #ddd0c4; padding-top:18px; margin-top:18px; }
-.plan-calendar-dialog .calendar-consent { display:flex; align-items:flex-start; gap:10px; font-weight:500; margin-bottom:15px; line-height:1.8; }
-.plan-calendar-dialog .calendar-consent input { width:20px; height:20px; min-height:20px; margin:3px 0; flex:0 0 20px; accent-color:#087c72; }
+.plan-calendar-dialog .calendar-consent { display:flex; flex-direction:row; align-items:flex-start; gap:10px; font-weight:500; margin:0 0 16px; line-height:1.8; cursor:pointer; }
+.plan-calendar-dialog .calendar-consent input { box-sizing:border-box; display:block; width:20px; height:20px; min-height:20px; margin:3px 0 0; padding:0; flex:0 0 20px; accent-color:#087c72; cursor:pointer; }
+.plan-calendar-dialog .calendar-consent>span { flex:1; min-width:0; }
 .calendar-confirm,.calendar-error { border:2px solid #111; padding:14px; margin:15px 0; background:#fff2be; }
 .calendar-confirm button { margin-right:10px; margin-bottom:5px; }
 .calendar-notice { border-left:4px solid #087c72; padding:10px 14px; background:#e5f6f0; }
@@ -35,5 +36,14 @@
 @media(max-width:480px) { .calendar-list li { grid-template-columns:minmax(0,1fr) auto; gap:6px; }.calendar-list time { grid-column:1/-1; }.calendar-scope button { flex:1; }.plan-calendar-dialog .plan-actions button { flex:1 1 auto; } }
 @media(prefers-reduced-motion:reduce) { .calendar-loading { animation:none; } }
 
-/* Episode subscription controls only; existing workspace layouts stay intact. */
-.airing-calendar-picker{max-height:240px;overflow:auto;display:grid;gap:8px;padding:8px;border:1px solid #b8aaa1}.airing-calendar-picker label{display:flex;align-items:center;gap:8px}.airing-calendar-picker input{width:auto;min-width:0}.airing-subscription-entry{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0}.airing-calendar-dialog select,.airing-calendar-dialog input[type=text]{max-width:100%}
+.plan-calendar-dialog { overflow:hidden; }
+.plan-calendar-dialog .curation-dialog-body { overscroll-behavior:contain; padding-block:20px; }
+.plan-calendar-dialog fieldset>label { margin:12px 0; }
+.plan-calendar-dialog .calendar-help { margin:16px 0 0; }
+.plan-calendar-dialog .disclosure-summary { font-weight:700; padding-block:6px; min-height:36px; }
+.plan-calendar-dialog .calendar-list time { font-size:13px; font-variant-numeric:tabular-nums; }
+.airing-calendar-picker { max-height:240px; overflow:auto; display:grid; gap:8px; padding:8px; border:1px solid #b8aaa1; }
+.plan-calendar-dialog .airing-calendar-picker label { display:flex; flex-direction:row; align-items:flex-start; gap:8px; font-weight:500; cursor:pointer; line-height:1.7; }
+.plan-calendar-dialog .airing-calendar-picker input { width:18px; height:18px; min-height:18px; margin:3px 0 0; padding:0; flex:0 0 18px; }
+.airing-calendar-picker label>span { min-width:0; }
+.airing-calendar-dialog select,.airing-calendar-dialog input[type=text] { max-width:100%; }

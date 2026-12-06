@@ -1,3 +1,4 @@
+import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { clearScore } from '../utils/browseScore.js'
 import useExplorationInteractions from '../hooks/useExplorationInteractions.jsx'
 import ExplorationDialogs from '../components/recommendations/ExplorationDialogs.jsx'
@@ -112,7 +113,7 @@ export default function SimilarRecommendations({ client, sessionScope, cache, ad
       <div className="rec-control-summary"><div className="rec-active-filters"><div className="rec-filter-chips">{chips.map(chip => <button type="button" key={chip.id}
         className="rec-filter-chip" aria-label={`移除条件：${chip.label}`} onClick={() => remove(chip.id)}>{chip.label} ×</button>)}</div>
         <button type="button" className="rec-text-button" onClick={() => applyFilters({ ...DEFAULT_BROWSE_FILTERS })}>恢复默认</button></div>
-        <details className="rec-browse-help"><summary>浏览说明</summary><div className="rec-browse-help-body"><p>按参照作品共有题材寻找关联，无需个人评分样本。只用于本次浏览，不修改你的口味偏好。默认隐藏手账已有记录；未知分级始终排除。</p></div></details></div>
+        <details className="rec-browse-help"><DisclosureSummary>浏览说明</DisclosureSummary><div className="rec-browse-help-body"><p>按参照作品共有题材寻找关联，无需个人评分样本。只用于本次浏览，不修改你的口味偏好。默认隐藏手账已有记录；未知分级始终排除。</p></div></details></div>
       {(finding || !seed) && <section className="rec-seed-picker" aria-label="搜索参照作品">
         <form onSubmit={event => { event.preventDefault(); searchController.search(term) }}>
           <label htmlFor="rec-seed-query">作品名称 / Bangumi ID / subject 链接</label><div className="rec-seed-search-row">

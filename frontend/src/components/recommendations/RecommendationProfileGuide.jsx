@@ -1,3 +1,4 @@
+import DisclosureSummary from '../DisclosureSummary.jsx'
 import { Link } from 'react-router-dom'
 import { identitySummary } from '../../utils/recommendations.js'
 import { RecommendationTasteSkeleton } from './RecommendationLoading.jsx'
@@ -37,7 +38,7 @@ export function RecommendationTasteNote({ profile, preferences, status, onPrefer
         <button type="button" className="rec-text-button" disabled={profile.identity_service_ready === false} onClick={onIdentity}>核对旧作品 →</button>
       </div>}
       {(pending > 0 || profile.identity_service_ready === false || profile.diagnostics?.unavailable_identity_count > 0) && <details className="rec-profile-notes">
-        <summary>画像说明</summary>
+        <DisclosureSummary>画像说明</DisclosureSummary>
         {pending > 0 && <p>{identitySummary(profile)}</p>}
         {profile.identity_service_ready === false && <p>关联工具尚待完成部署。旧手账记录仍完整保留，当前不会自动修改数据。</p>}
         {profile.diagnostics?.unavailable_identity_count > 0 && <p>另有 {profile.diagnostics.unavailable_identity_count} 条达标记录因未收录或分级限制未计入推荐画像。</p>}

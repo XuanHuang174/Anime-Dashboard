@@ -1,5 +1,5 @@
 import PublicLoading from '../components/PublicLoading.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
@@ -15,6 +15,7 @@ import '../styles/discovery.css'
 export default function DiscoverDetail() {
   const root = useRef(null), location = useLocation(), navigate = useNavigate(), { bangumiId } = useParams()
   const [resource, setState] = useState({ status: 'loading', identity: bangumiId }), [attempt, setAttempt] = useState(0), [expanded, setExpanded] = useState(false)
+  const synopsis = useRef(null), [synopsisOverflow,setSynopsisOverflow] = useState(false)
   const state = resource.identity === bangumiId ? resource : { status: 'loading' }
   const { authenticated } = usePublicSession()
   const origin = useRef({ id: bangumiId, value: location.state?.discoveryReturn })
@@ -47,7 +48,14 @@ export default function DiscoverDetail() {
     }
   }
   const item = state.item
-  const longSynopsis = Boolean(item && (item.synopsis.length > 650 || item.synopsis.split('\n').length > 8))
+  useLayoutEffect(() => {
+    const node=synopsis.current
+    if (!node || expanded) return undefined
+    const measure=()=>setSynopsisOverflow(node.scrollHeight>node.clientHeight+1)
+    const observer=new ResizeObserver(measure)
+    observer.observe(node);measure()
+    return ()=>observer.disconnect()
+  }, [state.status,bangumiId,expanded])
   return <main className="discovery-page discovery-detail-page" ref={root}>
     <div className="discovery-breadcrumb"><Link to={returnTo} onClick={goBack}>← 返回{returnLabel}</Link><span>发现动画 / 作品资料</span></div>
     {state.status === 'loading' && <PublicLoading variant="detail" label="正在读取作品资料" onRetry={() => setAttempt(value => value+1)}/>}
@@ -63,13 +71,12 @@ export default function DiscoverDetail() {
           <div className="discovery-source">资料来自标准作品目录 · <a href={item.source_url} target="_blank" rel="noopener noreferrer">查看 Bangumi 来源 ↗</a></div>
         </div>
       </section>
-      <div className="discovery-detail-body"><section className="discovery-synopsis" aria-labelledby="discovery-story-title"><h2 id="discovery-story-title" tabIndex={-1}>作品简介</h2><p className={!expanded && longSynopsis ? 'is-collapsed' : ''}>{item.synopsis ? expanded ? item.synopsis : item.synopsis.slice(0, 650) + (item.synopsis.length > 650 ? '…' : '') : '这部作品的简介尚未补充。可以前往来源页面查看资料。'}</p>{longSynopsis && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}{item.synopsis_truncated && <p>简介较长，完整资料可前往 Bangumi 来源页面查看。</p>}</section>
-
+      <div className="discovery-detail-body"><section className="discovery-synopsis" aria-labelledby="discovery-story-title"><h2 id="discovery-story-title" tabIndex={-1}>作品简介</h2><p ref={synopsis} className={!expanded ? 'is-collapsed' : ''}>{item.synopsis || '这部作品的简介尚未补充。可以前往来源页面查看资料。'}</p>{synopsisOverflow && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}{item.synopsis_truncated && <p>简介较长，完整资料可前往 Bangumi 来源页面查看。</p>}</section>
+        <WorkAiring key={item.bangumi_id} item={item}/>
       </div>
-      <WorkAiring item={item}/>
       <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title">继续探索</h2></div><div className="discovery-continue-grid">
-        <article className="discovery-thread"><h3>按题材查找</h3><p>从故事里的题材，走向下一部。</p><div>{item.tags.slice(0, 6).map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag} ↗</Link>)}{!item.tags.length && <Link to="/discover">翻翻番剧精选 ↗</Link>}</div></article>
-        <article className="discovery-thread is-similar"><h3>查找相似作品</h3>{item.can_explore === false ? <><p>这部作品的推荐题材仍待评析，可以先沿题材目录继续浏览。</p><Link to="/discover">继续翻目录 ↗</Link></> : <><p>{authenticated ? '以这部作品作为参照，寻找相近的故事。' : '登录后，以这部作品为参照继续探索。'}</p><Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></>}</article>
+        <article className="discovery-thread"><h3>按题材查找</h3><div>{item.tags.slice(0, 6).map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag} ↗</Link>)}{!item.tags.length && <Link to="/discover">翻翻番剧精选 ↗</Link>}</div></article>
+        <article className="discovery-thread is-similar">{item.can_explore === false ? <><p>推荐题材待补充</p><Link to="/discover">继续翻目录 ↗</Link></> : <>{!authenticated && <small>登录后继续探索</small>}<Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></>}</article>
       </div></section>
       <div className="discovery-detail-end"><Link to={returnTo} onClick={goBack}>← 回到刚才那一页</Link><span></span></div>
     </DiscoveryJournalProvider>}

@@ -1,3 +1,4 @@
+import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { clearScore } from '../utils/browseScore.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -320,7 +321,7 @@ function RecommendationWorkspace({ client, sessionScope, cache, adult, setAdult,
         </div>
         {state.status === 'loading' && <RecommendationGridSkeleton />}
         {profile?.cold_start && ['ready', 'empty'].includes(state.status) && <details className="rec-profile-guide">
-          <summary>完善作品画像</summary>
+          <DisclosureSummary>完善作品画像</DisclosureSummary>
           <RecommendationColdStartGuide profile={profile} status={state.status} preferencesReady={!!preferences}
             onPreferences={openPreferences} onIdentity={() => setPanel({ kind: 'identity' })} />
         </details>}

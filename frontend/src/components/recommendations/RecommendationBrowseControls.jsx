@@ -1,3 +1,4 @@
+import DisclosureSummary from '../DisclosureSummary.jsx'
 import AnimeTypeFilter from './AnimeTypeFilter.jsx'
 import BangumiScoreFilter from './BangumiScoreFilter.jsx'
 import { useState } from 'react'
@@ -25,7 +26,7 @@ export function RecommendationBrowseControls({ category, style, filters, onCateg
         onClick={() => onRemove(chip.id)}>{chip.label}<span aria-hidden="true"> ×</span></button>)}
       {!chips.length && <span>当前不限筛选条件</span>}</div>
       <button type="button" className="rec-text-button" onClick={onReset}>恢复默认</button></div>
-      <details className="rec-browse-help"><summary>浏览说明</summary><div className="rec-browse-help-body">
+      <details className="rec-browse-help"><DisclosureSummary marker={false}>浏览说明</DisclosureSummary><div className="rec-browse-help-body">
         <RecommendationCategoryGuide category={category} mode={mode} />
         {!legacy && <p>{REC_STYLES.find(option => option.id === style).description.replace('V1', algorithmVersion === 'content.v2' ? 'V2' : 'V1')}</p>}
         <p>推荐理由只使用已有数据支持的题材关联，不代表喜欢概率。</p>

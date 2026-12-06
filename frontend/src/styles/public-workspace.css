@@ -6,7 +6,7 @@
 @media(prefers-reduced-motion:reduce){.public-site-layout .public-pick-tool{transition:none;transform:none}}
 .public-site-layout .workspace-disclosure{display:contents}
 .public-site-layout .workspace-disclosure-trigger{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;align-self:center;width:max-content;max-width:100%;border:0;background:none;box-shadow:none;padding:4px 0;min-height:32px;font:inherit;color:inherit;order:0;text-align:left;cursor:pointer}
-.public-site-layout .workspace-disclosure-trigger>span{display:inline-block;width:1em;flex:none;text-align:center}
+.public-site-layout .workspace-disclosure-trigger>.disclosure-marker{display:inline-block;width:1em;flex:none;text-align:center}
 .public-site-layout .workspace-disclosure-body{order:1;flex:1 0 100%;min-width:0;box-sizing:border-box;padding:12px 16px;border-left:3px solid #4ecdc4;background:#fffdf9;line-height:1.9}
 .public-site-layout .workspace-disclosure-body p+p{margin-top:8px}.public-site-layout .workspace-disclosure-body code{display:block;overflow-wrap:anywhere;margin-top:8px}
 .public-site-layout .ranking-sample .workspace-disclosure-trigger{margin-left:auto;font-size:12px}
@@ -22,7 +22,7 @@
 .public-site-layout .workspace-topic-field .searchable-select__option.is-selected{background:#ffe66d}.public-site-layout .workspace-topic-field .searchable-select__option.is-active{background:#e2f2ec}
 .public-site-layout .public-back-button{transition:translate .16s ease,box-shadow .16s ease}
 @media(hover:hover){
- .public-site-layout :is(summary,.workspace-disclosure-trigger,.workspace-source-line .rankings-source-reload,.rankings-controls>button,.season-filter-row>button,.discovery-action-menu button,.season-back-controls,.rankings-results-heading>button):hover{box-shadow:none;text-decoration:underline;text-decoration-color:#168b85;text-decoration-thickness:2px;text-underline-offset:4px}
+ .public-site-layout :is(summary:not(.disclosure-summary),.workspace-source-line .rankings-source-reload,.rankings-controls>button,.season-filter-row>button,.discovery-action-menu button,.season-back-controls,.rankings-results-heading>button):hover{box-shadow:none;text-decoration:underline;text-decoration-color:#168b85;text-decoration-thickness:2px;text-underline-offset:4px}
  .public-site-layout .discovery-action-menu button:hover{background:#e2f2ec}
  .public-site-layout .public-back-button:hover{translate:4px 4px;box-shadow:1px 1px #111}
 }
@@ -139,11 +139,28 @@
 .public-site-layout .discovery-detail-art{max-width:230px;transform:none}.public-site-layout .discovery-detail-art .discovery-tape{display:none}
 .public-site-layout .discovery-detail-copy h1{font-size:32px;line-height:1.4}
 .public-site-layout .discovery-detail-meta{padding-top:8px}.public-site-layout .discovery-detail-tags{margin-top:10px}
-.public-site-layout .discovery-detail-body{grid-template-columns:minmax(0,1fr)}
+.public-site-layout .discovery-detail-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
 .public-site-layout .discovery-detail-actions{margin:14px 0}.public-site-layout .discovery-detail-actions .discovery-member-secondary{display:flex;gap:10px;flex-wrap:wrap;margin:0}
 .public-site-layout .discovery-detail-actions .discovery-member-actions{gap:12px}
 .public-site-layout .discovery-original,.public-site-layout .discovery-source{color:#685d53}
-.public-site-layout .discovery-continue{margin-top:26px}.public-site-layout .discovery-continue-grid{gap:18px}.public-site-layout .discovery-thread{padding:20px;box-shadow:2px 2px #111}.public-site-layout .discovery-thread h3{font-size:21px;margin-top:0}
+.public-site-layout .discovery-detail-body .discovery-synopsis{min-width:0;padding:22px;background:#fffdf9;border:1px solid #d8cabe;box-shadow:none;align-self:start}
+.public-site-layout .discovery-detail-body .discovery-synopsis h2{font-size:23px;margin:0}
+.public-site-layout .discovery-detail-body .discovery-synopsis p{margin-top:16px;line-height:1.95}
+.public-site-layout .discovery-continue{margin-top:24px}
+.public-site-layout .discovery-continue .discovery-section-heading{margin-bottom:12px}
+.public-site-layout .discovery-continue-grid{display:flex;align-items:center;flex-wrap:wrap;gap:16px 24px;padding:16px 20px;border-block:2px solid #111;background:#fffdf9}
+.public-site-layout .discovery-continue .discovery-thread{border:0;background:transparent;box-shadow:none;padding:0;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;flex:1 1 360px}
+.public-site-layout .discovery-continue .discovery-thread h3{font-size:15px;margin:0}
+.public-site-layout .discovery-continue .discovery-thread>div{display:flex;flex-wrap:wrap;gap:8px 16px}
+.public-site-layout .discovery-continue .discovery-thread.is-similar{justify-content:flex-end;flex:0 1 auto}
+.public-site-layout .discovery-continue .discovery-thread p,.public-site-layout .discovery-continue .discovery-thread small{margin:0;font-size:12px;color:#685d53}
+.public-site-layout .discovery-continue .discovery-thread a{margin:0;padding:4px 0;font-size:13px}
+.public-site-layout .broadcast-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0 6px}
+.public-site-layout .broadcast-heading .workspace-title{margin:0;flex:1;min-width:0}
+.public-site-layout .broadcast-heading .workspace-title>a{display:none}
+.public-site-layout .broadcast-heading .season-tabs{margin:0}
+@media(max-width:1000px){.public-site-layout .discovery-detail-body{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(max-width:600px){.public-site-layout .discovery-detail-body .discovery-synopsis{padding:16px}.public-site-layout .discovery-continue-grid{padding:14px}.public-site-layout .discovery-continue .discovery-thread.is-similar{justify-content:flex-start}.public-site-layout .broadcast-heading .workspace-title{flex:1 1 100%}}
 .public-site-layout .workspace-source-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:9px 0;border:0;border-bottom:1px solid #d9cec3;background:transparent;margin-bottom:14px;font-size:12px}
 .public-site-layout .workspace-source-line .rankings-source-reload{float:none;margin-left:auto;padding:3px 0;display:inline-flex}
 .public-site-layout .workspace-data-modes{display:flex;gap:8px;margin:12px 0}

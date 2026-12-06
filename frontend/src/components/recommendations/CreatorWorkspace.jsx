@@ -1,3 +1,4 @@
+import DisclosureSummary from '../DisclosureSummary.jsx'
 import {watchCreatorRefresh} from '../../utils/creatorRefresh.js'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
@@ -69,7 +70,7 @@ export function CreatorProfilePanel({client,kind,person,scope,session}) {
       <p className="creator-careers">{p.careers.map(c=>({seiyu:'声优',producer:'制作',mangaka:'漫画家',artist:'艺术创作',writer:'编剧',actor:'演员',illustrator:'插画',musician:'音乐',director:'导演'}[c]||c)).join(' · ')||'职业资料待补充'}</p>
       <div className="creator-profile-actions">{data.follow?<button className="rec-button rec-button--primary" disabled={state.writing} onClick={()=>setEditing({...data.follow,name:p.name})}>✓ 已关注 · 管理</button>:<button className="rec-button rec-button--primary" disabled={state.writing} onClick={()=>controller.mutate({kind,person_id:person},'create',{revision:data.follow_revision})}>{state.writing?'正在关注…':'+ 关注'}</button>}
       {safeCreatorUrl(p.source_reference)&&<a className="rec-button" href={p.source_reference} target="_blank" rel="noopener noreferrer">在 Bangumi 查看 ↗</a>}</div></div></div>
-      {p.biography?<details className="creator-biography"><summary>人物／公司简介</summary><p>{p.biography}</p></details>:<p className="credits-caption">简介暂未收录，后续按来源补充。</p>}
+      {p.biography?<details className="creator-biography"><DisclosureSummary>人物／公司简介</DisclosureSummary><p>{p.biography}</p></details>:<p className="credits-caption">简介暂未收录，后续按来源补充。</p>}
       <p className="credits-caption">资料来源时间：{new Date(p.source_at).toLocaleDateString('zh-CN')} · {data.coverage.detail}</p>
       <dl className="creator-statistics" aria-label="我的观看统计">{[['当前范围作品',s.total],['我已看完',s.completed],['在看',s.watching],['想看',s.plan],['搁置',s.on_hold],['已看完作品均分',s.average_score===null?'未评分':s.average_score.toFixed(1)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p className="credits-caption">{s.detail}{s.rated_completed>0?` 共 ${s.rated_completed} 部计入均分。`:''}</p>

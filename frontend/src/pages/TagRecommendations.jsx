@@ -1,3 +1,4 @@
+import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { clearScore } from '../utils/browseScore.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -87,7 +88,7 @@ export default function TagRecommendations({ client, sessionScope, cache, adult,
       <div className="rec-control-summary"><div className="rec-active-filters" aria-label="当前生效条件"><div className="rec-filter-chips">
         {applied ? <>{['include', 'exclude'].map(group => appliedDraft[group].map(tag => <button type="button" key={`${group}:${tag}`} className="rec-filter-chip" onClick={() => editWithout(group, tag)} aria-label={`编辑移除${group === 'include' ? '包含' : '排除'}题材：${tag}`}>{group === 'include' ? '＋' : '−'} {tag} ×</button>))}
           {chips.map(chip => <button type="button" key={chip.id} className="rec-filter-chip" aria-label={`编辑移除条件：${chip.label}`} onClick={() => editFilter(chip.id)}>{chip.label} ×</button>)}</> : <span>尚无生效条件</span>}</div><button type="button" className="rec-text-button" onClick={reset}>重置本次条件</button></div>
-        <details className="rec-browse-help"><summary>探索说明</summary><div className="rec-browse-help-body"><p>包含 1–5 个标准题材，排除 0–5 个。ALL 同时满足全部，ANY 满足任一；排除始终生效。不读取个人评分，不修改长期偏好。</p><p>按目录已有标注筛选，不能保证作品绝无相关内容。默认隐藏手账已有记录，未知分级始终排除。</p></div></details></div>
+        <details className="rec-browse-help"><DisclosureSummary>探索说明</DisclosureSummary><div className="rec-browse-help-body"><p>包含 1–5 个标准题材，排除 0–5 个。ALL 同时满足全部，ANY 满足任一；排除始终生效。不读取个人评分，不修改长期偏好。</p><p>按目录已有标注筛选，不能保证作品绝无相关内容。默认隐藏手账已有记录，未知分级始终排除。</p></div></details></div>
     </div><ShowcasePublicationPanel refreshKey={publicationRevision} />
     <section id="tag-results" ref={resultsRef} tabIndex={-1} className="rec-results" aria-label="题材探索结果">
       {state.snapshotDirty && <section id="rec-context-update" className="rec-feedback-refresh" role="status"><p>探索依据已更新，浏览位置仍保留。重新探索后继续浏览。</p><button type="button" className="rec-button" onClick={reload}>重新探索</button></section>}

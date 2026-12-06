@@ -1,3 +1,4 @@
+import DisclosureSummary from './DisclosureSummary.jsx'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import api from '../api/api.js'
 import useSeriesSession, { seriesSession } from '../hooks/useSeriesSession.js'
@@ -47,7 +48,7 @@ function CalendarPanel({ editable,onClose,onManage,onEnterEdit }) {
     } catch { if(live.current&&seriesSession()===owner.current)setMessage('下载未完成，请稍后重试。') }
     finally {if(live.current&&seriesSession()===owner.current)setExporting(false)}
   }
-  return <CurationDialog title="观看计划 · 日历订阅" sticker="MY CALENDAR" closeLabel="关闭日历订阅" className="plan-calendar-dialog" busy={busy} onClose={onClose} closeOnBackdrop={!s.pending} footer={<p>仅同步你主动安排的计划日期。日历应用自行刷新，更新可能延迟；应用内提醒由日历设置决定。</p>}>
+  return <CurationDialog portal title="观看计划 · 日历订阅" sticker="MY CALENDAR" closeLabel="关闭日历订阅" className="plan-calendar-dialog" busy={busy} onClose={onClose} closeOnBackdrop={!s.pending} footer={<p>仅同步你主动安排的计划日期。日历应用自行刷新，更新可能延迟；应用内提醒由日历设置决定。</p>}>
     <p className="calendar-intro">把下一部，留在自己的日历里。</p>
     {s.error&&<div role="alert" className="calendar-error"><p>{s.error}</p>{s.pending?<button onClick={()=>engine.submit(null,{},true)}>使用原操作重试</button>:<button onClick={()=>engine.read(d?.preview_scope)}>重新读取设置</button>}</div>}
     {(s.notice||message)&&<p role="status" className="calendar-notice">{message||s.notice}</p>}
@@ -60,10 +61,10 @@ function CalendarPanel({ editable,onClose,onManage,onEnterEdit }) {
       <section aria-label="日历事件预览"><h3>即将出现在日历中</h3>{d.results.length?<ul className="calendar-list">{d.results.map(row=><li key={row.record_id}><time dateTime={row.planned_for}>{row.planned_for}</time><span>{row.title}</span><small>全天</small></li>)}</ul>:<p>当前范围还没有精确到日的计划。可以先补日期，再开启订阅。</p>}
         {d.pages>1&&<div className="plan-pagination"><button disabled={blocked||d.page===1} onClick={()=>engine.read(d.preview_scope,d.page-1)}>上一页预览</button><span>{d.page} / {d.pages} 页</span><button disabled={blocked||d.page===d.pages} onClick={()=>engine.read(d.preview_scope,d.page+1)}>下一页预览</button></div>}
       </section>
-      {d.missing_dates.length>0&&<details className="calendar-missing"><summary>待补日期 · {d.selected_count-d.count} 条</summary><p>月份 {d.precision_counts.month} · 年份 {d.precision_counts.year} · 未定 {d.precision_counts.undated}{d.precision_counts.invalid>0?` · 待核对 ${d.precision_counts.invalid}`:''}。以下列出前 5 条。</p><ul>{d.missing_dates.map(row=><li key={row.record_id}><span>{row.title}<small>{planDateLabel(row.planned_for)}</small></span><button disabled={busy||Boolean(s.pending)} onClick={()=>{onClose();onManage(row.record_id,editable)}}>{editable?'管理安排':'查看安排'}</button></li>)}</ul></details>}
+      {d.missing_dates.length>0&&<details className="calendar-missing"><DisclosureSummary>待补日期 · {d.selected_count-d.count} 条</DisclosureSummary><p>月份 {d.precision_counts.month} · 年份 {d.precision_counts.year} · 未定 {d.precision_counts.undated}{d.precision_counts.invalid>0?` · 待核对 ${d.precision_counts.invalid}`:''}。以下列出前 5 条。</p><ul>{d.missing_dates.map(row=><li key={row.record_id}><span>{row.title}<small>{planDateLabel(row.planned_for)}</small></span><button disabled={busy||Boolean(s.pending)} onClick={()=>{onClose();onManage(row.record_id,editable)}}>{editable?'管理安排':'查看安排'}</button></li>)}</ul></details>}
       <div className="calendar-policy"><p>订阅只包含作品名称、计划日期和返回手账的入口，不含评分、长评和备注。持有专属链接的人可读取这些事件，请妥善保存。</p></div>
       {!editable?<div className="calendar-actions"><p>当前为只读预览，进入编辑模式后可管理订阅。</p><button onClick={()=>{onClose();onEnterEdit()}}>进入编辑管理</button></div>:<div className="calendar-actions">
-        {!enabled&&<><label className="calendar-consent"><input type="checkbox" checked={consent} disabled={blocked} onChange={e=>setConsent(e.target.checked)}/>我已了解专属链接的访问范围，并主动开启日历订阅</label><button className="plan-primary" disabled={blocked||!consent||d.count===0} onClick={()=>change('create',{scope:d.preview_scope,acknowledged:true})}>开启订阅并生成链接</button></>}
+        {!enabled&&<><label className="calendar-consent"><input type="checkbox" checked={consent} disabled={blocked} onChange={e=>setConsent(e.target.checked)}/><span>我已了解专属链接的访问范围，并主动开启日历订阅</span></label><button className="plan-primary" disabled={blocked||!consent||d.count===0} onClick={()=>change('create',{scope:d.preview_scope,acknowledged:true})}>开启订阅并生成链接</button></>}
         {enabled&&<><div className="plan-actions">{d.subscription.scope!==d.preview_scope&&<button disabled={blocked} onClick={()=>change('scope',{scope:d.preview_scope})}>将订阅改为{scopes[d.preview_scope]}</button>}<button disabled={blocked} onClick={()=>change(d.subscription.state==='paused'?'resume':'pause')}>{d.subscription.state==='paused'?'恢复订阅':'暂停订阅'}</button><button disabled={blocked} onClick={()=>setConfirm('rotate')}>重新生成链接</button><button disabled={blocked} onClick={()=>setConfirm('revoke')}>撤销订阅</button></div>
           {d.subscription.state==='paused'&&<p>暂停期间提供取消标记，原有事件会在日历刷新后移除；恢复后继续同步。</p>}
           {confirm&&<div role="group" aria-label="确认日历订阅操作" className="calendar-confirm"><p>{confirm==='rotate'?'重新生成后旧链接立即失效，需要在日历应用中替换订阅地址。':'撤销后链接立即失效；已经导入或缓存的事件需要在日历应用中手动移除。原观看计划会保留。'}</p><button disabled={blocked} onClick={()=>change(confirm,confirm==='rotate'?{acknowledged:true}:{})}>确认{confirm==='rotate'?'重新生成':'撤销订阅'}</button><button disabled={busy} onClick={()=>setConfirm(null)}>取消操作</button></div>}

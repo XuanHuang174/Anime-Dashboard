@@ -27,13 +27,13 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`public overflow ${width}`)
     await page.screenshot({path:`../.tools/airing-f2-qa/public-${width}.png`})
   }
-  await page.setViewportSize({width:390,height:1000});await workspace.locator('.airing-filter-more summary').click();await page.getByRole('button',{name:'放送题材',exact:true}).click();await page.getByRole('searchbox').fill('日常');await page.getByRole('option',{name:'日常',exact:true}).click();await workspace.locator('.airing-row').first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.getByRole('button',{name:'放送题材',exact:true}).click();await page.getByRole('option',{name:'不限题材',exact:true}).click();await workspace.locator('.airing-row').first().waitFor()
+  await page.setViewportSize({width:390,height:1000});await workspace.locator('.airing-filter-toggle').click();await page.getByRole('button',{name:'放送题材',exact:true}).click();await page.getByRole('searchbox').fill('日常');await page.getByRole('option',{name:'日常',exact:true}).click();await workspace.locator('.airing-row').first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.getByRole('button',{name:'放送题材',exact:true}).click();await page.getByRole('option',{name:'不限题材',exact:true}).click();await workspace.locator('.airing-row').first().waitFor()
   await page.getByRole('button',{name:'下一页日程',exact:true}).click();await workspace.locator('.airing-row').first().waitFor();await page.waitForFunction(()=>document.querySelectorAll('.airing-row').length===8)
   assert.ok((await workspace.innerText()).includes('来源已撤销'));assert.ok((await workspace.innerText()).includes('排程待核对'))
   const url=page.url();await workspace.locator('.airing-copy a').first().click();await page.getByRole('region',{name:'作品放送安排'}).waitFor();await page.locator('.work-airing ol').waitFor()
   await page.locator('.work-airing-next').waitFor()
   await page.getByRole('link',{name:'← 返回本季与放送',exact:true}).click();await workspace.locator('.airing-row').first().waitFor();assert.equal(page.url(),url)
-  await page.getByLabel('日程时区',{exact:true}).selectOption('Asia/Tokyo');await workspace.locator('.airing-row').first().waitFor();assert.equal(await page.getByLabel('日程时区',{exact:true}).inputValue(),'Asia/Tokyo')
+  await page.getByLabel('日程时区',{exact:true}).selectOption('Asia/Tokyo');await workspace.locator('.airing-result-heading').waitFor();assert.equal(await page.getByLabel('日程时区',{exact:true}).inputValue(),'Asia/Tokyo')
   await page.goto(`${base}/season?view=week&${dateQuery}&mine=watching`);await page.getByRole('link',{name:'登录并返回 ↗',exact:true}).waitFor();assert.equal(await workspace.locator('.airing-row').count(),0)
 
   const owner=await setup(fixture.users.owner),p=owner.page,cal=p.locator('.airing-workspace')
