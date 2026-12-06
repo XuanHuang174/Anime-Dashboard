@@ -1,0 +1,1015 @@
+{
+  "policy": "public-airing.f1.v1",
+  "observed_at": "2026-12-06T07:26:55.508242+00:00",
+  "window": [
+    "2026-11-30T15:00:00+00:00",
+    "2027-01-04T15:00:00+00:00"
+  ],
+  "published_to_production": false,
+  "catalog_capture": {
+    "id": "f251c4bad35fcf69694581d0f0224faedc2815e5f13ae1b8761ff76e39396f0e",
+    "scope": "complete_quarter_and_current_weekly_reference",
+    "works": 93,
+    "observed_at": "2026-12-06T07:06:30.463670+00:00"
+  },
+  "source_bundle": "ed17b7c7a327f76948f8f9ab7c55728dcca5a289ca7c966e1c3d53978b59654b",
+  "source_parent": "77e1a7b751f38978870232ef2ce5e42b6bd706b904d77d7d8b24aa0dd23753b8",
+  "schedule_preflight": "31974555e59b1bdbe7961c32c795e1d538d5d3e4760998e450ab6f04624fe4fb",
+  "bangumi_data": {
+    "url": "https://unpkg.com/bangumi-data@0.3.239/dist/data.json",
+    "sha256": "facc594292ce88a4fcd826ad7ad99890deff59d2030c565006a4bd59b4af50e6",
+    "bytes": 7943886,
+    "received_at": "2026-12-06T07:27:07.663441+00:00"
+  },
+  "source_programme_rows": 2545,
+  "source_titles": 432,
+  "approved_tv_channels": 43,
+  "coverage": {
+    "year": 2026,
+    "quarter": 10,
+    "cohort_size": 91,
+    "coverage": {
+      "weekday_only": 32,
+      "cycle_only": 7,
+      "scheduled": 44,
+      "missing": 8
+    },
+    "works": [
+      {
+        "bangumi_id": 393010,
+        "title": "侦探已经死了。 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 412008,
+        "title": "转生就是剑 第二季",
+        "status": "cycle_only",
+        "exact_title_candidates": [
+          7981
+        ],
+        "review_reasons": [
+          "mapping_requires_review"
+        ]
+      },
+      {
+        "bangumi_id": 418229,
+        "title": "魔法少女育成计划 restart",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 456078,
+        "title": "魔法★探险家",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8006
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 471844,
+        "title": "归还者的魔法要特别 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 486456,
+        "title": "佐佐木与文鸟小哔 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 499474,
+        "title": "东京复仇者 三天战争篇",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8001
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 502123,
+        "title": "魔法骑士雷阿斯 (2026)",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 505550,
+        "title": "Dark Machine The Animation",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8034
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 511936,
+        "title": "罗梅莉亚战记",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8042
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 513878,
+        "title": "赛博朋克：边缘行者 2",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 536270,
+        "title": "一觉醒来就有了最强装备跟太空船 决定以自家独栋建筑为目标当佣兵自由过活",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 537738,
+        "title": "某暗部的少女共栖",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8000
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 541538,
+        "title": "幻想水浒传",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8051
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 542007,
+        "title": "转生后的大圣女，极力隐瞒圣女的身分",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8014
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 544378,
+        "title": "战斗之魂[Re] 绝界之空",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8046
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 548156,
+        "title": "青之箱 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 551304,
+        "title": "我的幸福婚姻 特别篇",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 554779,
+        "title": "学生会也有洞！",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8005
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 555605,
+        "title": "青之芦苇 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 563508,
+        "title": "神秘面包小子",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8043
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 567896,
+        "title": "黑色五叶草 第二季",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8026
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 567936,
+        "title": "物语系列 外传季&怪物季：业物语 火怜逢我",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 568244,
+        "title": "药屋少女的呢喃 第三季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 568525,
+        "title": "朱色假面",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8076
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 584847,
+        "title": "弹珠汽水瓶里的千岁同学 第2部分",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 586255,
+        "title": "僵尸搜寻中",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8028
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 589775,
+        "title": "杀手旅店 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 590553,
+        "title": "铁旅！meet with 铁道少女",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 593565,
+        "title": "超巡！超条前辈",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8039
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 596771,
+        "title": "极致软弱千金小姐，不小心答应了精明未婚夫的赌局",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8036
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 605533,
+        "title": "大叔喜欢可爱小玩意",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8018
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 606716,
+        "title": "用【循环利息】强制收回借出的魔力",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          7999
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 612608,
+        "title": "恶魔纹章",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 613256,
+        "title": "恐怖收集者",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8049
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 614640,
+        "title": "PSYREN -决战游戏-",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8053
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 616808,
+        "title": "野生的大魔王出现了！第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 617273,
+        "title": "Keroro军曹☆",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8033
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 617948,
+        "title": "桃源暗鬼 ～日光・华严之泷篇～",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 621073,
+        "title": "和没有信徒的女神大人一起攻略异世界",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8024
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 621108,
+        "title": "萤火虫的出嫁",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8040
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 622288,
+        "title": "FX战士久留美",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          7998
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 623249,
+        "title": "龙珠超 比鲁斯",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8081
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 624085,
+        "title": "乱世千金倪亚‧利斯顿转生为娇弱千金的弑神武人华丽无双录",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          7997
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 624923,
+        "title": "你好，我是受心上人所托来做恋爱药的魔女。",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8030
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 625799,
+        "title": "被放逐的作弊赋予魔术师享受随心所欲的第二人生。",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 630160,
+        "title": "黑暗召唤师在地下恋爱中",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8056
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 632061,
+        "title": "决斗大师 LOST ～断罪的少年～",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 634210,
+        "title": "魔法姐妹露露特莉莉 第2部分",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 634587,
+        "title": "转生哥布林有问题吗？",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8015
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 634708,
+        "title": "冷淡的佐藤同学只对我撒娇",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8045
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 635258,
+        "title": "ポップパップポルターズ",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8075
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 636023,
+        "title": "战车椅子",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8027
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 636058,
+        "title": "来自远方",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8032
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 636512,
+        "title": "至高之力",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8020
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 637206,
+        "title": "しろたん",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8074
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 637802,
+        "title": "乱马1/2 第三季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 638081,
+        "title": "小狸猫与小狐狸",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 640765,
+        "title": "卡片战斗先导者 Divinez 命运星战篇",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 646154,
+        "title": "世界最强的魔女，就此开始",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8003
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 646586,
+        "title": "ぷにるんず ぷに４",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8065
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 647220,
+        "title": "女友的朋友",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8057
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 650428,
+        "title": "黑化吧！圣女大人 第二季",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8062
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 654294,
+        "title": "冰剑的魔术师将要统一世界 第二季",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8037
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 656083,
+        "title": "不擅交际的未亡人雪女与诅咒戒指",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8070
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 657084,
+        "title": "七叶树王国的七名骑士",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8048
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 657656,
+        "title": "装备我最强",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8055
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 657778,
+        "title": "兽王武神丹帝拜恩",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          7996
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 661278,
+        "title": "ゆるゆる図鑑",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 661692,
+        "title": "愚者之夜",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 664389,
+        "title": "夜樱家的大作战 第二季 第2部分",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 664395,
+        "title": "钻石王牌 act2 第二季 第2部分",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 665390,
+        "title": "冰之城墙 第二季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 688204,
+        "title": "ゆうさんち！from 遊ハち",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 694622,
+        "title": "ねずみくんのチョッキ 第2期",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 698032,
+        "title": "マウスカーソルで 現実を操作できるようになったので、女の子をいっぱいクリックしまーす",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 700127,
+        "title": "ちょこっとヤバシティ",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 701565,
+        "title": "ふんばるず",
+        "status": "scheduled",
+        "exact_title_candidates": [
+          8060
+        ],
+        "review_reasons": []
+      },
+      {
+        "bangumi_id": 701779,
+        "title": "マゼンチュ",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 701782,
+        "title": "苍蓝传承",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 704737,
+        "title": "シルバニアファミリー フレアのカラフル・エブリデイ",
+        "status": "cycle_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 707667,
+        "title": "猫猫的呢喃 第三季",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 708612,
+        "title": "ダークサモナーとデキている  ミニアニメ劇場",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 709475,
+        "title": "ゲルぴよ 第2期",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 713219,
+        "title": "萤火虫的出嫁 迷你动画",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 716367,
+        "title": "歯ならび～ズ",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 716617,
+        "title": "メカザムライ",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 716967,
+        "title": "乱世千金倪亚‧利斯顿 迷你动画",
+        "status": "weekday_only",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 718060,
+        "title": "ショートアニメ『カリスマ』",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 720123,
+        "title": "えぶりでい高校",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      },
+      {
+        "bangumi_id": 723204,
+        "title": "ワンダリングメイト",
+        "status": "missing",
+        "exact_title_candidates": [],
+        "review_reasons": [
+          "no_usable_future_tv_episode_in_window"
+        ]
+      }
+    ],
+    "cross_season_scheduled": [
+      899
+    ],
+    "mapped_titles": 45,
+    "programme_rejections": {
+      "unmapped": 1724,
+      "unreviewed_or_non_tv_channel": 189,
+      "rerun": 2,
+      "unknown_episode_or_special": 10
+    },
+    "reviewable_source_titles": 1,
+    "conflicting_episode_channels": 0,
+    "canonical_episodes": 196,
+    "future_canonical_episodes": 147,
+    "channel_rows": 620,
+    "platform_references": 342,
+    "unavailable_policy_channels": []
+  },
+  "bridge_pending": [
+    {
+      "bangumi_id": 418229,
+      "title": "魔法少女育成計画restart",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 625799,
+      "title": "追放されたチート付与魔術師は気ままなセカンドライフを謳歌する。～俺は武器だけじゃなく、あらゆるものに『強化ポイント』を付与できるし、俺の意思でいつでも効果を解除できるけど、残った人たち大丈夫？～",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 502123,
+      "title": "魔法騎士レイアース(2026)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 486456,
+      "title": "佐々木とピーちゃん Season2",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 555605,
+      "title": "アオアシ Season2",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 536270,
+      "title": "目覚めたら最強装備と宇宙船持ちだったので、一戸建て目指して傭兵として自由に生きたい",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 590553,
+      "title": "てつりょー！ meet with 鉄道むすめ",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 471844,
+      "title": "帰還者の魔法は特別です(第二期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 634210,
+      "title": "魔法の姉妹ルルットリリィ(第2クール)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 548156,
+      "title": "アオのハコ Season2",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 665390,
+      "title": "氷の城壁(第2期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 393010,
+      "title": "探偵はもう、死んでいる。 Season2",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 664389,
+      "title": "夜桜さんちの大作戦(第2期)第2クール",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 637802,
+      "title": "らんま1/2(2026)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 589775,
+      "title": "ホテル・インヒューマンズ(第2期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 616808,
+      "title": "野生のラスボスが現れた！(第2期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 584847,
+      "title": "千歳くんはラムネ瓶のなか(第2クール)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 568244,
+      "title": "薬屋のひとりごと(第3期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 698032,
+      "title": "マウスカーソルで現実を操作できるようになったので、女の子をいっぱいクリックしまーす",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 617948,
+      "title": "桃源暗鬼～日光・華厳の滝編～",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 664395,
+      "title": "ダイヤのA actII -Second Season-(第2クール)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 701782,
+      "title": "蒼き伝承 ウェルシュ＆シェダー",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 694622,
+      "title": "ねずみくんのチョッキ(第2期)",
+      "reason": "catalog_original_title_mismatch"
+    },
+    {
+      "bangumi_id": 640765,
+      "title": "カードファイト!! ヴァンガード Divinez 運命星戦編",
+      "reason": "catalog_release_month_mismatch"
+    },
+    {
+      "bangumi_id": 612608,
+      "title": "デモンズ・クレスト",
+      "reason": "catalog_release_month_mismatch"
+    },
+    {
+      "bangumi_id": 661692,
+      "title": "フールナイト",
+      "reason": "catalog_release_month_mismatch"
+    }
+  ],
+  "notes": [
+    "Quarter coverage counts works; canonical episode counts span the whole captured window, including past episodes.",
+    "Unmatched upstream titles include reruns, non-anime and works outside this public cohort, not an additional recommendation admission queue.",
+    "No production database access, migration, public source publication or private calendar changes were performed."
+  ]
+}

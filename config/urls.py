@@ -39,6 +39,7 @@ def health_check(request):
         'quick_pick_policy': 'quick-pick.e2.v1',
         'discovery_entry_policy': 'discovery-entry.e3.v1',
         'site_feedback_policy': 'site-feedback.e3.v1',
+        'airing_schedule_policy': 'public-airing.f1.v1',
     })
 
 
