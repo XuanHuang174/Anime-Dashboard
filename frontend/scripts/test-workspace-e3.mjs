@@ -51,9 +51,9 @@ try{
       const trigger=p.locator('.discovery-entry-trigger').first();await trigger.click();await pop().waitFor();assert.equal(await pop().evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1}),true)
       await p.screenshot({path:`../.tools/workspace-e3-qa/${name}-${width}.png`});await p.keyboard.press('Escape');await pop().waitFor({state:'hidden'})
     }
-    if(['catalog','season','week','ranking','overview'].includes(name))assert.equal(await p.getByRole('navigation',{name:'动画探索入口'}).getByRole('link',{name:'✳ 帮我选一部',exact:true}).count(),1)
+    if(['catalog','season','week','ranking','overview'].includes(name))assert.equal(await p.getByRole('navigation',{name:'动画探索入口'}).getByRole('link',{name:'帮我选番剧',exact:true}).count(),1)
   }
-  await p.goto(base+'/');await p.getByRole('link',{name:'✳ 帮我选一部',exact:true}).waitFor();assert.equal(await p.getByRole('link',{name:'✳ 帮我选一部',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 230, 109)')
+  await p.goto(base+'/');await p.getByRole('link',{name:'帮我选番剧',exact:true}).waitFor();assert.equal(await p.getByRole('link',{name:'帮我选番剧',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 230, 109)')
   // Correction context is public ID + named module, with no URL query capture.
   await p.goto(`${base}/discover/${id(6)}`);await p.locator('.discovery-detail-actions').getByRole('link',{name:'资料纠错',exact:true}).click();await p.getByRole('heading',{name:'反馈与建议',exact:true}).waitFor()
   assert.equal(await p.getByLabel('反馈类型',{exact:true}).inputValue(),'data');assert.equal(await p.getByLabel('相关模块',{exact:true}).inputValue(),'catalog');assert.equal(await p.getByRole('checkbox').isChecked(),false)

@@ -1,10 +1,11 @@
-import { useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react'
+import { useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react'
 import { Link,useLocation } from 'react-router-dom'
 import api from '../api/api.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import {usePublicSession} from '../hooks/usePublicReturn.js'
 import {createPickController,pickIntent} from '../utils/quickPick.js'
 import SearchableSelect from '../components/SearchableSelect.jsx'
+import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import DiscoveryJournalProvider,{DiscoveryJournalAction} from '../components/DiscoveryJournal.jsx'
 import {DiscoveryPoster,DiscoveryRating} from './Discover.jsx'
@@ -17,7 +18,7 @@ function PickWorkspace({session}){
   const location=useLocation(),login=usePublicSession(),saved=useRef(pickIntent(location.key,session))
   const [source,setSource]=useState(saved.current?.source||'public'),[tag,setTag]=useState(saved.current?.conditions.tag||''),[type,setType]=useState(saved.current?.conditions.type||'')
   const [filters,setFilters]=useState({tags:[],types:['TV','WEB','OVA','剧场版']})
-  const root=useRef(null),result=useRef(null),restore=useRef(saved.current?.y||0)
+  const root=useRef(null),result=useRef(null),restore=useRef(saved.current?.y||0),scrollRequested=useRef(false)
   const engine=useMemo(()=>createPickController({client:api,getSession:seriesSession,onIntent:value=>pickIntent(location.key,session,{...value,y:window.scrollY})}),[location.key,session])
   const s=useSyncExternalStore(engine.subscribe,engine.getSnapshot),d=s.data,loading=s.status==='loading'
   useEffect(()=>{engine.activate();if(saved.current)engine.read(saved.current.source,saved.current.conditions,saved.current.cursor);return()=>engine.dispose()},[engine])
@@ -33,16 +34,24 @@ function PickWorkspace({session}){
     window.addEventListener('scroll',save,{passive:true});return()=>window.removeEventListener('scroll',save)
   },[location.key,session])
   useEffect(()=>{if(d&&restore.current){window.scrollTo({top:restore.current,behavior:'instant'});restore.current=0}},[d])
+  useLayoutEffect(()=>{
+    if(s.status!=='ready'||!scrollRequested.current||!result.current)return
+    scrollRequested.current=false
+    result.current.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    result.current.focus({preventScroll:true})
+  },[d,s.status])
   const choose=async(cursor='')=>{
+    scrollRequested.current=true;restore.current=0
     const ok=await engine.read(source,{tag,type},cursor)
-    if(ok){result.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});result.current?.focus({preventScroll:true})}
+    if(!ok)scrollRequested.current=false
   }
   const changed=d&&(source!==d.source||tag!==d.conditions.tag||type!==d.conditions.type)
   const mineAllowed=login.authenticated&&!login.checking&&session!=='anonymous'
   const origin={pathname:'/pick',search:'',key:location.key,index:window.history.state?.idx}
   return <main ref={root} className="discovery-page quick-pick-page">
+    <PublicExploreNav/>
     <div className="pick-breadcrumb"><Link to="/discover">← 动画目录</Link><Link to="/recommendations">为我推荐 ↗</Link></div>
-    <header className="workspace-title"><h1>帮我选一部</h1><span>少量条件 · 三部候选</span></header>
+    <header className="workspace-title"><h1>帮我选番剧</h1><span>少量条件 · 三部候选</span></header>
     <form className="pick-controls" aria-label="轻量选片条件" onSubmit={e=>{e.preventDefault();choose()}}>
       <label>从哪里挑<select aria-label="从哪里挑" value={source} disabled={loading} onChange={e=>setSource(e.target.value)}><option value="public">公共选片范围</option><option value="mine" disabled={!mineAllowed}>我的想看{!mineAllowed?'（登录后可用）':''}</option></select></label>
       <label className="workspace-topic-field">想看什么题材<SearchableSelect id="pick-topic" value={tag} onChange={setTag} options={filters.tags} allOption={{value:'',label:'不限题材'}} searchPlaceholder="搜索题材" emptyText="没有匹配题材" label="选片题材" disabled={loading}/></label>

@@ -14,6 +14,6 @@ export default function PublicLoading({variant='rows',label='正在读取作品�
 }
 
 export function PublicRouteLoading() {
-  const {pathname}=useLocation(),detail=pathname.startsWith('/discover/'),name=pathname==='/feedback'?'反馈与建议':pathname==='/pick'?'帮我选一部':pathname==='/season'?'本季与放送':pathname==='/rankings'?'榜单与数据':detail?'作品资料':'动画目录'
+  const {pathname}=useLocation(),detail=pathname.startsWith('/discover/'),name=pathname==='/feedback'?'反馈与建议':pathname==='/pick'?'帮我选番剧':pathname==='/season'?'本季与放送':pathname==='/rankings'?'榜单与数据':detail?'作品资料':'动画目录'
   return <main className="workspace-route-loading"><PublicExploreNav/><header className="workspace-title"><h1>{name}</h1></header><PublicLoading variant={detail?'detail':'rows'} label={`正在打开${name}`}/></main>
 }

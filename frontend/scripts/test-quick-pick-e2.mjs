@@ -24,7 +24,7 @@ try{
   await tag('科幻');await page.getByLabel('作品形式',{exact:true}).selectOption('TV');await page.getByText(/条件已修改/).waitFor()
   await btn('帮我选三部').click();await page.getByRole('heading',{name:'这次没有匹配的作品',exact:true}).waitFor();assert.equal(await cards().count(),0)
   await btn('清空题材与形式').click();await choose()
-  const before=await names();await page.locator('.pick-card .pick-actions>a').first().click();await page.getByRole('link',{name:'← 返回帮我选一部',exact:true}).click();await cards().first().waitFor();assert.deepEqual(await names(),before)
+  const before=await names();await page.locator('.pick-card .pick-actions>a').first().click();await page.getByRole('link',{name:'← 返回帮我选番剧',exact:true}).click();await cards().first().waitFor();assert.deepEqual(await names(),before)
   await tag('日常');await page.getByLabel('作品形式',{exact:true}).selectOption('TV');await choose()
   for(const [width,height] of [[320,568],[390,740],[768,1000],[1440,1000]]){
     await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:width===390?'reduce':'no-preference'})

@@ -99,7 +99,7 @@ export default function HomePage() {
     <HomeSearch />
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
-      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><Link className="public-pick-tool" to="/pick">✳ 帮我选一部</Link></div>
+      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><Link className="public-pick-tool" to="/pick">帮我选番剧</Link></div>
       <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path} key={entry.path} aria-label={entry.title} data-home-motion="index">
         <span className="public-home-index-top"><i className={`fa-solid ${entry.icon}`} aria-hidden="true" /><span>{entry.label}</span><b aria-hidden="true">↗</b></span>
         <h3 aria-label={entry.title}>{entry.lines.map(line => <span key={line}>{line}</span>)}</h3><p>{entry.description}</p>
