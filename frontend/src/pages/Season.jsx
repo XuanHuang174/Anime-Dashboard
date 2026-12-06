@@ -8,6 +8,7 @@ import { DiscoveryFailure,DiscoveryPoster,DiscoveryRating } from './Discover.jsx
 import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
 import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import BackToTop from '../components/BackToTop.jsx'
+import Broadcast from './Broadcast.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
 import { adjacentSeason,currentSeason,observedTime,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS,JOURNAL_SCOPES } from '../utils/season.js'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
@@ -32,6 +33,8 @@ function SeasonCard({item,origin,reference=false}) {
 
 export default function Season() {
   const session=useSeriesSession(),login=usePublicSession()
+  const [params]=useSearchParams()
+  if(params.get('view')==='week')return <Broadcast key={session}/>
   return <SeasonWorkspace key={session} session={session} authenticated={login.authenticated&&!login.checking&&session!=='anonymous'}/>
 }
 

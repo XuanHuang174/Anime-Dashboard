@@ -40,6 +40,7 @@ def health_check(request):
         'discovery_entry_policy': 'discovery-entry.e3.v1',
         'site_feedback_policy': 'site-feedback.e3.v1',
         'airing_schedule_policy': 'public-airing.f1.v1',
+        'airing_workspace_policy': 'public-airing.f2.v1',
     })
 
 

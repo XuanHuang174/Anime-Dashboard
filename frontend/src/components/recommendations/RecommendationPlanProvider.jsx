@@ -21,7 +21,7 @@ export default function RecommendationPlanProvider({client, children}) {
       const result=validateWantResult(await client.want(item.bangumiId,controller.signal),item.bangumiId)
       if(controller.signal.aborted || owner.current !== seriesSession()) return
       notifyRecommendationChange({local:false})
-      navigate(`/dashboard?arrange=${result.record_id}`)
+      navigate(`/dashboard?arrange=${result.record_id}${item.plannedFor?'&planned_for='+encodeURIComponent(item.plannedFor):''}`)
     }catch(problem){if(!controller.signal.aborted && owner.current === seriesSession())setError(wantFailure(problem).message)}
     finally {if(request.current===controller){gate.current=false;if(!controller.signal.aborted && owner.current===seriesSession())setBusy(false)}}
   }
@@ -32,6 +32,7 @@ export default function RecommendationPlanProvider({client, children}) {
     </div>}>
       <h3 className="rec-plan-title">{item.title}</h3><p>{item.watchStatus ? '先核对对应的私人记录，保留现有观看状态、评分和长评，再进入观看安排。' : '先将作品加入私人手账的“想看”，再选择优先级和计划时间。两步分别保存，取消安排会保留已加入的手账作品。'}</p>
       <p>此入口不会直接开始观看或重看。计划保存完成后才加入队列。</p>
+      {item.plannedFor&&<p>已选观看日期：{item.plannedFor}。下一步先填入草稿，确认保存后才修改个人安排。</p>}
       {error && <p role="alert" className="rec-inline-error">{error}</p>}
     </CurationDialog>}
   </RecommendationPlanContext.Provider>

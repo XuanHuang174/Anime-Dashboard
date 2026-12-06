@@ -17,6 +17,13 @@ import '../styles/recommendations-theme.css'
 import {DiscoveryEntryDialog,DiscoveryEntryForm,JournalStatusMenu} from './DiscoveryEntry.jsx'
 import {ENTRY_STATES} from '../utils/discoveryEntry.js'
 import SiteFeedbackLink from './SiteFeedbackLink.jsx'
+import {RecommendationPlanContext} from './recommendations/RecommendationPlanEntry.jsx'
+
+export function DiscoveryDayPlanAction({item,day}){
+  const context=useContext(Journal),plans=useContext(RecommendationPlanContext)
+  const row=context?.state?.rows?.[item.bangumi_id]
+  return context?.authenticated&&row&&plans?<button type="button" onClick={()=>plans.open({bangumiId:item.bangumi_id,title:item.title,watchStatus:row.watch_status,plannedFor:day})}>安排这天看</button>:null
+}
 
 const Journal = createContext(null)
 const EMPTY_CLIENT = {}

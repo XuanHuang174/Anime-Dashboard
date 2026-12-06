@@ -5,6 +5,7 @@ from .home_views import HomeSectionView, PreviewHomeSectionView
 from .home_editorial_views import HomeEditorialView, HomeEditorialCandidatesView
 from recommendations.discovery_views import DiscoveryView
 from recommendations.season_views import SeasonView, SeasonJournalView
+from recommendations.airing_views import AiringView, PrivateAiringView
 from recommendations.ranking_views import RankingView, RankingStatisticsView, RankingExploreView, RankingJournalView, RankingStatusView, RankingOverviewView
 from recommendations.discovery_journal import DiscoveryJournalView, DiscoveryWantView
 from .rate_limit_views import RateLimitStatusView
@@ -98,6 +99,9 @@ router.register(
 
 app_name = "anime_api"
 urlpatterns = [
+    path('airing/', AiringView.as_view(), name='airing-workspace'),
+    path('airing/mine/', PrivateAiringView.as_view(), name='private-airing-workspace'),
+    path('airing/<int:bangumi_id>/', AiringView.as_view(), name='airing-detail'),
     path('rankings/', RankingView.as_view(), name='rankings'),
     path('rankings/mine/', RankingJournalView.as_view(), name='rankings-mine'),
     path('rankings/status/', RankingStatusView.as_view(), name='rankings-status'),

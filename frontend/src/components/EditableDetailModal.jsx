@@ -70,6 +70,7 @@ function EditableDetailModal({
   initialHistoryOpen = false,
   initialPlanOpen = false,
   initialPlanAction = '',
+  initialPlanDate = '',
   onPlanCommitted,
   onCollect,
   showToast,
@@ -530,7 +531,7 @@ function EditableDetailModal({
         </header>
 
         {historyOpen && <div className="min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar sm:p-4"><WatchHistoryPanel item={renderedItem} onRecordUpdated={onRecordUpdated} closeGuardRef={historyGuardRef} initiallyOpen management /></div>}
-        {planOpen && !historyOpen && <div className="min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar sm:p-4"><WatchPlanPanel item={renderedItem} editable initiallyOpen management initialAction={initialPlanAction} disabled={busy || hasUnsavedChanges} closeGuardRef={planGuardRef} onLockChange={setPlanLocked} onCommitted={onPlanCommitted} onHistory={() => { setPlanOpen(false); setHistoryOpen(true) }} /></div>}
+        {planOpen && !historyOpen && <div className="min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar sm:p-4"><WatchPlanPanel item={renderedItem} editable initiallyOpen management initialAction={initialPlanAction} initialDate={initialPlanDate} disabled={busy || hasUnsavedChanges} closeGuardRef={planGuardRef} onLockChange={setPlanLocked} onCommitted={onPlanCommitted} onHistory={() => { setPlanOpen(false); setHistoryOpen(true) }} /></div>}
         <div ref={editorScrollRef} style={historyOpen || planOpen ? { display: 'none' } : undefined} className="edit-record-body min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar sm:p-4">
           <div className="edit-record-layout grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
             <aside inert={planLocked} className="edit-record-sources edit-modal-piece mx-auto w-full max-w-[240px] lg:mx-0 lg:flex lg:max-w-[220px] lg:flex-col custom-scrollbar">

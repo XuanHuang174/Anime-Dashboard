@@ -4,6 +4,7 @@ import useSeriesSession from '../hooks/useSeriesSession.js'
 import { datePart } from '../utils/watchHistory.js'
 import { PLAN_PRIORITIES, PLAN_PURPOSES, PLAN_STATES, buildPlanCommand, dateValue, planDateLabel, planForm, plannedTimePassed } from '../utils/watchPlans.js'
 import './WatchPlans.css'
+import {validDay} from '../utils/airing.js'
 
 export function PlanDateField({ label, part, onChange }) {
   return <fieldset className="plan-date"><legend>{label}</legend><select aria-label={`${label}精度`} value={part.precision} onChange={event => onChange({ precision: event.target.value, value: '' })}>
@@ -22,9 +23,10 @@ export default function WatchPlanPanel(props) {
   const session = useSeriesSession()
   return <PlanPanel key={`${session}:${props.item.id}`} {...props} />
 }
-function PlanPanel({ item, editable = false, initiallyOpen = false, initialAction = '', management = false, disabled = false, closeGuardRef, onLockChange, onCommitted, onManage, onHistory }) {
+function PlanPanel({ item, editable = false, initiallyOpen = false, initialAction = '', initialDate = '', management = false, disabled = false, closeGuardRef, onLockChange, onCommitted, onManage, onHistory }) {
   const [open, setOpen] = useState(initiallyOpen), [form, setForm] = useState(null), [baseline, setBaseline] = useState(''), [confirm, setConfirm] = useState(null), [localError, setLocalError] = useState(''), [notice, setNotice] = useState('')
   const root = useRef(null), focusOrigin = useRef(null), autoOpened = useRef(false)
+  const dateApplied=useRef(false)
   const { engine, snapshot } = useWatchPlan({ recordId: item.id, enabled: open || !editable, onCommitted })
   const data = snapshot.data, plan = data?.plan, busy = snapshot.status === 'saving', loading = snapshot.status === 'loading'
   useEffect(() => {
@@ -55,8 +57,10 @@ function PlanPanel({ item, editable = false, initiallyOpen = false, initialActio
   }, [closeGuardRef, guard])
   const startForm = action => guard(() => {
     const next = action === 'metadata' ? planForm(plan, data.version) : { action, version: data.version, watch_version: data.record.watch_revision, occurred: datePart() }
+    const original=JSON.stringify(next)
+    if(action==='metadata'&&validDay(initialDate)&&!dateApplied.current){next.planned={precision:'day',value:initialDate};dateApplied.current=true}
     focusOrigin.current = document.activeElement
-    setForm(next); setBaseline(JSON.stringify(next)); setLocalError(''); setNotice(''); setConfirm(null)
+    setForm(next); setBaseline(original); setLocalError(''); setNotice(''); setConfirm(null)
     requestAnimationFrame(() => { const node = root.current?.querySelector('.plan-form'); node?.scrollIntoView({ block: 'nearest' }); node?.querySelector('select,input,textarea,button')?.focus({ preventScroll: true }) })
   }, '切换安排操作')
   const change = (key, value) => { setForm(old => ({ ...old, [key]: value })); setLocalError('') }
@@ -72,6 +76,7 @@ function PlanPanel({ item, editable = false, initiallyOpen = false, initialActio
   const isActive = plan && ['pending', 'ongoing'].includes(plan.state)
   const canStart = plan?.state === 'pending' && (plan.purpose === 'rewatch' ? data.record.watch_status === 'completed' && plan.target_round_number === null : ['plan', 'on_hold'].includes(data.record.watch_status))
   const startLabel = plan?.purpose === 'rewatch' ? '开始重看' : data?.record.watch_status === 'on_hold' ? '恢复观看' : '开始观看'
+  useEffect(()=>{if(validDay(initialDate)&&initialAction!=='start'&&!autoOpened.current&&data&&snapshot.status==='ready'&&editable){autoOpened.current=true;startForm('metadata');setNotice(`已将 ${initialDate} 填入安排草稿，确认保存后才生效。`)}},[initialDate,initialAction,data,snapshot.status,editable])
   useEffect(() => {
     if (initialAction !== 'start' || autoOpened.current || !data || snapshot.status !== 'ready' || !editable) return
     autoOpened.current = true

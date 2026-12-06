@@ -51,6 +51,7 @@ import { createVisiblePoller } from '../utils/visiblePoller.js'
 import useReadRecovery from '../hooks/useReadRecovery.js'
 import { connectionRecovery, isConnectionFailure } from '../api/connectionRecovery.js'
 import WatchPlanWorkspace from '../components/WatchPlanWorkspace.jsx'
+import {validDay} from '../utils/airing.js'
 import useSeriesSession, { seriesSession } from '../hooks/useSeriesSession.js'
 
 gsap.registerPlugin(useGSAP)
@@ -748,7 +749,7 @@ function Dashboard() {
       if (options.edit) enterEditMode()
       setDetailReadOnly(options.readOnly === true && !options.edit)
       setHistoryDetailId(options.history ? recordId : null)
-      setPlanRequest(options.plan ? { id: recordId, action: options.start ? 'start' : '' } : null)
+      setPlanRequest(options.plan ? { id: recordId, action: options.start ? 'start' : '', date:validDay(options.date)?options.date:'' } : null)
       setSelectedItem(mapRecordToAnimeItem(data))
     } catch (problem) {
       if (!controller.signal.aborted && owner === seriesSession()) showToast(problem.response?.data?.detail || '作品详情暂未读取，请重试。', 'error')
@@ -800,11 +801,12 @@ function Dashboard() {
     if (isSharedJournal || isAdminJournalReview) return
     const params = new URLSearchParams(location.search), id = params.get('arrange')
     if (!id || !/^[1-9]\d{0,14}$/.test(id)) return
-    params.delete('arrange')
+    const selectedDate=params.get('planned_for');params.delete('planned_for');params.delete('arrange')
     navigate({pathname:location.pathname,search:params.toString()}, {replace:true})
     setWorkspace('plans')
-    openPlanRecord(Number(id), {edit:true,plan:true})
+    openPlanRecord(Number(id), {edit:true,plan:true,date:validDay(selectedDate)?selectedDate:''})
   }, [location.search, planSession, isSharedJournal, isAdminJournalReview])
+  useEffect(()=>{if(!isSharedJournal&&!isAdminJournalReview&&new URLSearchParams(location.search).get('calendar')==='1')setWorkspace('plans')},[location.search,planSession,isSharedJournal,isAdminJournalReview])
 
   const handleProgressIncrement = async (item) => {
     if (isSharedJournal || item.status !== 'watching') return
@@ -1341,6 +1343,7 @@ function Dashboard() {
           initialHistoryOpen={historyDetailId === selectedItem?.id}
           initialPlanOpen={Boolean(planRequest && planRequest.id === selectedItem?.id)}
           initialPlanAction={planRequest && planRequest.id === selectedItem?.id ? planRequest.action : ''}
+          initialPlanDate={planRequest && planRequest.id === selectedItem?.id ? planRequest.date : ''}
           onPlanCommitted={handlePlanCommitted}
           onCollect={collectWork}
           showToast={showToast}

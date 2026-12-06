@@ -270,6 +270,12 @@ def publish_schedule(body, *, expected_revision, catalog_rows):
     changes=schedule_changes(state.current.body if state.current else None,body)
     if changes['identity_conflicts']:
         raise ValueError('Source PID changed episode/work identity; review before publishing')
+    if state.current:
+        current_keys={row['key'] for row in body['events']}
+        unseen={row['key']:row for row in [*state.current.body['events'],*state.current.changes.get('unobserved_rows',[])] if row['key'] not in current_keys}
+        a,b=map(stamp,body['window'])
+        changes['unobserved_rows']=[row for row in unseen.values() if a<=stamp(row['start'])<b]
+    else:changes['unobserved_rows']=[]
     row,created = AiringSnapshot.objects.get_or_create(pk=body['id'],defaults={'observed_at':at,'body':body,'previous':state.current,'changes':changes})
     if not created and row.body != body:
         raise ValueError('Immutable snapshot contents differ')
@@ -277,7 +283,7 @@ def publish_schedule(body, *, expected_revision, catalog_rows):
     return {'changed':True,'revision':state.revision,'snapshot':row.pk}
 
 
-def read_schedule(*, now=None):
+def read_schedule(*, now=None, within_snapshot=False):
     """Internal F2 foundation. Stale observations remain visible as reference.
 
     A read never fetches, writes, guesses another episode or marks anyone seen.
@@ -286,15 +292,17 @@ def read_schedule(*, now=None):
     from .airing_models import AiringState
     from .discovery_views import public_catalog
     from .quality_readonly import readonly_snapshot
+    from contextlib import nullcontext
     now = now or timezone.now()
-    with readonly_snapshot():
+    with (nullcontext() if within_snapshot else readonly_snapshot()):
         state = AiringState.objects.select_related('current').filter(pk=1).first()
         if not state or not state.current:
-            return {'policy':POLICY,'status':'missing','events':[],'cycles':[],'platforms':[],'revision':0,'precise_ready':False}
+            return {'policy':POLICY,'status':'missing','events':[],'unobserved':[],'cycles':[],'platforms':[],'revision':0,'precise_ready':False}
         body = state.current.body
         if body.get('policy')!=POLICY or body['id']!=state.current_id or body['id'] != digest({k:v for k,v in body.items() if k!='id'}):
             raise ValueError('Published schedule checksum mismatch')
-        identities = {row['bangumi_id'] for row in body['events']} | {row['bangumi_id'] for row in body['cycles']} | {row['bangumi_id'] for row in body['platforms']}
+        unobserved=state.current.changes.get('unobserved_rows',[])
+        identities = {row['bangumi_id'] for row in body['events']} | {row['bangumi_id'] for row in body['cycles']} | {row['bangumi_id'] for row in body['platforms']} | {row['bangumi_id'] for row in unobserved}
         allowed = {row['bangumi_id'] for row in public_catalog().filter(bangumi_id__in=identities).values(*CATALOG_FIELDS) if eligible(row)}
         a,b=map(stamp,body['window'])
         fresh = timedelta(minutes=-5) <= now-stamp(body['observed_at']) <= MAX_AGE and a<=now<b
@@ -302,5 +310,6 @@ def read_schedule(*, now=None):
         return {'policy':POLICY,'status':'fresh' if fresh else 'stale','revision':state.revision,
                 'snapshot':body['id'],'observed_at':body['observed_at'],'window':body['window'],'precise_ready':fresh,
                 'events':[{**row,'canonical':row['key'] in canonical,'reference_only':not fresh} for row in body['events'] if row['bangumi_id'] in allowed],
+                'unobserved':[row for row in unobserved if row['bangumi_id'] in allowed],
                 'cycles':[row for row in body['cycles'] if row['bangumi_id'] in allowed],
                 'platforms':[row for row in body['platforms'] if row['bangumi_id'] in allowed]}
