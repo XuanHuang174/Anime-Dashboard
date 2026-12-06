@@ -162,7 +162,11 @@ class AiringView(APIView):
         with readonly_snapshot():
             source=read_schedule(now=now,within_snapshot=True)
             weekdays=source_state(now)
-            ids={row['bangumi_id'] for row in source['events']} | {row['bangumi_id'] for row in source['cycles']} | {row['bangumi_id'] for row in source['platforms']} | {row['bangumi_id'] for row in source['unobserved']}
+            # The source may contain platform/cycle references for the entire
+            # historical catalog. Those are annotations, not dated candidates.
+            # The requested quarter and current weekday table supply reference
+            # candidates; explicit episode observations retain cross-season TV.
+            ids={row['bangumi_id'] for row in source['events']} | {row['bangumi_id'] for row in source['unobserved']}
             from django.db.models import Q
             quarter=(first.month-1)//3*3+1
             query=public_catalog().filter(bangumi_id=bangumi_id) if bangumi_id else public_catalog().filter(

@@ -13,6 +13,9 @@ from recommendations.quality_readonly import readonly_snapshot
 from recommendations.source_pipeline import artifact_writer
 from .refresh_catalog_archive import target_id
 
+CATALOG_BATCH_SIZE = 500
+MAX_CATALOG_ROWS = 100000
+
 
 def read_json(path):
     if path.stat().st_size > 64*1024**2:
@@ -21,13 +24,25 @@ def read_json(path):
 
 
 def catalog_rows(*, lock=False):
-    query = RecommendationAnime.objects.order_by('bangumi_id')
-    if lock:
-        query = query.select_for_update()
-    rows = list(query.values(*CATALOG_FIELDS)[:100001])
-    if len(rows)>100000:
-        raise ValueError('Catalog exceeds F1 capacity')
-    return rows
+    # Bound each network result while retaining the caller's single snapshot /
+    # publication transaction. PK keysets also retain rows without a Bangumi ID;
+    # every batch acquires the same row locks when publishing. The final digest
+    # still covers the complete catalog, never just the matching season.
+    rows, last_pk = [], None
+    while True:
+        query = RecommendationAnime.objects.order_by('pk')
+        if last_pk is not None:
+            query = query.filter(pk__gt=last_pk)
+        if lock:
+            query = query.select_for_update()
+        batch = list(query.values('pk', *CATALOG_FIELDS)[:CATALOG_BATCH_SIZE])
+        if not batch:
+            break
+        last_pk = batch[-1]['pk']
+        rows.extend({key: row[key] for key in CATALOG_FIELDS} for row in batch)
+        if len(rows) > MAX_CATALOG_ROWS:
+            raise ValueError('Catalog exceeds F1 capacity')
+    return sorted(rows, key=lambda row: row['bangumi_id'] or 0)
 
 
 class Command(BaseCommand):

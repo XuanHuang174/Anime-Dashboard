@@ -176,3 +176,28 @@ class AiringWorkspaceTests(APITransactionTestCase):
         self.publish(rehash(body));self.client.force_authenticate(self.user)
         data=self.get('?date=2026-12-07&layers=broadcast',private=True).data
         self.assertEqual(data['count'],2);self.assertIn(127,[row['item']['bangumi_id'] for row in data['results']])
+
+    def test_historical_platform_references_do_not_expand_dated_candidates(self):
+        historical=[RecommendationAnime(bangumi_id=200000+n,title_zh=f'历史作品{n}',title_jp=f'Old {n}',nsfw=False,
+                    season='1999-01',discovery_year=1999,discovery_month=1,discovery_type='TV',discovery_regions='|日本|') for n in range(1001)]
+        RecommendationAnime.objects.bulk_create(historical)
+        current=RecommendationAnime.objects.create(bangumi_id=101,title_zh='当季周期参考',title_jp='Current cycle',nsfw=False,
+                    season='2026-10',source_release='2026-10-01',status_type='TV',discovery_regions='|日本|')
+        body=copy.deepcopy(self.body)
+        body['platforms']=[{'bangumi_id':work.bangumi_id,'site':'official','site_title':'官方平台','regions':['JP'],
+                           'begin':None,'cycle':None,'precision':'platform_reference','source':'bangumi-data'} for work in historical]
+        body['cycles'].append({'bangumi_id':101,'anchor':'2026-10-01T00:00:00+00:00','interval':'P7D',
+                               'precision':'cycle_reference','source':'bangumi-data'})
+        self.publish(rehash(body))
+        response=self.get('?date=2026-12-07')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['count'],1)
+        self.assertEqual([r['item']['bangumi_id'] for r in response.data['references']],[101])
+        self.assertEqual(response.data['references'][0]['precision'],'cycle')
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.get('?date=2026-12-07&layers=broadcast',private=True).status_code,200)
+        # Direct details still expose a historical work's own reference; the
+        # fix must not remove valid source information from that work.
+        detail=self.client.get('/api/airing/200000/')
+        self.assertEqual(detail.status_code,200)
+        self.assertEqual(detail.data['references'][0]['platforms'][0]['site'],'official')
