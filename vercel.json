@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "functions": {
+    "api/airing_sync.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{frontend/**,docs/**,scripts/**,.tools/**,.venv/**,.git/**,.env*,**/tests/**,**/test_*.py}"
+    }
+  },
+  "schedules": {
+    "airing-sync-heartbeat": {
+      "schedule": "2,17,32,47 * * * *",
+      "timezone": "Asia/Shanghai",
+      "jitter": 15,
+      "path": "/api/airing_sync",
+      "requestMethod": "POST"
+    }
+  }
+}

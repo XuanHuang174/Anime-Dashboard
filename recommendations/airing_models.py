@@ -17,3 +17,22 @@ class AiringState(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name='airing_single_state')]
+
+
+class AiringSyncState(models.Model):
+    """One public-source job, with a fenced lease across short serverless runs."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    checkpoint = models.JSONField(default=dict)
+    lease = models.CharField(max_length=32, blank=True)
+    lease_until = models.DateTimeField(null=True)
+    last_slot = models.DateTimeField(null=True)
+    last_attempt_at = models.DateTimeField(null=True)
+    last_success_at = models.DateTimeField(null=True)
+    last_observed_at = models.DateTimeField(null=True)
+    last_bundle = models.JSONField(default=dict)
+    retry_at = models.DateTimeField(null=True)
+    status = models.CharField(max_length=24, default='idle')
+    error_code = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name='airing_sync_single_state')]

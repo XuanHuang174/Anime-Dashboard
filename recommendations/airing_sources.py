@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from .catalog_refresh import digest
+from .artifact_digest import digest
 
 JST = ZoneInfo('Asia/Tokyo')
 UTC = timezone.utc
@@ -106,11 +106,16 @@ def programmes(rows):
 
 class SourceClient:
     """One collector per destination; wait AFTER responses, bounded retries."""
-    def __init__(self, session=None, sleep=time.sleep, clock=time.monotonic, raw_sink=None):
+    def __init__(self, session=None, sleep=time.sleep, clock=time.monotonic, raw_sink=None, deadline=None):
         self.session = session or requests.Session()
         self.sleep, self.clock, self.last = sleep, clock, None
         self.receipts = []
         self.raw_sink = raw_sink
+        self.deadline = deadline
+
+    def check_deadline(self):
+        if self.deadline is not None and self.clock() >= self.deadline:
+            raise TimeoutError('Source request budget exhausted')
 
     def get(self, url, params=None):
         for _ in range(4):
@@ -121,6 +126,7 @@ class SourceClient:
         raise ValueError('Too many upstream redirects')
 
     def _get(self, url, params):
+        self.check_deadline()
         parsed = urlsplit(url)
         if parsed.scheme != 'https' or parsed.netloc not in ('cal.syoboi.jp', 'unpkg.com'):
             raise ValueError('Source host is not approved')
@@ -142,6 +148,7 @@ class SourceClient:
                 raise ValueError('Unexpected source redirect')
             chunks, size = [], 0
             for chunk in response.iter_content(65536):
+                self.check_deadline()
                 size += len(chunk)
                 if size > MAX_BYTES:
                     raise ValueError('Source download exceeds bound')

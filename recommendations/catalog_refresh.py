@@ -13,14 +13,11 @@ from .discovery_fields import discovery_fields
 from .features import feature_tags
 from .normalization import clean_season
 from .identity import normalized_title
+from .artifact_digest import digest
 
 TRACKED_FIELDS = ('title_zh', 'title_jp', 'score', 'rating_count', 'collection_count', 'source_rank',
     'tags', 'public_source_tags', 'season', 'status_type', 'synopsis', 'nsfw', *METADATA)
 TRACKED_FIELDS = tuple(dict.fromkeys(TRACKED_FIELDS))
-
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=str).encode()).hexdigest()
 
 
 def field_digest(field, value):

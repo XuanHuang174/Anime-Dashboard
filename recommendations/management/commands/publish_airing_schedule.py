@@ -1,5 +1,6 @@
 """Read-only preflight by default, explicit pinned compare-and-swap publication."""
 import json
+import time
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -23,13 +24,15 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def catalog_rows(*, lock=False):
+def catalog_rows(*, lock=False, deadline=None):
     # Bound each network result while retaining the caller's single snapshot /
     # publication transaction. PK keysets also retain rows without a Bangumi ID;
     # every batch acquires the same row locks when publishing. The final digest
     # still covers the complete catalog, never just the matching season.
     rows, last_pk = [], None
     while True:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError('Catalog phase budget exhausted')
         query = RecommendationAnime.objects.order_by('pk')
         if last_pk is not None:
             query = query.filter(pk__gt=last_pk)

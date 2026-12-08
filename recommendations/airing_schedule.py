@@ -254,7 +254,7 @@ def schedule_changes(previous, current):
 
 
 @transaction.atomic
-def publish_schedule(body, *, expected_revision, catalog_rows):
+def publish_schedule(body, *, expected_revision, catalog_rows, reconcile=True):
     from .airing_models import AiringSnapshot, AiringState
     if body.get('policy') != POLICY or body.get('id') != digest({k:v for k,v in body.items() if k!='id'}):
         raise ValueError('Schedule checksum/version mismatch')
@@ -285,7 +285,8 @@ def publish_schedule(body, *, expected_revision, catalog_rows):
     # Public publication commits independently of per-owner derived ledgers.
     # Failed reconciliation leaves feeds fail-closed and can be retried by CLI.
     from anime.airing_calendar import sync_all
-    transaction.on_commit(sync_all, robust=True)
+    if reconcile:
+        transaction.on_commit(sync_all, robust=True)
     return {'changed':True,'revision':state.revision,'snapshot':row.pk}
 
 

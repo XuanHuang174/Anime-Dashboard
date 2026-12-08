@@ -76,6 +76,7 @@ pnpm-debug.log*
 .agents/
 .codex/
 .tools/
+.vercel/
 .idea/
 .vscode/
 *.swp
