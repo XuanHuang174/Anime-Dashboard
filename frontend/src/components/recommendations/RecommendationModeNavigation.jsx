@@ -15,11 +15,12 @@ export default function RecommendationModeNavigation({ current, capabilities, si
     {EXPLORATION_NAVIGATION.map(row => {
       const available = row.id === 'personal' || capabilities?.navigation?.find(item => item.id === row.id)?.available === true
       const label = explorationNavigationLabel(row.id, current)
+      const pending = !capabilities && row.id !== 'personal'
       return available ? <Link key={row.id} className={`rec-mode-link${current === row.id ? ' is-current' : ''}`}
         aria-current={current === row.id ? 'page' : undefined}
         to={row.id === 'tags' && tagsPath ? tagsPath : row.path + (row.id === 'similar' && similarSeed ? `?seed=${similarSeed}` : '')}><ModeIcon mode={row.id} />{label}</Link>
         : <button key={row.id} type="button" className="rec-mode-link" disabled
-          title={`${row.label}尚未开放`} aria-label={`${row.label}，尚未开放`}><ModeIcon mode={row.id} />{label}<small>尚未开放</small></button>
+          title={`${row.label}${pending?'正在确认':'尚未开放'}`} aria-label={`${row.label}，${pending?'正在确认':'尚未开放'}`}><ModeIcon mode={row.id} />{label}<small>{pending?'正在确认':'尚未开放'}</small></button>
     })}
     <CreditsEntry capabilities={credits} scope={scope} navigation current={current === 'credits'} />
   </nav>

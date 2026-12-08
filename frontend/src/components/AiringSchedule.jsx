@@ -30,7 +30,7 @@ function Episode({row,tz,origin,privateView,onOpenRecord,editable}){
   </article>
 }
 
-function References({rows,origin}){return <div className="airing-references">{rows.map(row=><article key={row.item.bangumi_id}><Link to={row.item.href} state={{discoveryReturn:origin}}><strong>{row.item.title}</strong></Link><p>{referenceLabel(row)}</p>{row.platforms.length>0&&<WorkspaceDisclosure label="平台参考">{row.platforms.map((p,i)=><p key={i}>{p.site_title} · {p.regions.join('／')||'地区待核对'}{p.cycle?` · 周期 ${p.cycle.interval}`:''}（非分集上线证明）</p>)}</WorkspaceDisclosure>}<Link to={row.item.href} state={{discoveryReturn:origin}}>查看资料 ↗</Link></article>)}</div>}
+function References({rows,origin}){return <div className="airing-references">{rows.map(row=><article key={row.item.bangumi_id}><Link to={row.item.href} state={{discoveryReturn:origin}}><strong>{row.item.title}</strong></Link><p>{referenceLabel(row)}</p><div className="airing-reference-actions">{row.platforms.length>0&&<WorkspaceDisclosure label="平台参考">{row.platforms.map((p,i)=><p key={i}>{p.site_title} · {p.regions.join('／')||'地区待核对'}{p.cycle?` · 周期 ${p.cycle.interval}`:''}（非分集上线证明）</p>)}</WorkspaceDisclosure>}<Link to={row.item.href} state={{discoveryReturn:origin}}>查看资料 ↗</Link></div></article>)}</div>}
 
 export default function AiringWorkspace({privateView=false,active=true,onOpenRecord,editable=false,refreshKey=0}){
   const location=useLocation(),[params,setParams]=useSearchParams(),login=usePublicSession()

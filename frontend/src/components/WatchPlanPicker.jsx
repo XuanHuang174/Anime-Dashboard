@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import api from '../api/api.js'
 import { seriesSession } from '../hooks/useSeriesSession.js'
@@ -25,7 +26,7 @@ export default function WatchPlanPicker({ onOpenRecord, onClose }) {
     }).catch(problem => { if (!controller.signal.aborted) setError(planError(problem)) }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [query,page,retry])
-  return <dialog ref={dialog} className="watch-plans plan-picker-dialog" aria-labelledby="planPickerTitle" onCancel={event => {event.preventDefault();event.stopPropagation();onClose()}}
+  return createPortal(<dialog ref={dialog} className="watch-plans plan-picker-dialog" aria-labelledby="planPickerTitle" onCancel={event => {event.preventDefault();event.stopPropagation();onClose()}}
     onPointerDown={event => { const box=event.currentTarget.getBoundingClientRect(); dialog.current.dataset.backdropDown=String(event.target===event.currentTarget && (event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)) }}
     onClick={event => { const box=event.currentTarget.getBoundingClientRect(); if(dialog.current.dataset.backdropDown==='true' && event.target===event.currentTarget && (event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)) onClose(); delete dialog.current.dataset.backdropDown }}>
     <header><div><span className="plan-sticker">WATCH NEXT</span><h2 id="planPickerTitle">从私人手账添加计划</h2></div><button type="button" aria-label="关闭作品选择" onClick={onClose}>×</button></header>
@@ -36,5 +37,5 @@ export default function WatchPlanPicker({ onOpenRecord, onClose }) {
         return <li key={record.id}>{(record.anime.poster_image || record.anime.poster_url) && <img src={record.anime.poster_image || record.anime.poster_url} alt=""/>}<span><strong>{record.anime.chinese_title}</strong><small>{WATCH_LABELS[record.watch_status]}{active ? ' · 已在计划中' : record.watch_status === 'completed' ? ' · 可安排重看' : ''}</small></span><button type="button" onClick={()=>{onClose();onOpenRecord(record.id,{edit:true,plan:true})}}>{active ? '调整安排' : '安排此作品'}</button></li>
       })}</ul>{!loading && !error && !data?.count && <p>没有匹配作品。请先在手账中添加，或调整搜索词。</p>}
     </div><footer><span>{data ? `共 ${data.count} 部` : '仅本人私人手账'}</span>{data?.count > 12 && <div className="plan-pagination"><button type="button" disabled={loading || page<=1} onClick={()=>setPage(n=>n-1)}>上一页作品</button><span>{page} / {Math.ceil(data.count/12)}</span><button type="button" disabled={loading || page*12>=data.count} onClick={()=>setPage(n=>n+1)}>下一页作品</button></div>}</footer>
-  </dialog>
+  </dialog>, document.body)
 }

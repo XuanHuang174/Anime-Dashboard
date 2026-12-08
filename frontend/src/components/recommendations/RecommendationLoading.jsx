@@ -1,3 +1,7 @@
+import RecommendationModeNavigation from './RecommendationModeNavigation.jsx'
+import '../../styles/recommendations.css'
+import '../../styles/recommendations-layout.css'
+import '../../styles/recommendations-theme.css'
 import { Component, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 // Eagerly imported by the route, not dependent on the lazy page's CSS/GSAP.
@@ -51,13 +55,9 @@ export function RecommendationGridSkeleton() {
 export function RecommendationRouteLoading({ failed = false }) {
   const similar = useLocation().pathname.startsWith('/recommendations/similar')
   const tags = useLocation().pathname.startsWith('/recommendations/tags')
-  return <main className="rec-loading-route" aria-label={failed ? '推荐页面暂不可用' : '正在打开推荐页面'}>
-    <div className="rec-load-page">
-      <div className="rec-load-masthead"><nav aria-label="推荐加载导航"><Link to="/dashboard">← 返回我的手账</Link>
-        <span className="rec-load-nav-placeholder" aria-hidden="true"><i /><i /></span></nav>
-        <header><span>我的手账</span><h1>番剧探索</h1></header>
-        <div className="rec-load-controls" aria-hidden="true"><span /><span /><span /><i /></div>
-      </div>
+  return <main className="memphis-rec-container rec-loading-route" aria-label={failed ? '推荐页面暂不可用' : '正在打开推荐页面'}>
+    <div className="rec-page rec-load-page">
+      <div className="rec-masthead"><nav className="rec-nav" aria-label="推荐加载导航"><Link className="rec-back" to="/dashboard">← 返回我的手账</Link></nav><header className="rec-page-heading rec-explore-heading"><h1>番剧探索</h1><RecommendationModeNavigation current={similar?'similar':tags?'tags':'personal'}/></header><div className="rec-load-controls" aria-hidden="true"><span/><span/><span/><i/></div></div>
       {failed ? <section className="rec-load-route-error" role="alert"><span aria-hidden="true">↻</span>
         <h2>推荐页面暂时无法打开</h2><p>可以重新加载页面，或返回我的手账。你的资料不会被修改。</p>
         <button type="button" onClick={() => window.location.reload()}>重新加载页面</button>

@@ -17,7 +17,9 @@ test('credits shares mode navigation with icons and its own route marker, indepe
   assert.match(render({ ...creditsCapability, voice_actor: false }), /人物与制作/)
   assert.match(render(creditsCapability), /aria-hidden="true"/)
   const nav = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Navigation, { current: 'personal' })))
-  assert.doesNotMatch(nav, /人物与制作/)
+  assert.match(nav, /人物与制作/)
+  assert.match(nav, /正在确认/)
+  assert.doesNotMatch(nav, /href="\/recommendations\/credits"/)
   assert.match(nav, /个性化推荐/); assert.match(nav, /单番相似/); assert.match(nav, /按标签找/)
   const capabilities = JSON.parse(await readFile(new URL('./fixtures/recommendationExplorationContract.json', import.meta.url), 'utf8')).capabilities
   const open = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/recommendations/credits'] },

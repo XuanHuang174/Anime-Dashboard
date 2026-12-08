@@ -1,3 +1,7 @@
+import RecommendationPlanProvider from '../components/recommendations/RecommendationPlanProvider.jsx'
+import RecommendationCurationProvider from '../components/recommendations/RecommendationCurationProvider.jsx'
+import RecommendationDetailActions from '../components/recommendations/RecommendationDetailActions.jsx'
+import RecommendationDetailSkeleton from '../components/recommendations/RecommendationDetailSkeleton.jsx'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import defaultClient from '../api/recommendations.js'
@@ -5,13 +9,12 @@ import useSeriesSession, { seriesSession } from '../hooks/useSeriesSession.js'
 import { createSeriesWorkspace } from '../utils/seriesWorkspace.js'
 import { COVERAGE, SERIES_SECTIONS, seriesStatus } from '../utils/recommendationSeries.js'
 import { notifyRecommendationChange } from '../utils/recommendationReload.js'
-import { wantButtonState } from '../utils/recommendationWant.js'
 import { watchRecommendationScope } from '../utils/recommendationScopeMonitor.js'
 import RecommendationDialog from '../components/recommendations/RecommendationDialog.jsx'
 import RecommendationResourcePanel from '../components/recommendations/RecommendationResourcePanel.jsx'
 import BrowseExplanation from '../components/recommendations/BrowseExplanation.jsx'
 import BackToTop from '../components/BackToTop.jsx'
-import { RecommendationCover } from '../components/recommendations/RecommendationCard.jsx'
+import { RecommendationCover, RecommendationActions } from '../components/recommendations/RecommendationCard.jsx'
 import '../styles/recommendations.css'
 import '../styles/recommendations-layout.css'
 import '../styles/recommendations-theme.css'
@@ -52,7 +55,7 @@ function SeriesWorkspace({ baseClient, source, scope, session, overlay, target }
     return () => monitor.dispose()
   }, [controller, data?.context])
   const body = <main ref={scrollRoot} className="series-page" aria-label="系列与关联详情">
-    <header className="series-heading"><button type="button" className="rec-button" onClick={back}>← {overlay ? '返回原页' : '返回番剧探索'}</button><span className="series-kicker">SERIES / 作品关联</span>
+    <header className="series-heading"><button type="button" className="rec-button" onClick={back}>← {overlay ? '返回原页' : '返回番剧探索'}</button>
       <h1>{data ? data.selected_seed.title_zh || data.selected_seed.title_jp : '系列与关联'}</h1>
       <p>从这部作品出发，了解故事前后与不同版本。</p></header>
     {state.status === 'loading' ? <p className="series-notice" role="status">正在读取系列资料与本人记录…</p>
@@ -78,33 +81,24 @@ function SeriesWorkspace({ baseClient, source, scope, session, overlay, target }
               <ul>{rows.map(row => <li className="series-row" key={`${row.bangumi_id}:${row.kind}`}><span className="series-relation">{row.relation_label}</span>
                 <div className="series-row-main"><h3>{row.title_zh || row.title_jp}</h3><p>{row.title_jp && row.title_jp !== row.title_zh ? `${row.title_jp} · ` : ''}Bangumi {row.bangumi_id}</p>
                   <p>{row.release_date || '发行日期未知'} · {row.release_format || '发行形式未知'}{row.origin === 'manual' ? ' · 人工核验' : ''}</p></div>
-                <div className="series-row-actions"><span className="series-own-status">{seriesStatus(row)}</span><button type="button" className="rec-button" onClick={() => controller.select(row.bangumi_id)}>查看详情 ↗</button>
-                  <SeriesWant row={row} operation={state.operations[row.bangumi_id]} onWant={() => controller.want(row.bangumi_id)} /></div></li>)}</ul></section> : null
+                <div className="series-row-actions"><span className="series-own-status">{seriesStatus(row)}</span><RecommendationActions item={{bangumiId:row.bangumi_id,title:row.title_zh||row.title_jp,watchStatus:row.watch_status,recordState:row.record_state}} onDetail={()=>controller.select(row.bangumi_id)} onWant={()=>controller.want(row.bangumi_id)} operation={state.operations[row.bangumi_id]} writeBlocked={row.record_state==='needs_review'}/></div></li>)}</ul></section> : null
           })}
           {data.truncated && <p className="series-notice">可见关联较多，本页展示前 200 条；这不是完整系列或观看清单。</p>}
           <footer className="series-footer">我的手账 / 番剧探索 / 系列与关联</footer></>}
     <BackToTop theme="memphis" isModalOpen={Boolean(state.detail)} scrollRootRef={scrollRoot} />
   </main>
-  return <div className={`memphis-rec-container series-shell${overlay ? ' series-shell--overlay' : ''}`}>{overlay ? <RecommendationDialog kind="series" title="系列与关联" onClose={back}>{body}</RecommendationDialog> : body}
+  return <RecommendationPlanProvider key={session+scope} client={client}><RecommendationCurationProvider client={client}><div className={`memphis-rec-container series-shell${overlay ? ' series-shell--overlay' : ''}`}>{overlay ? <RecommendationDialog kind="series" title="系列与关联" onClose={back}>{body}</RecommendationDialog> : body}
     {state.detail && <RecommendationDialog title={state.detail.item?.title || '关联作品详情'} onClose={controller.closeDetail}
       resourceOpen={resources && state.detail.status === 'ready'} onResourceClose={() => setResources(false)} resourceTriggerRef={resourceTrigger}
-      footer={state.detail.status === 'ready' ? <div className="series-detail-actions"><SeriesWant row={{ bangumi_id: state.detail.target, watch_status: state.detail.item.watchStatus, record_state: state.detail.item.recordState }}
-            operation={state.operations[state.detail.target]} onWant={() => controller.want(state.detail.target)} />
-            <button type="button" ref={resourceTrigger} className="rec-button" aria-expanded={resources} onClick={() => setResources(value => !value)}>🧲 寻找资源</button></div> : null}
+      footer={state.detail.status==='ready'?<RecommendationDetailActions item={state.detail.item} operation={state.operations[state.detail.target]} writeBlocked={state.detail.item.recordState==='needs_review'} onWant={()=>controller.want(state.detail.target)} onClose={controller.closeDetail} resourceOpen={resources} onResourceOpen={()=>setResources(true)} onResourceClose={()=>setResources(false)} resourceTriggerRef={resourceTrigger}/>:null}
       resourcePanel={state.detail.status === 'ready' ? <RecommendationResourcePanel item={state.detail.item} open={resources}
         sessionKey={`${session}:${source}:${state.detail.target}`} onClose={() => setResources(false)} /> : null}>
-      {state.detail.status === 'loading' ? <p role="status">正在读取作品详情…</p> : state.detail.status === 'error'
+      {state.detail.status === 'loading' ? <RecommendationDetailSkeleton/> : state.detail.status === 'error'
         ? <div role="alert"><p>{state.detail.message}</p><button type="button" className="rec-button" onClick={() => controller.select(state.detail.target)}>重试详情</button></div>
         : <div className="rec-detail-content"><RecommendationCover item={state.detail.item} priority /><div><p>{state.detail.item.originalTitle}</p>
           <p>{state.detail.item.season || '季度未知'} · {state.detail.item.type || '发行形式未知'}</p><p>本人状态：{seriesStatus({ watch_status: state.detail.item.watchStatus, record_state: state.detail.item.recordState })}</p>
           <h3>故事简介</h3><p>{state.detail.item.synopsis || '暂未收录简介。'}</p><p>{state.detail.item.tags.join(' · ')}</p>
           </div></div>}
     </RecommendationDialog>}
-  </div>
-}
-function SeriesWant({ row, operation, onWant }) {
-  const button = wantButtonState({ watchStatus: row.watch_status }, operation)
-  return <><button type="button" className="rec-button" disabled={button.disabled || row.record_state === 'needs_review' || button.confirm} onClick={onWant}>
-    {row.record_state === 'needs_review' || button.confirm ? '请先核对旧记录' : button.label}</button>
-    {operation?.error && <p className="rec-inline-error" role="alert">{operation.error.message} {button.confirm && '可返回个性化推荐的旧记录核对入口处理。'}</p>}</>
+  </div></RecommendationCurationProvider></RecommendationPlanProvider>
 }

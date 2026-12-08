@@ -103,7 +103,7 @@ export default function SimilarRecommendations({ client, sessionScope, cache, ad
     <div className="rec-page"><div className="rec-masthead">
       <nav className="rec-nav" aria-label="探索页面导航"><Link className="rec-back" to="/dashboard">← 返回我的手账</Link>
         <div className="rec-nav-tools">{creditsEntry}<button type="button" className="rec-text-button" onClick={openHidden}>已隐藏作品</button></div></nav>
-      <header className="rec-page-heading rec-explore-heading"><span className="rec-chapter-label">我的手账</span><h1>番剧探索</h1>{navigation}</header>
+      <header className="rec-page-heading rec-explore-heading"><h1>番剧探索</h1>{navigation}</header>
       <section className="rec-controls rec-seed-controls" aria-label="选择参照作品">
         <div className="rec-seed-selection"><strong>单番相似</strong>{seed ? <><span>参照：《{seed.title}》</span>
           <button type="button" className="rec-text-button" onClick={() => { setFinding(true); searchInput.current?.focus() }}>更换作品</button>

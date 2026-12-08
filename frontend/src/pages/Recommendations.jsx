@@ -1,3 +1,4 @@
+import RecommendationDetailSkeleton from '../components/recommendations/RecommendationDetailSkeleton.jsx'
 import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { clearScore } from '../utils/browseScore.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -102,7 +103,7 @@ function RecommendationWorkspace({ client, sessionScope, cache, adult, setAdult,
   useLayoutEffect(() => {
     if (!preferenceFocusPending.current || panel || state.status === 'loading') return
     preferenceFocusPending.current = false
-    // Closing rereads preferences, briefly disabling the original trigger. Restore
+    // A newer preference version can briefly disable the original trigger. Restore
     // after that read, but never steal focus from a subsequent user interaction.
     const previous = preferenceReturnFocus.current
     if (document.activeElement !== document.body && document.activeElement !== previous) return
@@ -230,17 +231,21 @@ function RecommendationWorkspace({ client, sessionScope, cache, adult, setAdult,
       node?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     }
   }
+  const openedPreferenceVersion=useRef(null)
   const openPreferences = () => {
     if (preferences && preferenceEditor.open(preferences)) {
+      openedPreferenceVersion.current=preferences.version
       preferenceReturnFocus.current = document.activeElement
       preferenceFocusPending.current = false
       setPanel({ kind: 'preferences', profile: state.profile })
     }
   }
   const closePanel = () => {
+    const preferenceVersion=preferenceEditor.editor.remotePreferences?.version ?? preferenceEditor.editor.preferences?.version
+    const preferenceChanged=preferenceVersion!==undefined && preferenceVersion!==openedPreferenceVersion.current
     if (panel?.kind === 'preferences' && !preferenceEditor.close()) return
     // Cancelling still performs no write; a conflict read may have learned a newer version.
-    if (panel?.kind === 'preferences') { preferenceFocusPending.current = true; reload() }
+    if (panel?.kind === 'preferences') { preferenceFocusPending.current = true; if(preferenceChanged)reload() }
     detailController.close()
     setPanel(null)
   }
@@ -279,7 +284,7 @@ function RecommendationWorkspace({ client, sessionScope, cache, adult, setAdult,
       <nav className="rec-nav" aria-label="推荐页面导航"><Link className="rec-back" to="/dashboard">← 返回我的手账</Link>
         <div className="rec-nav-tools"><button type="button" className="rec-text-button" onClick={openHidden}>已隐藏作品</button></div></nav>
       <header className="rec-page-heading rec-explore-heading">
-        <span className="rec-chapter-label">我的手账</span>
+
         <h1>番剧探索</h1>
         {navigation}
       </header>
@@ -368,7 +373,7 @@ function RecommendationWorkspace({ client, sessionScope, cache, adult, setAdult,
         onTag={preferenceEditor.setTag} onClear={preferenceEditor.clearDraft} onSave={preferenceEditor.save}
         onMinScore={preferenceEditor.setMinScore} onResetMinScore={preferenceEditor.resetMinScore} onRetryPreview={preferenceEditor.retryPreview}
         onReloadLatest={preferenceEditor.reloadLatest} onResolveConflict={preferenceEditor.resolveConflict} onClose={closePanel} />
-        : ['loading', 'refreshing', 'closed'].includes(detail.status) ? <p className="rec-muted" role="status">{detail.status === 'refreshing' ? '加入操作已确认，旧依据已作废，正在重新读取完整详情…' : '正在读取作品详情…'}</p>
+        : ['loading', 'refreshing', 'closed'].includes(detail.status) ? <RecommendationDetailSkeleton refreshing={detail.status==='refreshing'}/>
         : detail.status === 'error' ? <div role="alert"><p>{detail.message}</p><button type="button" className="rec-button"
           onClick={() => { if (detail.snapshotChanged) { closePanel(); reload() } else detailController.retry() }}>{detail.snapshotChanged ? '重新加载推荐' : '重试详情'}</button></div>
           : <div className="rec-detail-content"><RecommendationCover item={detail.item} priority />

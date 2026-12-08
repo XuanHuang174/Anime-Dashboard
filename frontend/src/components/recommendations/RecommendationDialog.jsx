@@ -5,7 +5,7 @@ import { lockDialogBody } from '../../utils/dialogBodyLock.js'
 
 // Native modal dialog supplies top-layer stacking, inert background and focus trap.
 export default function RecommendationDialog({ title, children, onClose, kind = 'detail', busy = false,
-  resourceOpen = false, resourcePanel, onResourceClose, resourceTriggerRef, headerActions, fallbackFocusRef, footer, closeOnBackdrop = kind !== 'identity' }) {
+  resourceOpen = false, resourcePanel, onResourceClose, resourceTriggerRef, headerActions, fallbackFocusRef, footer, closeOnBackdrop = kind !== 'identity', integratedHeader=false }) {
   const ref = useRef(null)
   const wasResourceOpen = useRef(false)
   const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches)
@@ -66,9 +66,9 @@ export default function RecommendationDialog({ title, children, onClose, kind = 
       if (event.target === ref.current && (event.clientX < rect.left || event.clientX > rect.right
         || event.clientY < rect.top || event.clientY > rect.bottom) && !busy && closeOnBackdrop) onClose()
     }}>
-    <header className="rec-dialog-header"><h2 id={titleId}>{title}</h2>
+    {integratedHeader?<h2 id={titleId} className="rec-integrated-title">{title}</h2>:<header className="rec-dialog-header"><h2 id={titleId}>{title}</h2>
       {headerActions}
-      <button type="button" className="rec-button rec-close" disabled={busy} data-initial-focus aria-label="关闭面板" onClick={onClose}>×</button></header>
+      <button type="button" className="rec-button rec-close" disabled={busy} data-initial-focus aria-label="关闭面板" onClick={onClose}>×</button></header>}
     {resourcePanel ? <div className="rec-dialog-workspace">
       <div className="rec-dialog-main" inert={resourceOpen && compact} aria-hidden={resourceOpen && compact}>
         <div className="rec-dialog-body">{children}</div>

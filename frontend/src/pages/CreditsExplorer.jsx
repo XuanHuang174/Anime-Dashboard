@@ -1,3 +1,7 @@
+import RecommendationPlanProvider from '../components/recommendations/RecommendationPlanProvider.jsx'
+import RecommendationCurationProvider from '../components/recommendations/RecommendationCurationProvider.jsx'
+import RecommendationDetailActions from '../components/recommendations/RecommendationDetailActions.jsx'
+import RecommendationDetailSkeleton from '../components/recommendations/RecommendationDetailSkeleton.jsx'
 import DisclosureSummary from '../components/DisclosureSummary.jsx'
 import { openCardDetail } from '../utils/recommendationCardInteraction.js'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -9,12 +13,11 @@ import { CREDIT_KINDS, CREDIT_DEFAULTS, creditsAvailable, creditsFailure, credit
   creditsNavigationState, validateCreditsCapabilities, creditsWatchLabel } from '../utils/recommendationCredits.js'
 import { createCreditsWorkspace } from '../utils/creditsWorkspace.js'
 import { notifyRecommendationChange } from '../utils/recommendationReload.js'
-import { wantButtonState } from '../utils/recommendationWant.js'
 import { watchRecommendationScope } from '../utils/recommendationScopeMonitor.js'
 import RecommendationDialog from '../components/recommendations/RecommendationDialog.jsx'
 import RecommendationResourcePanel from '../components/recommendations/RecommendationResourcePanel.jsx'
 import RecommendationContentScopeToggle from '../components/recommendations/RecommendationContentScopeToggle.jsx'
-import { RecommendationCover, RecommendationMeta } from '../components/recommendations/RecommendationCard.jsx'
+import { RecommendationCover, RecommendationMeta, RecommendationActions } from '../components/recommendations/RecommendationCard.jsx'
 import { CreditsIcon } from '../components/recommendations/CreditsEntry.jsx'
 import RecommendationModeNavigation from '../components/recommendations/RecommendationModeNavigation.jsx'
 import { validateExplorationCapabilities } from '../utils/recommendationExploration.js'
@@ -122,8 +125,9 @@ function Explorer({ client: base = defaultClient, overlay = false, session }) {
   }
   const body = <main ref={root} className="credits-page rec-page">
     <header className="rec-masthead credits-heading"><nav className="rec-nav"><button className="rec-button" onClick={back}>← {hasPrevious ? '返回上一页' : '返回番剧探索'}</button>
+      {overlay&&<button className="rec-button credits-close" aria-label="关闭人物与制作" onClick={back}>×</button>}
       {route?.person && <Link className="rec-button" to="/recommendations/credits" state={creditsNavigationState(location, scope)}>更换人物 / 公司</Link>}</nav>
-      <div className="rec-page-heading rec-explore-heading"><span className="rec-chapter-label">我的手账</span><h1>番剧探索</h1>
+      <div className="rec-page-heading rec-explore-heading"><h1>番剧探索</h1>
         <RecommendationModeNavigation current="credits" capabilities={capability.exploration} credits={capability.data} scope={scope} /></div>
       <p>循着熟悉的声音与制作，找到下一部想了解的作品。</p>
       <nav className="creator-profile-actions" aria-label="创作者工作区"><Link className="rec-button" to="/recommendations/credits" aria-current={!route?.follows?'page':undefined} state={creditsNavigationState(location,scope)}>人物与制作</Link><Link className="rec-button" to="/recommendations/credits/follows" aria-current={route?.follows?'page':undefined} state={creditsNavigationState(location,scope)}><i className="fa-solid fa-user-check" aria-hidden="true"/> 我的关注</Link></nav></header>
@@ -140,9 +144,9 @@ function Explorer({ client: base = defaultClient, overlay = false, session }) {
     <footer className="rec-footer">我的手账 / 番剧探索 / {route?.follows?'我的关注':'人物与制作'}</footer>
     <BackToTop theme="memphis" isModalOpen={detailOpen} scrollRootRef={root} />
   </main>
-  return <div className={`memphis-rec-container credits-shell${overlay ? ' credits-shell--overlay' : ''}`}>
-    {overlay ? <RecommendationDialog kind="credits" title="人物与制作" onClose={back}>{body}</RecommendationDialog> : body}
-  </div>
+  return <RecommendationPlanProvider key={session+scope} client={client}><RecommendationCurationProvider client={client}><div className={`memphis-rec-container credits-shell${overlay ? ' credits-shell--overlay' : ''}`}>
+    {overlay ? <RecommendationDialog kind="credits" title="人物与制作" integratedHeader onClose={back}>{body}</RecommendationDialog> : body}
+  </div></RecommendationCurationProvider></RecommendationPlanProvider>
 }
 function ScopeControl({ client, adult, onApply }) {
   const [draft, setDraft] = useState(adult)
@@ -281,8 +285,7 @@ function EntityWorks({ client, kind, person, scope, session, cache, onReady, adu
           {kind === 'voice_actor' && (row.evidence.characters.length > 3 || row.evidence.characters.some(c => c.source_episode_note)) && <details><DisclosureSummary>完整角色与出演备注</DisclosureSummary>{row.evidence.characters.map(c => <p key={c.character_id}>{c.name}{c.source_episode_note ? `：${c.source_episode_note}` : ''}</p>)}</details>}
           <p className="credits-caption">放送时期：{row.release_period || '未知'} · Bangumi {row.bangumi_id}</p>
           <p className="credits-own-status">本人状态：{creditsWatchLabel(row.watch_status)}</p>
-          <div className="credits-work-actions"><button className="rec-button rec-button--primary" disabled={blocked} onClick={() => controller.select(row.bangumi_id)}>查看详情 ↗</button>
-            <CreditsWant row={row} operation={state.operations[row.bangumi_id]} blocked={blocked} onWant={() => controller.want(row.bangumi_id)} /></div>
+          <RecommendationActions item={creditItem(row)} onDetail={()=>controller.select(row.bangumi_id)} onWant={()=>controller.want(row.bangumi_id)} operation={state.operations[row.bangumi_id]} writeBlocked={blocked}/>
         </div></article>)}</div></SeriesAnnotationsProvider>)}</div>
         {!data.results.length && <div className="credits-panel"><h3>当前条件没有可展示的作品</h3><p>可调整年份、类型、评分或隐藏已有记录选项；条件不会自动放宽。</p></div>}
         <div className="credits-pagination"><p role="status">已展示 {data.results.length} / {data.count} 部</p>
@@ -294,12 +297,10 @@ function EntityWorks({ client, kind, person, scope, session, cache, onReady, adu
     </RecommendationDialog>}
     {state.detail && <RecommendationDialog title={state.detail.item?.title || '参与作品详情'} onClose={controller.closeDetail}
       resourceOpen={resources && state.detail.status === 'ready'} onResourceClose={() => setResources(false)} resourceTriggerRef={resourceTrigger}
-      footer={state.detail.status === 'ready' ? <div className="credits-work-actions"><CreditsWant row={{ bangumi_id: state.detail.target, watch_status: state.detail.item.watchStatus }}
-            operation={state.operations[state.detail.target]} blocked={blocked} onWant={() => controller.want(state.detail.target)} />
-            <button ref={resourceTrigger} className="rec-button" aria-expanded={resources} onClick={() => setResources(v => !v)}>🧲 寻找资源</button></div> : null}
+      footer={state.detail.status==='ready'?<RecommendationDetailActions item={state.detail.item} operation={state.operations[state.detail.target]} writeBlocked={blocked} onWant={()=>controller.want(state.detail.target)} onClose={controller.closeDetail} resourceOpen={resources} onResourceOpen={()=>setResources(true)} onResourceClose={()=>setResources(false)} resourceTriggerRef={resourceTrigger}/>:null}
       resourcePanel={state.detail.status === 'ready' ? <RecommendationResourcePanel item={state.detail.item} open={resources}
         sessionKey={`${session}:${kind}:${person}:${state.detail.target}`} onClose={() => setResources(false)} /> : null}>
-      {state.detail.status === 'loading' ? <p role="status">正在读取作品详情与本人状态…</p> : state.detail.status === 'error'
+      {state.detail.status === 'loading' ? <RecommendationDetailSkeleton/> : state.detail.status === 'error'
         ? <div role="alert"><p>{state.detail.message}</p><button className="rec-button" onClick={() => controller.select(state.detail.target)}>重试详情</button></div>
         : <div className="rec-detail-content"><RecommendationCover item={state.detail.item} priority /><div><p>{state.detail.item.originalTitle}</p>
           <p>{state.detail.item.season || '季度未知'} · {state.detail.item.type || '发行形式未知'}</p><p>本人状态：{creditsWatchLabel(state.detail.item.watchStatus)}</p>
@@ -308,10 +309,4 @@ function EntityWorks({ client, kind, person, scope, session, cache, onReady, adu
           <CreditsSummary client={client} bangumiId={state.detail.item.bangumiId} />
           {state.stale && <p role="status">{state.message}</p>}</div></div>}
     </RecommendationDialog>}</>
-}
-function CreditsWant({ row, operation, blocked, onWant }) {
-  const button = wantButtonState({ watchStatus: row.watch_status }, operation)
-  return <><button className="rec-button" disabled={blocked || button.disabled || button.confirm} onClick={onWant}>
-    {button.confirm ? '请先核对旧记录' : button.label}</button>
-    {operation?.error && <p className="rec-inline-error" role="alert">{operation.error.message}</p>}</>
 }

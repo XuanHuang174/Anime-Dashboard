@@ -28,6 +28,7 @@ function check(context) {
   if (context && context !== `synthetic-series-${revision}`) throw { response: { status: 409, data: { code: 'series_snapshot_changed' } } }
 }
 const client = { contentScope: 'safe', forScope: () => client,
+  want: (target, signal) => client.seriesWant(1, target, undefined, signal),
   series: async (id, context, signal) => { calls.push(`read:${id}`); await wait(signal); check(context); return currentPage() },
   seriesRecord: async (id, signal) => { await wait(signal); return { contract_version: 'recommendations.series.record.v1', record_id: id, identity_state: 'linked', bangumi_id: 1, content_scope_context: scope } },
   seriesDetail: async (source, target, context, signal) => { await wait(signal); check(context); return seriesDetail(currentPage(), target) },

@@ -30,7 +30,9 @@ const profile = () => ({ contract_version: 'recommendations.3a.v1', eligible_sam
 const finish = async (route, options) => { try { await route.fulfill(options) } catch (error) { if (!route.request().failure()) throw error } }
 await context.route('**/*', async route => {
   const url = new URL(route.request().url()), method = route.request().method()
-  if (url.origin !== origin) { external.push(url.origin); return route.abort() }
+  // Edge can inject the host antivirus bridge. Block it too, but do not count
+  // host instrumentation as a request originating in the application fixture.
+  if (url.origin !== origin) { if(!url.hostname.endsWith('.kaspersky-labs.com'))external.push(url.origin); return route.abort() }
   if (!url.pathname.startsWith('/__9bqa__/')) return route.continue()
   const suffix = url.pathname.slice('/__9bqa__/recommendations/'.length)
   if (method !== 'GET') {
@@ -79,6 +81,12 @@ const selected = () => explicit().getByRole('checkbox', { checked: true }).count
 const isDisabled = locator => locator.evaluate(node => node.matches(':disabled'))
 try {
   await load(); await open()
+  const unchangedReads=reads.length
+  assert.equal(await page.getByRole('button',{name:'保存喜好',exact:true}).isDisabled(),true)
+  assert.deepEqual(await page.locator('.rec-preference-savebar .rec-dialog-actions>button').allTextContents(),['保存喜好','取消，不保存'])
+  await close();await page.waitForTimeout(250)
+  assert.equal(reads.length,unchangedReads,'closing unchanged preferences does not reload recommendations')
+  await open()
   const rects = await page.locator('.rec-preference-section').evaluateAll(nodes => nodes.map(node => {
     const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }
   }))
@@ -180,7 +188,7 @@ try {
   await page.getByText(/画像摘要暂不可用，重新读取后展示/).waitFor()
   await page.getByText('观察摘要暂不可用，请重新读取。', { exact: true }).waitFor()
   assert.equal(await observed().getByRole('button').count(), 0)
-  await close(); empty = false
+  await close(); empty = false; await load()
   check('missing summaries stay unavailable, not fabricated zeroes or unconfirmed suggestions')
 
   const noWrites = writes.length
@@ -209,7 +217,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 }); await open()
   const closeButton = page.getByRole('button', { name: '关闭面板', exact: true })
   await closeButton.focus(); await page.keyboard.press('Shift+Tab')
-  assert.equal(await page.getByRole('button', { name: '保存喜好', exact: true }).evaluate(node => node === document.activeElement), true)
+  assert.equal(await page.getByRole('button', { name: '取消，不保存', exact: true }).evaluate(node => node === document.activeElement), true)
   await page.keyboard.press('Tab'); assert.equal(await closeButton.evaluate(node => node === document.activeElement), true)
   const trustedRegion = page.getByRole('region', { name: '我的作品画像内容', exact: true })
   await trustedRegion.focus(); await trustedRegion.evaluate(node => { node.scrollTop = 0 })
@@ -227,7 +235,7 @@ try {
 
   await open(); holdProfile = true
   await page.keyboard.press('Escape'); await dialog().waitFor({ state: 'detached' })
-  await page.waitForFunction(() => document.querySelector('.rec-load-hero'))
+  assert.equal(await page.locator('.rec-load-hero').count(),0,'unchanged close keeps existing results')
   const back = page.getByRole('link', { name: '← 返回我的手账', exact: true })
   await back.focus()
   holdProfile = false; for (const done of profileResolvers.splice(0)) done()
@@ -239,7 +247,7 @@ try {
   assert.equal(await page.getByRole('button', { name: '调整明确喜好 →', exact: true }).evaluate(node => node === document.activeElement), true,
     await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 500)))
   assert.equal(writes.length, noWrites)
-  check('delayed close reread never steals new user focus; taste-note entry restores its own focus')
+  check('unchanged close retains results and user focus; taste-note entry restores its own focus')
   assert.deepEqual(errors, []); assert.deepEqual(external, [])
   report.result = 'passed'; report.synthetic_patches = writes.length; report.synthetic_reads = reads.length
 } catch (error) { report.result = 'failed'; report.failure = error.stack; throw error }

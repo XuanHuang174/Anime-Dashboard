@@ -1,3 +1,4 @@
+import RecommendationDetailSkeleton from './RecommendationDetailSkeleton.jsx'
 import { notifyRecommendationChange } from '../../utils/recommendationReload.js'
 import RecommendationDialog from './RecommendationDialog.jsx'
 import RecommendationDetailActions from './RecommendationDetailActions.jsx'
@@ -34,7 +35,7 @@ export default function ExplorationDialogs({ interactions, client, capabilities,
           <button type="button" className="rec-button" disabled={feedback.state.pending} onClick={feedback.controller.retry}>重试确认原操作</button></div>}
           <RecommendationHiddenWorks state={feedback.hiddenState} feedback={feedback.state} onPage={feedback.hidden.load}
           onUndo={feedback.controller.undo} onReload={() => { feedback.controller.clearErrors(); feedback.hidden.refresh() }} writeBusy={id => want.operations[id]?.status === 'adding'} />{toast}</>
-          : ['closed', 'loading', 'refreshing'].includes(detail.status) ? <p role="status">{detail.status === 'refreshing' ? '加入操作已确认，正在重新读取完整详情…' : '正在读取作品详情…'}</p>
+          : ['closed', 'loading', 'refreshing'].includes(detail.status) ? <RecommendationDetailSkeleton refreshing={detail.status==='refreshing'}/>
             : detail.status === 'error' ? <div role="alert"><p>{detail.message}</p><button type="button" className="rec-button" onClick={detail.snapshotChanged ? reload : detailController.retry}>{detail.snapshotChanged ? '重新探索' : '重试详情'}</button></div>
               : <div className="rec-detail-content"><RecommendationCover item={detail.item} priority /><div><p className="rec-original-title">{detail.item.originalTitle}</p>
                 <RecommendationMeta item={detail.item} /><h3>{detail.item.explorationQuery.intent === 'tags' ? '题材匹配依据' : '相似依据'}</h3><ExplorationEvidence item={detail.item} onReload={reload} />

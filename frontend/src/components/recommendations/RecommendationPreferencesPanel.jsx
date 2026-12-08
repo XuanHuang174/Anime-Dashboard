@@ -4,6 +4,7 @@ import { samplingPreferences } from '../../utils/recommendationSampling.js'
 export default function RecommendationPreferencesPanel({ editor, profile, onTag, onClear, onSave,
   onReloadLatest, onResolveConflict, onClose, onMinScore, onResetMinScore, onRetryPreview }) {
   const busy = ['saving', 'reloading'].includes(editor.status)
+  const unchanged=JSON.stringify([...editor.draftTags].sort())===JSON.stringify([...(editor.preferences?.tags||[])].sort()) && (editor.draftMinScore??null)===(samplingPreferences(editor.preferences||{})?.score??null)
   const blocked = busy || ['conflict', 'conflict_review', 'uncertain', 'saved_refresh_failed'].includes(editor.status)
   const trusted = profile?.extraction?.trusted_profile
   const common = profile?.extraction?.common_topics
@@ -100,8 +101,7 @@ export default function RecommendationPreferencesPanel({ editor, profile, onTag,
     </section>}
     </div>
     <div className="rec-preference-savebar"><p className="rec-preference-draft" role="status" aria-live="polite">草稿已选 <strong>{editor.draftTags.length}</strong> / {MAX_TASTE_TAGS}{sampling?.control.enabled && <> · 门槛 ≥ {editor.draftMinScore} 分</>} · 保存后生效</p>
-    <div className="rec-dialog-actions"><button type="button" className="rec-button" disabled={busy} onClick={onClose}>取消，不保存</button>
-      <button type="button" className="rec-button rec-button--primary" disabled={blocked} onClick={onSave}>{editor.status === 'saving' ? '正在保存…' : editor.status === 'error' ? '重试保存喜好' : '保存喜好'}</button></div>
+    <div className="rec-dialog-actions"><button type="button" className="rec-button rec-button--primary" disabled={blocked||unchanged} onClick={onSave}>{editor.status === 'saving' ? '正在保存…' : editor.status === 'error' ? '重试保存喜好' : '保存喜好'}</button><button type="button" className="rec-button" disabled={busy} onClick={onClose}>取消，不保存</button></div>
     </div>
     </footer>
   </div>

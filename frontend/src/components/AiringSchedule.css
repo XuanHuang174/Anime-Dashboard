@@ -162,3 +162,5 @@
   .watch-plans .plan-calendar-navigation button { flex:1; padding-inline:8px; }
 }
 @media(prefers-reduced-motion:reduce) { .airing-home-skeleton { animation:none; } }
+
+.airing-reference-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font-size:13px}.airing-reference-actions>.workspace-disclosure-trigger{font-size:13px;min-height:36px}.airing-reference-actions>a{font-size:13px;font-weight:800;min-height:36px;display:inline-flex;align-items:center}.airing-references article>p{margin:6px 0;line-height:1.7}.plan-calendar-navigation{margin-bottom:24px}

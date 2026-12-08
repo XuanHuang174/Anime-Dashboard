@@ -82,7 +82,7 @@ export default function TagRecommendations({ client, sessionScope, cache, adult,
     blocked={!!state.snapshotDirty} catalogRevision={state.data?.evidence_context.catalog_feature_version}><main ref={pageRef} className="memphis-rec-container">
     <a className="rec-skip-link" href="#tag-results">跳到题材探索结果</a><div className="rec-page"><div className="rec-masthead">
       <nav className="rec-nav" aria-label="探索页面导航"><Link className="rec-back" to="/dashboard">← 返回我的手账</Link><div className="rec-nav-tools">{creditsEntry}<button type="button" className="rec-text-button" onClick={openHidden}>已隐藏作品</button></div></nav>
-      <header className="rec-page-heading rec-explore-heading"><span className="rec-chapter-label">我的手账</span><h1>番剧探索</h1>{navigation}</header>
+      <header className="rec-page-heading rec-explore-heading"><h1>番剧探索</h1>{navigation}</header>
       <section className="rec-controls rec-seed-controls rec-tag-controls" aria-label="按标签找条件"><div className="rec-seed-selection"><strong>按标签找</strong><span>{applied ? `${applied.match === 'all' ? '同时满足全部' : '满足任一'} · ${applied.sort === 'score' ? 'Bangumi 评分优先' : '题材关联优先'}` : '选定题材组合，寻找这次想看的故事。'}</span></div>
         <button type="button" className="rec-button rec-button--primary" onClick={openEditor}>选择题材 / 调整条件</button></section>
       <div className="rec-control-summary"><div className="rec-active-filters" aria-label="当前生效条件"><div className="rec-filter-chips">

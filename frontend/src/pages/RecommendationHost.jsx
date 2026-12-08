@@ -76,7 +76,7 @@ export default function RecommendationHost({ client: baseClient, sessionScope, P
           ? <TagRecommendations key={path} {...shared} cache={cache} />
         : <main className="memphis-rec-container"><div className="rec-page"><div className="rec-masthead">
           <nav className="rec-nav"><Link className="rec-back" to="/dashboard">← 返回我的手账</Link></nav>
-          <header className="rec-page-heading rec-explore-heading"><span className="rec-chapter-label">我的手账</span><h1>番剧探索</h1>{navigation}</header>
+          <header className="rec-page-heading rec-explore-heading"><h1>番剧探索</h1>{navigation}</header>
           </div><section className="rec-empty" role="status"><h2>{mode === 'tags' ? '按标签找' : '单番相似'}</h2>
           <p>{capability.status === 'loading' ? '正在读取探索服务状态…' : capability.status === 'error' ? '探索服务状态读取失败。' : '此探索方式尚未开放，请稍后再来。'}</p>
           <Link className="rec-button" to="/recommendations">返回个性化推荐</Link>
