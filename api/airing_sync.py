@@ -8,6 +8,7 @@ import hmac
 from http.server import BaseHTTPRequestHandler
 import json
 import os
+from urllib.parse import urlsplit
 
 
 def authorized(headers):
@@ -48,9 +49,8 @@ class handler(BaseHTTPRequestHandler):
         if os.environ.get('AIRING_SYNC_ENABLED') != '1':
             return self.respond(200,{'action':'disabled'})
         try:
-            initialize()
             from recommendations.airing_sync_runtime import run_configured_tick
-            result = run_configured_tick()
+            result = run_configured_tick(initialize=initialize)
             status = 503 if result['action'] in ('retry','needs_review') or result.get('status') == 'needs_review' else 200
             self.respond(status,result)
         except Exception as exc:
@@ -63,6 +63,12 @@ class handler(BaseHTTPRequestHandler):
         if not authorized(self.headers):
             return self.respond(401,{'error':'unauthorized'})
         try:
+            if not urlsplit(self.path).query:
+                from recommendations.airing_sync_runtime import cached_status
+                result = cached_status()
+                return self.respond(200 if result['ready'] else 503, result)
+            if urlsplit(self.path).query != 'detail=1':
+                return self.respond(400, {'error':'invalid_query'})
             initialize()
             from recommendations.airing_models import AiringSyncState
             from recommendations.airing_sync import snapshot_summary

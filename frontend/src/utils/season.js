@@ -30,6 +30,14 @@ export function validateSeason(data, {session='anonymous',mine=''}={}) {
     if(new Set(rows.map(r=>r.bangumi_id)).size!==rows.length)fail()
     validateDiscovery({version:'public-discovery.v1',results:rows,next:null,previous:null,filters:{tags:[],types:[]}})
     if(rows.some(r=>(r.source_weekday!==null&&(!Number.isInteger(r.source_weekday)||r.source_weekday<1||r.source_weekday>7))||r.broadcast_time!==null||r.broadcast_time_zone!==null))fail()
+    if(data.airing!==undefined)for(const row of rows) {
+      const a=row.airing,e=a?.event
+      if(!['scheduled','stale','conflict','cancelled','unobserved','no_upcoming','weekday_only','missing'].includes(a?.status)||a.href!==`/discover/${row.bangumi_id}`)fail()
+      if(['scheduled','stale'].includes(a.status)) {
+        if(!Number.isSafeInteger(e?.episode)||e.episode<1||typeof e.start!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(e.start)||Number.isNaN(Date.parse(e.start))||typeof e.channel_name!=='string'||e.channel_name.length>100)fail()
+        if(a.status==='scheduled'&&data.airing.status!=='fresh')fail()
+      }else if(e!==null)fail()
+    }
   }
   if(![data.count,data.reference_count,data.page,data.pages].every(Number.isSafeInteger)||data.count<0||data.reference_count<0||data.page<1||data.page>data.pages
     ||typeof data.snapshot!=='string'||data.snapshot.length>4096||!Array.isArray(data.days)||data.days.length!==7
@@ -42,7 +50,23 @@ export function validateSeason(data, {session='anonymous',mine=''}={}) {
     ||data.calendar.available_for_selection&&data.calendar.status!=='fresh'
     ||data.options.view==='week'&&!data.calendar.available_for_selection&&data.results.length>0
     ||!Array.isArray(data.filters?.tags)||!data.filters.tags.every(t=>typeof t==='string'))fail()
+  if(data.airing!==undefined&&(!['fresh','stale','missing'].includes(data.airing.status)||data.airing.timezone!=='Asia/Shanghai'||data.airing.max_age_hours!==24
+    ||!Number.isSafeInteger(data.airing.revision)||data.airing.revision<0||data.airing.status!=='missing'&&(!data.airing.observed_at||Number.isNaN(Date.parse(data.airing.observed_at)))))fail()
   return data
+}
+const scheduleFormatter=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+export function seasonAiringSummary(item,source,now=Date.now()) {
+  const a=item.airing,e=a?.event
+  const fallback=item.source_weekday?`来源${WEEKDAYS[item.source_weekday-1]} · 分集时刻待确认`:'暂未收录分集排程'
+  if(!a)return {label:fallback,detail:'',stale:false}
+  if(e) {
+    const stale=a.status==='stale'||source?.status!=='fresh'||now-Date.parse(source.observed_at)>24*3600000
+    const prefix=stale?'上次排程参考':Date.parse(e.start)>now?'下集':'已公布排程'
+    return {label:`${prefix} 第 ${e.episode} 集 · ${scheduleFormatter.format(new Date(e.start))}`,
+      detail:`日本电视排程 · 北京时间 · ${e.channel_name}`,stale,href:a.href}
+  }
+  const labels={conflict:'排程存在冲突，待核对',cancelled:'来源已撤销排程，查看调整',unobserved:'本次来源未再收录，待核对',no_upcoming:'近期暂无已公布的新集排程',weekday_only:fallback,missing:fallback}
+  return {label:labels[a.status]||fallback,detail:'',stale:['conflict','cancelled','unobserved'].includes(a.status),href:['conflict','cancelled','unobserved','no_upcoming'].includes(a.status)?a.href:null}
 }
 export function observedTime(value) {
   const at=value&&new Date(value)

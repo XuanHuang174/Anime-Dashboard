@@ -5,6 +5,7 @@ import re
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 MAX_ARTIFACT = 64 * 1024 * 1024
 
@@ -50,3 +51,32 @@ class ArtifactStore:
 
     def get_json(self, ref):
         return json.loads(self.get(ref))
+
+    def read_control(self, key):
+        try:
+            result = self.client.get_object(Bucket=self.bucket, Key=self.checked_key(key))
+        except ClientError as exc:
+            if exc.response['Error']['Code'] in ('NoSuchKey', '404'):
+                return None, None
+            raise
+        body = result['Body']
+        try:
+            raw = body.read(16385)
+        finally:
+            body.close()
+        if len(raw) > 16384:
+            raise ValueError('Wake-up hint exceeds bound')
+        return raw, result['ETag']
+
+    def write_control(self, key, value, etag):
+        raw = json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
+        if len(raw) > 16384:
+            raise ValueError('Wake-up hint exceeds bound')
+        try:
+            result = self.client.put_object(Bucket=self.bucket, Key=self.checked_key(key), Body=raw,
+                ContentType='application/json', **({'IfMatch':etag} if etag else {'IfNoneMatch':'*'}))
+        except ClientError as exc:
+            if exc.response['Error']['Code'] in ('PreconditionFailed', 'ConditionalRequestConflict', '412', '409'):
+                return None
+            raise
+        return result['ETag']

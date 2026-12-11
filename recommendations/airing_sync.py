@@ -1,7 +1,8 @@
 """Fenced, resumable F1 synchronization. No mail, catalog edits or private plans.
 
-Every invocation does ONE bounded phase. A 15-minute heartbeat resumes work;
-new observations are due only at 08:17 / 20:17 Asia/Shanghai. Raw request
+Production invocations drain bounded phases within one shared deadline. A
+four-hour heartbeat resumes work; new observations are due at 08:17 / 20:17.
+Raw request
 checkpoints survive a function timeout, so resuming never re-fetches a successful
 request. A paused review condition requires an explicit operator reset.
 """
@@ -26,6 +27,7 @@ from .management.commands.publish_airing_schedule import catalog_rows
 from .management.commands.refresh_catalog_archive import target_id
 from .quality_readonly import readonly_snapshot
 from .season_calendar import source_state
+from .airing_sync_gate import latest_slot
 
 SHANGHAI = ZoneInfo('Asia/Shanghai')
 TOKYO = ZoneInfo('Asia/Tokyo')
@@ -43,13 +45,6 @@ class LeaseLost(Exception):
 
 class NeedsReview(ValueError):
     pass
-
-
-def latest_slot(now):
-    local = now.astimezone(SHANGHAI)
-    candidates = [local.replace(hour=h,minute=17,second=0,microsecond=0) for h in (8,20)]
-    return max([value for value in candidates if value <= local] +
-               [(local-timedelta(days=1)).replace(hour=20,minute=17,second=0,microsecond=0)])
 
 
 def collection_window(now):
@@ -113,7 +108,8 @@ def snapshot_summary(state):
         'last_attempt_at':state.last_attempt_at.isoformat() if state.last_attempt_at else None,
         'last_success_at':state.last_success_at.isoformat() if state.last_success_at else None,
         'observed_at':state.last_observed_at.isoformat() if state.last_observed_at else None,
-        'retry_at':state.retry_at.isoformat() if state.retry_at else None,'error_code':state.error_code}
+        'retry_at':state.retry_at.isoformat() if state.retry_at else None,'error_code':state.error_code,
+        'last_slot':state.last_slot.isoformat() if state.last_slot else None}
 
 
 class Synchronizer:
@@ -125,6 +121,13 @@ class Synchronizer:
         self.store, self.budget, self.client_factory = store, budget, client_factory
         self.channels = channels
         self.token = uuid4().hex
+        self.deadline = None
+
+    def phase_deadline(self):
+        deadline = min(time.monotonic()+self.budget, self.deadline or float('inf'))
+        if deadline-time.monotonic() < 65:
+            raise YieldPhase()
+        return deadline
 
     def checkpoint(self):
         self.job['phase_attempts'] = 0
@@ -170,7 +173,7 @@ class Synchronizer:
         previous = validate_bundle(previous) if previous else None
         if not baseline_usable(previous,self.job['window'],now):
             previous = None
-        client = self.client_factory(self.job,self.store,self.checkpoint,time.monotonic()+self.budget)
+        client = self.client_factory(self.job,self.store,self.checkpoint,self.phase_deadline())
         try:
             bundle = collect(*map(stamp,self.job['window']),previous=previous,observed_at=now,client=client)
         finally:
@@ -180,9 +183,9 @@ class Synchronizer:
         self.checkpoint()
 
     def prepare(self):
-        deadline = time.monotonic()+self.budget
+        deadline = self.phase_deadline()
         bundle = validate_bundle(self.store.get_json(self.job['bundle']))
-        with readonly_snapshot(timeout_ms=120000):
+        with readonly_snapshot(timeout_ms=min(120000, int((deadline-time.monotonic())*1000))):
             rows = catalog_rows(deadline=deadline)
             weekdays = source_state(timezone.now())['entries']
             current = AiringState.objects.select_related('current').filter(pk=1).first()
@@ -201,14 +204,15 @@ class Synchronizer:
         self.checkpoint()
 
     def publish(self):
-        deadline = time.monotonic()+self.budget
+        deadline = self.phase_deadline()
         plan = self.store.get_json(self.job['plan'])
         if plan['fingerprint'] != digest({k:v for k,v in plan.items() if k!='fingerprint'}) or plan['target'] != target_id():
             raise NeedsReview('plan_integrity_failed')
         with transaction.atomic():
             if connection.vendor == 'postgresql':
                 with connection.cursor() as cursor:
-                    cursor.execute("SET LOCAL statement_timeout = '120000ms'")
+                    timeout = min(120000, max(1000, int((deadline-time.monotonic())*1000)))
+                    cursor.execute(f"SET LOCAL statement_timeout = '{timeout}ms'")
                     cursor.execute("SET LOCAL lock_timeout = '3000ms'")
             state = AiringSyncState.objects.select_for_update().get(pk=1)
             if state.lease != self.token or state.lease_until <= timezone.now():
@@ -235,7 +239,7 @@ class Synchronizer:
 
     def reconcile(self):
         from anime.airing_calendar import Subscription, sync_owner
-        deadline = time.monotonic()+self.budget
+        deadline = self.phase_deadline()
         owners = list(Subscription.objects.filter(state__in=('active','paused'),user__is_active=True,
             user_id__gt=self.job['cursor']).order_by('user_id').values_list('user_id',flat=True)[:25])
         for owner in owners:
@@ -258,17 +262,26 @@ class Synchronizer:
             state.checkpoint, state.status, state.error_code = {}, 'success', ''
             state.save()
 
-    def tick(self):
+    def tick(self, *, drain=False, invocation_budget=220):
         started = time.monotonic()
+        if not 70 <= invocation_budget <= 220:
+            raise ValueError('Invocation budget must leave room for R2 and cleanup')
+        self.deadline = started+invocation_budget if drain else None
         self.job = self.claim(timezone.now())
         if self.job is None:
             result = snapshot_summary(AiringSyncState.objects.get(pk=1))
             return {**result,'action':'skipped','duration_seconds':round(time.monotonic()-started,3)}
         action = 'progress'
         try:
-            if self.job['phase'] in ('collect','prepare','publish') and timezone.now()-stamp(self.job['observed_at']) > timedelta(hours=20):
-                raise NeedsReview('observation_expired')
-            getattr(self,self.job['phase'])()
+            while True:
+                if self.job['phase'] in ('collect','prepare','publish') and timezone.now()-stamp(self.job['observed_at']) > timedelta(hours=20):
+                    raise NeedsReview('observation_expired')
+                getattr(self,self.job['phase'])()
+                if not drain or self.job['phase'] == 'done':
+                    break
+                if time.monotonic()+65 >= self.deadline:
+                    action = 'checkpointed'
+                    break
         except YieldPhase:
             action = 'checkpointed'
         except LeaseLost:

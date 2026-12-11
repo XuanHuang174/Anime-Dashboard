@@ -10,7 +10,7 @@ from recommendations.quality_readonly import readonly_snapshot
 
 
 class Command(BaseCommand):
-    help = 'Read-only worker status/target; --execute runs one configured phase. --reset restarts a reviewed job.'
+    help = 'Read-only worker status/target; --execute drains bounded phases. --reset restarts a reviewed job.'
 
     def add_arguments(self,parser):
         parser.add_argument('--execute',action='store_true')
@@ -38,7 +38,7 @@ class Command(BaseCommand):
                         # Source snapshots and successful baseline remain intact.
                         state.checkpoint, state.retry_at, state.status, state.error_code = {}, None, 'idle', ''
                         state.save()
-                result = run_configured_tick()
+                result = run_configured_tick(force=options['reset'])
             self.stdout.write(json.dumps(result,ensure_ascii=False))
             if result.get('action') in ('retry','needs_review'):
                 raise CommandError('Airing job retained its previous publication; inspect the safe status above.')

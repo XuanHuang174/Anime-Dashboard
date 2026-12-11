@@ -20,6 +20,9 @@ from .season_calendar import source_state,SOURCE
 from .season_models import SeasonCalendarState
 from .taxonomy import AVAILABLE_TAGS
 from .resolution import resolved_records
+from .airing_schedule import read_schedule
+from .airing_models import AiringState
+from .season_airing import card_schedules
 
 VERSION='public-season.c2.v1'
 SALT='public-season.c2.snapshot'
@@ -97,6 +100,7 @@ class SeasonView(APIView):
         week_start=today-timedelta(days=today.weekday());week_end=week_start+timedelta(days=6)
         with readonly_snapshot():
             source=source_state(now)
+            airing=read_schedule(now=now,within_snapshot=True)
             assignment={r['bangumi_id']:r['weekday'] for r in source['entries']}
             query=qualify(public_catalog(),opts)
             calendar_rows=[];references=[]
@@ -127,7 +131,8 @@ class SeasonView(APIView):
             identity_opts={k:v for k,v in opts.items() if k!='page'}
             revision=digest([identity_opts,today.isoformat(),source['snapshot'],source['status'],source['revision'],
                 [summarize(r) for r in rows],[summarize(r) for r in references],counts,
-                [request.user.pk,sorted(membership.items())] if self.private else None])
+                [request.user.pk,sorted(membership.items())] if self.private else None,
+                airing['revision'],airing['status']])
             token=request.query_params.get('snapshot')
             if opts['page']>1 and not token:raise ValidationError('翻页需要当前浏览凭据。')
             if token:
@@ -140,16 +145,21 @@ class SeasonView(APIView):
             if opts['page']>pages:raise ValidationError('该页已经不存在，请返回第一页。')
             selected=rows[(opts['page']-1)*LIMIT:opts['page']*LIMIT]
             reference_preview=references[:6]
+            schedules=card_schedules(airing,{r.bangumi_id for r in [*selected,*reference_preview]},
+                                    assignment if is_current else {},now)
             def item(row):
                 value=summarize(row)
                 value['source_weekday']=assignment.get(row.bangumi_id) if is_current else None
                 value['broadcast_time']=None;value['broadcast_time_zone']=None
+                value['airing']=schedules[row.bangumi_id]
                 return value
             results=[item(row) for row in selected]
             extra=[item(row) for row in reference_preview]
         if not current([*selected,*reference_preview]) or (SeasonCalendarState.objects.filter(pk=1).values_list('revision',flat=True).first() or 0)!=source['revision']:
             raise SeasonChanged()
         if self.private and private_membership(request.user,private_ids)!=membership:raise SeasonChanged()
+        if (AiringState.objects.filter(pk=1).values_list('revision',flat=True).first() or 0)!=airing['revision']:
+            raise SeasonChanged()
         return Response({'version':VERSION,'options':opts,'results':results,'count':total,'page':opts['page'],'pages':pages,
             **({'owner_id':request.user.pk,'journal_scope':scope} if self.private else {}),
             'page_size':LIMIT,'snapshot':token,'reference_results':extra,'reference_count':len(references),
@@ -158,6 +168,8 @@ class SeasonView(APIView):
             'calendar':{'status':source['status'],'observed_at':source['observed_at'],'source_url':SOURCE,
                 'available_for_selection':is_current and source['status']=='fresh','precise_times':False,
                 'scope':'current_source_weekdays','max_age_hours':72},
+            'airing':{'status':airing['status'],'revision':airing['revision'],
+                'observed_at':airing.get('observed_at'),'timezone':'Asia/Shanghai','max_age_hours':24},
             'filters':{'tags':AVAILABLE_TAGS,'types':TYPES},
             'coverage':{'region':'日本','default_types':['TV','WEB'],'complete_season_claimed':False,'minimum_votes':0}})
 

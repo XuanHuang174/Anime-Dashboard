@@ -10,21 +10,22 @@ import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import Broadcast from './Broadcast.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
-import { adjacentSeason,currentSeason,observedTime,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS,JOURNAL_SCOPES } from '../utils/season.js'
+import { adjacentSeason,currentSeason,observedTime,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS,JOURNAL_SCOPES,seasonAiringSummary } from '../utils/season.js'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import '../styles/discovery.css'
 import '../styles/discovery-b2.css'
 import '../styles/season.css'
 
-function SeasonCard({item,origin,reference=false}) {
+function SeasonCard({item,origin,source,now,reference=false}) {
   const linkState={discoveryReturn:origin}
+  const schedule=seasonAiringSummary(item,source,now)
   return <article className={`season-card${reference?' is-reference':''}`} data-work-id={item.bangumi_id}>
     <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料`}><DiscoveryPoster item={item}/></Link>
     <div className="season-card-copy"><span className="season-card-period">{item.release||item.season||'开播日期待补'} · {item.type||'类型待补'}</span>
       <h3><Link to={item.href} state={linkState}>{item.title}</Link></h3>
       <p className="season-card-tags">{item.tags.slice(0,3).join(' / ')||'题材待补充'}</p>
-      {item.source_weekday && <p className="season-card-weekday">来源{WEEKDAYS[item.source_weekday-1]} · 时刻待确认</p>}
+      <div className={`season-card-weekday${schedule.stale?' is-stale':''}`}><p>{schedule.label}</p>{schedule.detail&&<small>{schedule.detail}</small>}{schedule.href&&<Link to={schedule.href} state={linkState}>查看放送 ↗</Link>}</div>
       <DiscoveryRating item={item}/>
       <div className="season-card-actions"><Link to={item.href} state={linkState}>查看资料 ↗</Link><DiscoveryJournalAction item={item} secondary compact/></div>
     </div>
@@ -44,8 +45,15 @@ function SeasonWorkspace({session,authenticated}) {
   const root=useRef(null),target=useRef(null),pending=useRef(null),restoring=useRef(false),keyboard=useRef(false)
   const [filtersOpen,setFiltersOpen]=useState(false)
   const [attempt,retry]=useState(0),[resource,setResource]=useState({status:'loading',query:location.search})
+  const [now,setNow]=useState(Date.now)
   const state=mine&&!authenticated?{status:'login'}:resource.query===location.search?resource:{status:'loading'}
   const data=state.data,ready=state.status==='ready',selection=data?.options||opts
+  useEffect(()=>{
+    // Refresh labels as time passes without polling the database.
+    const refresh=()=>setNow(Date.now()),timer=setInterval(refresh,60000)
+    document.addEventListener('visibilitychange',refresh)
+    return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+  },[])
   useEffect(()=>{
     if(mine&&!authenticated){setResource({status:'login',query:location.search});return}
     const controller=new AbortController()
@@ -138,11 +146,12 @@ function SeasonWorkspace({session,authenticated}) {
     {state.status==='error'&&<DiscoveryFailure error={state.error} retry={reload} reset={reset}/>}
     {state.status==='login'&&<div className="season-empty"><h3>登录后，翻翻自己的这一季。</h3><p>登录会返回当前季度与浏览条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览全部作品</button></div>}
     {ready&&<>
-      <div className={`season-source is-${data.calendar.status}`}><strong>来源星期表</strong><span>最近核对：{observedTime(data.calendar.observed_at)}{data.calendar.observed_at?'（北京时间）':''}</span><a href={data.calendar.source_url} target="_blank" rel="noopener noreferrer">查看来源 ↗</a><WorkspaceDisclosure label="来源说明"><p>{data.calendar.status==='missing'?'星期来源尚未接入，本季目录仍可浏览。':data.calendar.status==='stale'?'上次资料已保留，但来源较旧，暂不列作本周参考。':'仅提供来源放送星期，具体时刻待确认；不代表国内平台上线或本集已经更新。'}</p></WorkspaceDisclosure></div>
+      <div className={`season-source is-${data.calendar.status}`}><strong>来源星期表</strong><span>最近核对：{observedTime(data.calendar.observed_at)}{data.calendar.observed_at?'（北京时间）':''}</span><a href={data.calendar.source_url} target="_blank" rel="noopener noreferrer">查看来源 ↗</a><WorkspaceDisclosure label="来源说明"><p>{data.calendar.status==='missing'?'星期来源尚未接入，本季目录仍可浏览。':data.calendar.status==='stale'?'上次资料已保留，但来源较旧，暂不列作本周参考。':'来源星期仅作参考；卡片中的分集时刻另取自已核对的日本电视排程，不代表国内平台上线或本集已经更新。'}</p></WorkspaceDisclosure></div>
+      {data.airing&&<div className={`season-source is-${data.airing.status==='fresh'&&now-Date.parse(data.airing.observed_at)<=24*3600000?'fresh':'stale'}`}><strong>分集排程</strong><span>最近核对：{observedTime(data.airing.observed_at)}{data.airing.observed_at?'（北京时间）':''}</span><span>{data.airing.status==='missing'?'暂未取得来源':data.airing.status==='stale'||now-Date.parse(data.airing.observed_at)>24*3600000?'来源较旧，仅供参考':'已核对来源 · 北京时间'}</span><Link to="/season?view=week">完整放送日程 ↗</Link></div>}
       {opts.view==='week'&&!data.calendar.available_for_selection&&<div className="season-empty" role="status"><h3>这一季暂没有可用的本周参考表。</h3><p>当前星期表不能用于还原往季或确认下季排期。</p><button type="button" onClick={()=>update({...currentSeason(),view:'week'})}>查看当季星期表</button></div>}
-      {data.results.length>0?<DiscoveryJournalProvider items={data.results}><div className={`season-grid${opts.view==='week'?' is-week':''}`}>{data.results.map(item=><SeasonCard item={item} origin={origin} key={item.bangumi_id}/>)}</div></DiscoveryJournalProvider>:opts.view==='season'||data.calendar.available_for_selection?<div className="season-empty" role="status"><h3>这一页暂没有匹配作品。</h3><p>{opts.view==='week'?'这个星期暂无符合条件的来源记录，不代表当天一定没有放送。':'可以调整题材或作品类型，也可以去完整目录继续查找。'}</p><Link to="/discover?scope=all">翻翻全部已收录 ↗</Link></div>:null}
+      {data.results.length>0?<DiscoveryJournalProvider items={data.results}><div className={`season-grid${opts.view==='week'?' is-week':''}`}>{data.results.map(item=><SeasonCard item={item} origin={origin} source={data.airing} now={now} key={item.bangumi_id}/>)}</div></DiscoveryJournalProvider>:opts.view==='season'||data.calendar.available_for_selection?<div className="season-empty" role="status"><h3>这一页暂没有匹配作品。</h3><p>{opts.view==='week'?'这个星期暂无符合条件的来源记录，不代表当天一定没有放送。':'可以调整题材或作品类型，也可以去完整目录继续查找。'}</p><Link to="/discover?scope=all">翻翻全部已收录 ↗</Link></div>:null}
       <div className="season-pagination"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></div>
-      {opts.view==='season'&&data.reference_count>0&&<section className="season-reference" aria-labelledby="season-reference-title"><div className="season-reference-heading"><h2 id="season-reference-title">跨季放送参考</h2><button type="button" onClick={()=>changeView('week')}>去星期表继续翻 ↗</button></div><p>首播早于所选季度，近期来源星期表仍有收录；尚未据此确认续播或更新集数。这里预览 {data.reference_results.length} / {data.reference_count} 部。</p><DiscoveryJournalProvider items={data.reference_results}><div className="season-grid">{data.reference_results.map(item=><SeasonCard key={item.bangumi_id} item={item} origin={origin} reference/>)}</div></DiscoveryJournalProvider></section>}
+      {opts.view==='season'&&data.reference_count>0&&<section className="season-reference" aria-labelledby="season-reference-title"><div className="season-reference-heading"><h2 id="season-reference-title">跨季放送参考</h2><button type="button" onClick={()=>changeView('week')}>去星期表继续翻 ↗</button></div><p>首播早于所选季度，近期来源星期表仍有收录；具体分集以卡片中的已公布排程为准。这里预览 {data.reference_results.length} / {data.reference_count} 部。</p><DiscoveryJournalProvider items={data.reference_results}><div className="season-grid">{data.reference_results.map(item=><SeasonCard key={item.bangumi_id} item={item} origin={origin} source={data.airing} now={now} reference/>)}</div></DiscoveryJournalProvider></section>}
     </>}
     </section>
     <BackToTop theme="memphis"/>
