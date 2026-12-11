@@ -136,6 +136,14 @@ class AdapterTests(SimpleTestCase):
         source=collect(*map(stamp,previous['window']),client=client,previous=previous,observed_at=NOW+timedelta(hours=1))
         self.assertIn('LastUpdate',client.params);self.assertEqual(len(source['programmes']),1)
         self.assertEqual(source['programmes'][0]['revision'],2);self.assertEqual(source['parent'],previous['id'])
+        # Persisted bundles and serverless jobs can encode the same window with
+        # different offsets. Compare instants, not their ISO string spelling.
+        from zoneinfo import ZoneInfo
+        japanese=copy.deepcopy(previous)
+        japanese['window']=[stamp(v).astimezone(ZoneInfo('Asia/Tokyo')).isoformat() for v in previous['window']]
+        japanese=rehash(japanese)
+        equivalent=collect(*map(stamp,japanese['window']),client=client,previous=japanese,observed_at=NOW+timedelta(hours=1))
+        self.assertEqual(equivalent['mode'],'delta');self.assertEqual(equivalent['parent'],japanese['id'])
         with self.assertRaises(ValueError):collect(*map(stamp,previous['window']),client=client,previous=previous,observed_at=NOW+timedelta(days=3))
         changed['Revision']='0'
         with self.assertRaises(ValueError):collect(*map(stamp,previous['window']),client=client,previous=previous,observed_at=NOW+timedelta(hours=1))

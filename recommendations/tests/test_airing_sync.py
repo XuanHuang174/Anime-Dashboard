@@ -58,6 +58,13 @@ class PolicyTests(SimpleTestCase):
         self.assertFalse(baseline_usable(source,source['window'],NOW+timedelta(days=3)))
         self.assertFalse(baseline_usable(source,collection_window(NOW),NOW+timedelta(hours=1)))
 
+    def test_equivalent_timezone_windows_keep_incremental_baseline(self):
+        from zoneinfo import ZoneInfo
+        from recommendations.airing_sources import stamp
+        source = bundle()
+        japanese = [stamp(v).astimezone(ZoneInfo('Asia/Tokyo')).isoformat() for v in source['window']]
+        self.assertTrue(baseline_usable(source,japanese,NOW+timedelta(hours=12)))
+
     def test_publication_rejects_channel_identity_and_large_gaps(self):
         schedule = build()
         check_automatic_publication(None,schedule)

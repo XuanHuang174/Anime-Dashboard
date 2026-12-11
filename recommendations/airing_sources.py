@@ -176,7 +176,7 @@ def collect(start, end, *, client=None, previous=None, observed_at=None):
     raw_rows = []
     if previous:
         validate_bundle(previous)
-        if previous['window'] != [start.isoformat(), end.isoformat()]:
+        if list(map(stamp,previous['window'])) != [start.astimezone(UTC),end.astimezone(UTC)]:
             raise ValueError('Incremental collection requires the same window; use a full refresh when rolling it')
         since = stamp(previous['observed_at'])
         if not timedelta(0) < observed_at-since <= timedelta(days=2):

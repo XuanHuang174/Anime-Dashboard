@@ -59,7 +59,7 @@ def collection_window(now):
 
 
 def baseline_usable(previous, window, now):
-    return bool(previous and previous['window'] == window and
+    return bool(previous and list(map(stamp,previous['window'])) == list(map(stamp,window)) and
                 timedelta(0) < now-stamp(previous['observed_at']) <= timedelta(days=2))
 
 
