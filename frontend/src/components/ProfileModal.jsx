@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/api.js'
 import PushNotificationDialog from './PushNotificationDialog.jsx'
+import PushNotificationSwitch from './PushNotificationSwitch.jsx'
 import { clearTokens } from '../auth/tokenStorage.js'
 import { getImageFileError, IMAGE_FILE_ACCEPT } from '../utils/imageUpload.js'
 
@@ -364,22 +365,7 @@ function ProfileModal({ isOpen, profile, onClose, onSaved, showToast }) {
                     每晚 8 点汇总提醒今天更新的“在看”新番
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isPushEnabled}
-                  aria-label="新番推送通知"
-                  disabled={isBusy}
-                  onClick={() => {
-                    setPushError('')
-                    setPendingPushState(!isPushEnabled)
-                  }}
-                  className={`relative h-9 w-16 shrink-0 border-[3px] border-black shadow-[4px_4px_0_#111] transition-none disabled:cursor-wait disabled:opacity-50 ${isPushEnabled ? 'bg-[#4ecdc4]' : 'bg-zinc-300'}`}
-                >
-                  <span className={`absolute top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center border-2 border-black bg-white text-[10px] transition-transform ${isPushEnabled ? 'translate-x-[33px]' : 'translate-x-1'}`}>
-                    <i className={`fa-solid ${isPushEnabled ? 'fa-bell' : 'fa-bell-slash'}`} />
-                  </span>
-                </button>
+                <PushNotificationSwitch enabled={isPushEnabled} disabled={isBusy} onClick={()=>{setPushError('');setPendingPushState(!isPushEnabled)}}/>
               </div>
               {pushError && (
                 <p role="alert" className="mt-3 border-2 border-black bg-[#ff6b6b] px-3 py-2 text-xs font-black">
