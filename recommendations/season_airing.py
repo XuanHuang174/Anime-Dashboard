@@ -35,5 +35,6 @@ def card_schedules(source, identities, weekdays, now):
             event = {key:chosen[key] for key in ('episode','start','channel_name')}
         else:
             status = ('no_upcoming' if rows else 'weekday_only' if identity in weekdays else 'missing')
-        result[identity] = {'status':status, 'event':event, 'href':f'/discover/{identity}'}
+        result[identity] = {'status':status, 'event':event, 'href':f'/discover/{identity}',
+                            'revision_pending':any(r.get('revision_pending',False) for r in rows)}
     return result

@@ -66,7 +66,7 @@ export function seasonAiringSummary(item,source,now=Date.now()) {
       detail:`日本电视排程 · 北京时间 · ${e.channel_name}`,stale,href:a.href}
   }
   const labels={conflict:'排程存在冲突，待核对',cancelled:'来源已撤销排程，查看调整',unobserved:'本次来源未再收录，待核对',no_upcoming:'近期暂无已公布的新集排程',weekday_only:fallback,missing:fallback}
-  return {label:labels[a.status]||fallback,detail:'',stale:['conflict','cancelled','unobserved'].includes(a.status),href:['conflict','cancelled','unobserved','no_upcoming'].includes(a.status)?a.href:null}
+  return {label:a.status==='conflict'&&a.revision_pending?'来源修订待核对':labels[a.status]||fallback,detail:'',stale:['conflict','cancelled','unobserved'].includes(a.status),href:['conflict','cancelled','unobserved','no_upcoming'].includes(a.status)?a.href:null}
 }
 export function observedTime(value) {
   const at=value&&new Date(value)

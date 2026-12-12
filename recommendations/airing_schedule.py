@@ -234,6 +234,63 @@ def build_schedule(bundle, rows, channels, *, overrides=(), weekdays=(), year, q
     return {'id':digest(body),**body}
 
 
+def isolate_episode_revisions(previous, current):
+    """Quarantine local Count edits; never reassign a published PID's identity.
+
+    Keep both pieces of evidence in the immutable snapshot. Pending revisions
+    survive missing observations and cannot be silently accepted next cycle.
+    Work/channel changes and widespread edits retain the global publication guard.
+    """
+    if not previous:
+        return current
+    import copy
+    old = {r['key']:r for r in previous['events']}
+    pending = {r['before']['key']:r for r in previous['report'].get('episode_revisions',[])}
+    for key,review in pending.items():
+        old[key] = review['before']
+    candidates = {r['key']:r for r in current['events']}
+    reviews = {}
+    for key,row in candidates.items():
+        before = old.get(key)
+        if not before or before['episode'] == row['episode']:
+            continue
+        if any(before[k] != row[k] for k in ('bangumi_id','channel','tid')):
+            continue  # Existing identity conflict guard will reject publication.
+        reviews[key] = {'before':before,'after':row,
+            'first_observed_at':pending.get(key,{}).get('first_observed_at',current['observed_at'])}
+    start,end = map(stamp,current['window'])
+    for key,review in pending.items():
+        if key not in candidates and start <= stamp(review['before']['start']) < end:
+            reviews[key] = review
+    if len(reviews)>10:
+        raise ValueError('Too many episode identity revisions for local isolation')
+    if not reviews:
+        return current
+    result = copy.deepcopy(current)
+    affected = {(r['before']['bangumi_id'], r[side]['episode']) for r in reviews.values() for side in ('before','after')}
+    result['events'] = [copy.deepcopy(reviews.get(r['key'],{}).get('before',r)) for r in result['events']]
+    present = {r['key'] for r in result['events']}
+    result['events'] += [copy.deepcopy(r['before']) for key,r in reviews.items() if key not in present]
+    blocked = set()
+    for row in result['events']:
+        if (row['bangumi_id'],row['episode']) in affected:
+            row['conflict'] = True
+            row['revision_pending'] = True
+            blocked.add(row['key'])
+    result['canonical'] = [key for key in result['canonical'] if key not in blocked]
+    result['report']['episode_revisions'] = list(reviews.values())
+    result['report']['canonical_episodes'] = len(result['canonical'])
+    result['report']['future_canonical_episodes'] = sum(r['key'] in result['canonical'] and stamp(r['start']) >= stamp(result['observed_at']) for r in result['events'])
+    affected_ids = {identity for identity,_ in affected}
+    for row in result['report']['works']:
+        if row['bangumi_id'] in affected_ids:
+            row['status'] = 'conflict'
+            row['review_reasons'] = ['episode_number_revised']
+    result['report']['coverage'] = dict(Counter(r['status'] for r in result['report']['works']))
+    result['id'] = digest({k:v for k,v in result.items() if k!='id'})
+    return result
+
+
 def schedule_changes(previous, current):
     """Absence means unobserved, never stopped. Explicit source deletions cancel."""
     before = {row['key']:row for row in previous['events']} if previous else {}

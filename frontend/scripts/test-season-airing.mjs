@@ -39,6 +39,7 @@ try{
  assert.match(await page.locator('[data-work-id="103"]').innerText(),/分集时刻待确认/)
  assert.equal(requests.filter(p=>p==='/api/season/').length,1)
  assert.equal(requests.filter(p=>p.startsWith('/api/airing/')).length,0)
+ const sources=page.locator('.season-sources-row .season-source');const left=await sources.nth(0).boundingBox(),right=await sources.nth(1).boundingBox();assert.ok(Math.abs(left.y-right.y)<2&&right.x>left.x)
  await page.screenshot({path:fileURLToPath(new URL('desktop.png',out)),fullPage:true})
  await page.setViewportSize({width:390,height:844})
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)

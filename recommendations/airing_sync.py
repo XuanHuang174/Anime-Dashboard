@@ -20,7 +20,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from .airing_models import AiringSnapshot, AiringState, AiringSyncState
-from .airing_schedule import build_schedule, publish_schedule, schedule_changes
+from .airing_schedule import build_schedule, publish_schedule, schedule_changes, isolate_episode_revisions
 from .airing_sources import SourceClient, collect, stamp, validate_bundle
 from .catalog_refresh import digest
 from .management.commands.publish_airing_schedule import catalog_rows
@@ -196,6 +196,7 @@ class Synchronizer:
             (Path(__file__).parent/'data'/'airing_tv_channels.json').read_text(encoding='utf-8'))
         schedule = build_schedule(bundle,rows,channels,weekdays=weekdays,
                                   year=local.year,quarter=((local.month-1)//3)*3+1)
+        schedule = isolate_episode_revisions(previous,schedule)
         changes = check_automatic_publication(previous,schedule)
         plan = {'target':target_id(),'expected_revision':revision,'schedule':schedule,'changes':changes}
         plan['fingerprint'] = digest(plan)

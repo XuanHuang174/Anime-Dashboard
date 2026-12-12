@@ -4,6 +4,7 @@ import AccountDeletionModal from './AccountDeletionModal.jsx'
 import JournalHeaderActions from './JournalHeaderActions.jsx'
 import JournalRecommendationBanner from './JournalRecommendationBanner.jsx'
 import ProfileModal from './ProfileModal.jsx'
+import PushNotificationDialog from './PushNotificationDialog.jsx'
 import useReadRecovery from '../hooks/useReadRecovery.js'
 import HomeEditorialDialog from './HomeEditorialDialog.jsx'
 import { isConnectionFailure } from '../api/connectionRecovery.js'
@@ -43,6 +44,7 @@ function DashboardHeader({
   const [isHomeEditorialOpen, setIsHomeEditorialOpen] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
+  const [pushTarget,setPushTarget]=useState(null)
   const [isAccountDeletionOpen, setIsAccountDeletionOpen] = useState(false)
   const [isModeTransitioning, setIsModeTransitioning] = useState(false)
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
@@ -203,8 +205,8 @@ function DashboardHeader({
           </button>
         </div>
       ) : (
-        <div className={isPreviewMode ? 'journal-preview-actions' : ''}>
-          <JournalHeaderActions onRatingPreferences={onRatingPreferences} onReviewIdentity={onReviewIdentity} onCleanTags={onCleanTags} cleanupDisabled={cleanupDisabled} isPreviewMode={isPreviewMode} onReturnHome={onReturnHome}
+        <div className="journal-preview-actions">
+          <JournalHeaderActions pushEnabled={profile?.is_push_enabled} onPushToggle={()=>setPushTarget(!profile.is_push_enabled)} onRatingPreferences={onRatingPreferences} onReviewIdentity={onReviewIdentity} onCleanTags={onCleanTags} cleanupDisabled={cleanupDisabled} isPreviewMode={isPreviewMode} onReturnHome={onReturnHome}
             canManageHomepage={Boolean(profile?.can_manage_homepage)} onHomeEditorial={() => setIsHomeEditorialOpen(true)}
             onTogglePreview={onTogglePreview} onImportBangumi={onImportBangumi}
             onRecordsImported={onRecordsImported} onFindResources={onFindResources}
@@ -214,7 +216,12 @@ function DashboardHeader({
             }} showToast={showToast} />
           {isPreviewMode && <JournalRecommendationBanner />}
           {!isPreviewMode && (
-            <div className="mt-6 flex justify-end pr-2">
+            <div className="journal-primary-actions">
+              <button type="button" data-import-trigger className="dashboard-arcade-button dashboard-add-anime-cta journal-import-cta group inline-flex items-center gap-3 bg-[#ffe66d]" onClick={()=>onImportBangumi?.('bangumi')}>
+                <span className="flex h-8 w-8 items-center justify-center border-[3px] border-black bg-white text-sm shadow-[2px_2px_0_#111]"><i className="fa-solid fa-cloud-arrow-down"/></span>
+                <span className="text-left leading-tight"><span className="block">导入与同步</span><span className="block text-[9px] tracking-[0.12em]">IMPORT & SYNC</span></span>
+                <span className="journal-import-badge border-2 border-black bg-white px-2 py-1 text-[9px] font-black shadow-[2px_2px_0_#111]">SYNC</span>
+              </button>
               <button
                 type="button"
                 onClick={onAddAnime}
@@ -350,6 +357,7 @@ function DashboardHeader({
       {!isSharedJournal && (
         <>
           {isHomeEditorialOpen && <HomeEditorialDialog onClose={() => setIsHomeEditorialOpen(false)} />}
+          {pushTarget!==null&&<PushNotificationDialog enabled={pushTarget} onClose={()=>setPushTarget(null)} onSaved={setProfile} showToast={showToast}/>}
           <ProfileModal
             isOpen={isProfileModalOpen}
             profile={profile}
