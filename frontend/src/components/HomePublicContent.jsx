@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
+import { rememberHome } from '../utils/homeScroll.js'
 import PersonalScore from './PersonalScore.jsx'
 import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
 import PublicLoading from './PublicLoading.jsx'
@@ -17,25 +19,58 @@ function HomePoster({ item }) {
     : <i className="fa-solid fa-book-open" aria-hidden="true" />}</span>
 }
 
+// Keep only the last submitted public search, scoped to its history entry.
+let lastSearch
+
 export function HomeSearch() {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
+  const { key } = useLocation()
+  const navigation = useNavigationType()
+  const [initial] = useState(() => navigation === 'POP' && lastSearch?.key === key ? lastSearch : null)
+  const [query, setQuery] = useState(initial?.query ?? '')
+  const [scope, setScope] = useState(initial?.scope ?? 'catalog')
+  const input = useRef(null)
+  const composing = useRef(false)
+  const catalog = scope === 'catalog'
+  useLayoutEffect(() => {
+    if (initial) {
+      input.current.focus({ preventScroll: true })
+      lastSearch = null
+    }
+  }, [initial])
+
   const submit = event => {
     event.preventDefault()
     const search = query.trim()
-    if (search) navigate(`/showcase?${new URLSearchParams({ search, page_size: '24' })}#showcasePaginationTop`)
+    if (!search || composing.current) return
+    rememberHome(key)
+    lastSearch = { key, query: search, scope }
+    navigate(catalog
+      ? `/discover?${new URLSearchParams({ q: search })}`
+      : `${SHOWCASE_PATH}?${new URLSearchParams({ search, page_size: '24' })}#showcasePaginationTop`)
   }
-  return <form className="public-home-search" role="search" aria-label="搜索站长的公开记录" onSubmit={submit}>
-    <div><label htmlFor="home-public-search">搜索站长已收录的番剧</label><p>仅搜索站长的公开手账。<Link to={`/discover?${new URLSearchParams({ q: query.trim() })}`}>在动画目录中查找 ↗</Link></p></div>
-    <div className="public-home-search-input"><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><input id="home-public-search" value={query} onChange={event => setQuery(event.target.value)} maxLength={120} placeholder="输入中文名或日文名" type="search" /></div>
-    <button type="submit" disabled={!query.trim()}>搜索公开记录</button>
+  return <form className="public-home-search" role="search" aria-label="搜索番剧" onSubmit={submit}>
+    <select aria-label="搜索范围" value={scope} onChange={event => setScope(event.target.value)}>
+      <option value="catalog">动画目录</option>
+      <option value="showcase">站长手账</option>
+    </select>
+    <input ref={input} aria-label={catalog ? '动画目录中的番名' : '站长公开手账中的番名'}
+      value={query} onChange={event => setQuery(event.target.value)}
+      onCompositionStart={() => { composing.current = true }}
+      onCompositionEnd={() => { composing.current = false }}
+      maxLength={120} placeholder={catalog ? '中文名或日文名' : '站长公开记录'} type="search" />
+    <button type="submit" disabled={!query.trim()} aria-label={catalog ? '搜索动画目录' : '搜索公开记录'}>
+      <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /> 搜索
+    </button>
   </form>
 }
 
 export function HomeSelection({ resource }) {
   const selection = resource.data?.selection
   return <section className="public-home-selection" aria-labelledby="home-selection-title" ref={resource.ref}>
-    <div className="public-home-section-title"><h2 id="home-selection-title">站长选页</h2><p>沿着喜欢，翻到这一页</p></div>
+    <div className="public-home-section-title"><h2 id="home-selection-title">站长选页</h2>
+      <Link className="public-home-action" to={SHOWCASE_PATH}>翻看站长的手账 <span aria-hidden="true">↗</span></Link>
+    </div>
     <SectionState resource={resource} empty={!selection ? '下一份选页还在整理，先去公开手账翻一翻吧。' : ''} />
     {resource.status === 'ready' && selection && <div className="public-home-pick">
       <div className="public-home-pick-copy"><div className="public-home-pick-meta"><span className="public-home-label">{selection.kind === 'theme' ? '主题选页' : '从公开手账翻到的一页'}</span><small>{selection.records.length} 部预览</small></div><h3>{selection.title}</h3><p>{selection.reason}</p>{selection.records[0]?.tags?.length > 0 && <div className="public-home-pick-tags">{selection.records[0].tags.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}</div>}<Link to={selection.href}>{selection.kind === 'theme' ? '沿着这个主题翻一翻' : '阅读这部作品的记录'} <span aria-hidden="true">↗</span></Link></div>

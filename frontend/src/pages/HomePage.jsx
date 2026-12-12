@@ -78,7 +78,7 @@ export default function HomePage() {
             <span data-home-motion="title">翻开自己的</span>
             <span className="public-home-lastline" data-home-motion="title">下一页。</span>
           </h1>
-          <Link className="public-home-action" to={SHOWCASE_PATH}>翻看站长的手账 <span aria-hidden="true">↗</span></Link>
+          <HomeSearch key={location.key} />
         </div>
         <div className="public-home-art-scene" aria-hidden="true" data-home-motion="art">
           <div className="public-home-ring" /><div className="public-home-halftone" />
@@ -97,7 +97,6 @@ export default function HomePage() {
         <div className="public-home-ticket-action"><Link className="public-home-action" to="/dashboard">{authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span></Link></div>
       </aside>
     </div>
-    <HomeSearch />
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
       <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><Link className="public-pick-tool" to="/pick">帮我选番剧</Link></div>

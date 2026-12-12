@@ -14,6 +14,7 @@ export default function PublicSiteLayout() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const session = usePublicSession()
+  const isHome = location.pathname === '/'
   const exploring = location.pathname === '/discover' || location.pathname.startsWith('/discover/') || location.pathname === '/season' || location.pathname === '/rankings' || location.pathname === '/pick'
   const prefetch = event => {
     const href=event.target.closest('a[href]')?.getAttribute('href')
@@ -67,15 +68,19 @@ export default function PublicSiteLayout() {
       if (location.pathname === '/' && new URLSearchParams(location.search).get('home_preview') !== '1' && event.target.closest('a')) rememberHome(location.key, event.target.closest('section[aria-labelledby]'))
     }}>
     <a className="public-site-skip" href="#public-content">跳到主要内容</a>
-    <header className="public-site-nav">
+    <header className={isHome ? 'public-site-nav public-home-nav' : 'public-site-nav'}>
       <div className="public-site-nav__inner">
         <Link className="public-site-brand" to="/" aria-label="番剧汇总首页">
           <i className="fa-solid fa-book-open" aria-hidden="true" />
           <span>番剧汇总<small>个人手账 · 动画探索</small></span>
         </Link>
         <nav aria-label="网站导航">
-          <Link to="/" aria-current={location.pathname === '/' && !exploring ? 'page' : undefined}>首页</Link>
+          {!isHome && <Link to="/">首页</Link>}
           <Link to={EXPLORE_PATH} aria-current={exploring ? 'location' : undefined}>发现动画</Link>
+          {isHome && <>
+            <Link to="/season">本季新番</Link>
+            <Link to="/rankings">榜单</Link>
+          </>}
           <Link to="/universe" aria-current={location.pathname === '/universe' ? 'page' : undefined}>手账广场</Link>
           <Link className="public-site-journal-link" to="/dashboard">我的手账 <span aria-hidden="true">↗</span></Link>
         </nav>

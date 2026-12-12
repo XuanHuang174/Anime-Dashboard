@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-a1-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-a2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -92,7 +92,10 @@ try {
       && color('.public-home-personal') === 'rgb(255, 225, 234)'
   }))
   check('anonymous-home-loads-without-any-private-or-catalog-reads', !calls.some(call => /^(user\/|records\/|showcase\/|recommendations\/)/.test(call.path)))
-  check('public-navigation-has-four-working-primary-entries', await page.getByRole('navigation', { name: '网站导航' }).getByRole('link').count() === 4)
+  const navigation = page.getByRole('navigation', { name: '网站导航' })
+  check('home-navigation-offers-season-and-rankings', await navigation.getByRole('link').count() === 5
+    && await navigation.getByText('本季新番').getAttribute('href') === '/season'
+    && await navigation.getByText('榜单').getAttribute('href') === '/rankings')
   await page.locator('.public-home-character').evaluate(image => image.decode())
   check('home-artwork-is-responsive-r2-and-high-priority', await page.locator('.public-home-character').evaluate(image => image.currentSrc.startsWith('https://media.xh-anime.com/site-artwork/koisinu/') && image.srcset.includes('480w') && image.fetchPriority === 'high'))
   await page.getByRole('link', { name: '发现动画', exact: true }).click()
@@ -101,7 +104,7 @@ try {
   check('discovery-navigation-points-to-public-directory', await page.locator('#discovery-title').isVisible())
   await page.goto(origin + '/')
 
-  for (const width of [1440, 1024, 768, 760, 390, 320]) {
+  for (const width of [1440, 1024, 768, 760, 701, 700, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     check(`home-no-horizontal-overflow-${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     check(`home-title-clears-illustration-${width}`, await page.locator('.public-home-hero').evaluate(hero => {
@@ -112,7 +115,14 @@ try {
         return rect.left >= hero.getBoundingClientRect().left && rect.right <= art.left
       })
     }))
-    check(`home-ticket-does-not-cover-primary-action-${width}`, await page.locator('.public-home-hero-copy .public-home-action').evaluate(link => link.getBoundingClientRect().bottom < document.querySelector('.public-home-personal').getBoundingClientRect().top))
+    check(`home-search-fits-cover-${width}`, await page.locator('.public-home-hero-copy .public-home-search').evaluate(form => {
+      const box = form.getBoundingClientRect()
+      const art = document.querySelector('.public-home-character').getBoundingClientRect()
+      return box.bottom < document.querySelector('.public-home-personal').getBoundingClientRect().top
+        && (box.right <= art.left + 1 || box.top >= art.bottom - 1)
+        && form.querySelector('input').getBoundingClientRect().width >= 100
+    }))
+    await page.screenshot({ path: fileURLToPath(new URL(`opening-${width}.png`, output)) })
     await page.locator('.public-home-opening').screenshot({ path: fileURLToPath(new URL(`cover-${width}.png`, output)) })
     await page.screenshot({ path: fileURLToPath(new URL(`home-${width}.png`, output)), fullPage: true })
   }
@@ -169,8 +179,12 @@ try {
   await page.locator('.memphis-anime-list').waitFor()
   await page.getByRole('link', { name: '精选专栏', exact: true }).last().click()
   await page.waitForURL(origin + '/featured')
+  check('featured-keeps-original-navigation', await navigation.getByRole('link').count() === 4
+    && await page.locator('.public-home-nav').count() === 0)
   await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '手账广场', exact: true }).click()
   await page.waitForURL(origin + '/universe')
+  check('universe-keeps-original-navigation', await navigation.getByRole('link').count() === 4
+    && await page.locator('.public-home-nav').count() === 0)
   await page.locator('.universe-pop-art img').evaluate(image => image.decode())
   check('universe-uses-distinct-new-r2-artwork', await page.locator('.universe-pop-art img').evaluate(image => image.currentSrc.includes('/site-artwork/iroha-kaguya/') && image.complete && image.naturalWidth > 0))
   await page.screenshot({ path: fileURLToPath(new URL('universe-new-artwork.png', output)), fullPage: true })
@@ -230,12 +244,35 @@ try {
   check('a2-owner-wording-is-consistent', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).count() === 1
     && await page.getByText('站长的公开记录', { exact: true }).count() === 1
     && await page.locator('.public-site-footer').getByRole('link', { name: '站长的手账', exact: true }).count() === 1)
-  await page.locator('.public-home-search input').fill('奇幻')
+  const query = page.locator('.public-home-search input')
+  const scope = page.getByRole('combobox', { name: '搜索范围' })
+  await query.fill('   ')
+  check('catalog-default-ignores-blank-input', await scope.inputValue() === 'catalog'
+    && await page.getByRole('button', { name: '搜索动画目录' }).isDisabled())
+  await query.fill('  奇幻 & 春+夏  ')
+  await query.dispatchEvent('compositionstart')
+  await query.press('Enter')
+  check('composition-does-not-navigate', page.url() === origin + '/')
+  await query.dispatchEvent('compositionend')
+  await query.press('Enter')
+  await page.waitForURL(/\/discover\?q=/)
+  await page.locator('#discovery-title').waitFor()
+  check('catalog-search-encodes-and-trims-title', new URL(page.url()).searchParams.get('q') === '奇幻 & 春+夏')
+  await page.goBack()
+  await query.waitFor()
+  check('back-restores-catalog-query-and-focus', await query.inputValue() === '奇幻 & 春+夏'
+    && await query.evaluate(input => document.activeElement === input))
+  await scope.selectOption('showcase')
+  check('changing-search-scope-keeps-input', await query.inputValue() === '奇幻 & 春+夏')
+  await query.fill('奇幻')
   await page.getByRole('button', { name: '搜索公开记录', exact: true }).click()
   await page.waitForURL(/\/showcase\?search=/)
   await page.locator('.memphis-anime-list').getByText('A1 合成奇幻作品', { exact: false }).first().waitFor()
   check('a2-public-search-preserves-explicit-scope-and-bounded-page', new URL(page.url()).searchParams.get('page_size') === '24'
     && calls.some(call => call.path === 'showcase/' && new URLSearchParams(call.query).get('search') === '奇幻' && new URLSearchParams(call.query).get('page_size') === '24'))
+  await page.goBack()
+  await query.waitFor()
+  check('back-restores-showcase-scope-and-query', await scope.inputValue() === 'showcase' && await query.inputValue() === '奇幻')
   await page.goto(origin + '/')
   await page.getByRole('link', { name: '阅读A1 合成公开作品的公开记录', exact: true }).click()
   await page.locator('#detailModal').waitFor()
