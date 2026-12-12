@@ -219,20 +219,20 @@ function DashboardHeader({
             <div className="journal-primary-actions">
               <button type="button" data-import-trigger className="dashboard-arcade-button dashboard-add-anime-cta journal-import-cta group inline-flex items-center gap-3 bg-[#ffe66d]" onClick={()=>onImportBangumi?.('bangumi')}>
                 <span className="flex h-8 w-8 items-center justify-center border-[3px] border-black bg-white text-sm shadow-[2px_2px_0_#111]"><i className="fa-solid fa-cloud-arrow-down"/></span>
-                <span className="text-left leading-tight"><span className="block">导入与同步</span><span className="block text-[9px] tracking-[0.12em]">IMPORT & SYNC</span></span>
+                <span className="text-left leading-tight"><span className="block">Bangumi 导入与同步</span><span className="block text-[9px] tracking-[0.12em]">IMPORT & SYNC</span></span>
                 <span className="journal-import-badge border-2 border-black bg-white px-2 py-1 text-[9px] font-black shadow-[2px_2px_0_#111]">SYNC</span>
               </button>
               <button
                 type="button"
                 onClick={onAddAnime}
-                className="dashboard-arcade-button dashboard-add-anime-cta group inline-flex items-center gap-3 bg-[#4ecdc4]"
+                className="dashboard-arcade-button dashboard-add-anime-cta journal-add-cta inline-flex items-center gap-3 bg-[#4ecdc4]"
               >
-                <span className="flex h-8 w-8 items-center justify-center border-[3px] border-black bg-white text-sm shadow-[2px_2px_0_#111] group-hover:rotate-6">
+                <span className="flex h-8 w-8 items-center justify-center border-[3px] border-black bg-white text-sm shadow-[2px_2px_0_#111]">
                   <i className="fa-solid fa-plus" />
                 </span>
                 <span className="text-left leading-tight">
                   <span className="block">添加番剧</span>
-                  <span className="block text-[9px] tracking-[0.12em]">EXPAND YOUR JOURNAL</span>
+                  <span className="block text-[9px] tracking-[0.12em]">Add New Anime</span>
                 </span>
                 <span className="border-2 border-black bg-[#ffe66d] px-2 py-1 text-[9px] font-black shadow-[2px_2px_0_#111]">ADD</span>
               </button>

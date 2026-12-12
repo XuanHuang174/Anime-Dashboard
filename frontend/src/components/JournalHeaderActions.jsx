@@ -52,7 +52,7 @@ export default function JournalHeaderActions({ isPreviewMode, onReturnHome, onTo
             </MemphisDropdown>}
             <button type="button" className="dashboard-arcade-button bg-[#4ecdc4]"
               onClick={run(onFindResources)}>🧲 寻找资源</button>
-            <button type="button" className={`dashboard-arcade-button ${isPreviewMode ? 'journal-preview-edit-button' : 'bg-white'}`}
+            <button type="button" className={`dashboard-arcade-button journal-mode-toggle ${isPreviewMode ? 'journal-preview-edit-button' : 'bg-white'}`}
               onClick={run(onTogglePreview)}>{isPreviewMode ? '📝 编辑模式' : '👁 预览模式'}</button>
           </div>
           return <div className="journal-toolbar">
