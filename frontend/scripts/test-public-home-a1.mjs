@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/round2-a1-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-a1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -84,6 +84,13 @@ page.on('pageerror', error => report.errors.push(error.message))
 try {
   await page.goto(origin + '/')
   await page.locator('#home-title').waitFor()
+  check('home-cover-and-ticket-colors', await page.locator('.public-home-opening').evaluate(opening => {
+    const color = selector => getComputedStyle(opening.querySelector(selector)).backgroundColor
+    return color('.public-home-hero') === 'rgb(255, 253, 250)'
+      && color('.public-home-stripe') === 'rgb(78, 205, 196)'
+      && color('.public-home-ring') === 'rgb(255, 171, 193)'
+      && color('.public-home-personal') === 'rgb(255, 225, 234)'
+  }))
   check('anonymous-home-loads-without-any-private-or-catalog-reads', !calls.some(call => /^(user\/|records\/|showcase\/|recommendations\/)/.test(call.path)))
   check('public-navigation-has-four-working-primary-entries', await page.getByRole('navigation', { name: '网站导航' }).getByRole('link').count() === 4)
   await page.locator('.public-home-character').evaluate(image => image.decode())
@@ -94,14 +101,19 @@ try {
   check('discovery-navigation-points-to-public-directory', await page.locator('#discovery-title').isVisible())
   await page.goto(origin + '/')
 
-  for (const width of [1440, 768, 390, 320]) {
+  for (const width of [1440, 1024, 768, 760, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     check(`home-no-horizontal-overflow-${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
-    check(`home-title-paper-stays-inside-hero-${width}`, await page.locator('.public-home-blackline').evaluate(line => {
-      const title = line.getBoundingClientRect(), hero = line.closest('.public-home-hero').getBoundingClientRect()
-      return title.left >= hero.left && title.right <= hero.right
+    check(`home-title-clears-illustration-${width}`, await page.locator('.public-home-hero').evaluate(hero => {
+      const art = hero.querySelector('.public-home-character').getBoundingClientRect()
+      const lines = hero.querySelectorAll('h1 > span')
+      return lines.length === 3 && [...lines].every(line => {
+        const rect = line.getBoundingClientRect()
+        return rect.left >= hero.getBoundingClientRect().left && rect.right <= art.left
+      })
     }))
     check(`home-ticket-does-not-cover-primary-action-${width}`, await page.locator('.public-home-hero-copy .public-home-action').evaluate(link => link.getBoundingClientRect().bottom < document.querySelector('.public-home-personal').getBoundingClientRect().top))
+    await page.locator('.public-home-opening').screenshot({ path: fileURLToPath(new URL(`cover-${width}.png`, output)) })
     await page.screenshot({ path: fileURLToPath(new URL(`home-${width}.png`, output)), fullPage: true })
   }
   await page.setViewportSize({ width: 1440, height: 900 })

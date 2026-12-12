@@ -55,10 +55,10 @@ export default function HomePage() {
       const stage = root.current
       const select = selector => stage.querySelectorAll(selector)
       const timeline = gsap.timeline({ onComplete: () => { hasPlayedEntrance = true } })
-      timeline.from(select('[data-home-motion="panel-left"]'), { xPercent: -12, opacity: 0.5, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' }, 0)
-        .from(select('[data-home-motion="panel-right"]'), { xPercent: 18, opacity: 0.5, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' }, 0.04)
-        .from(select('[data-home-motion="title"]'), { y: 24, rotation: -2, opacity: 0, duration: 0.48, stagger: 0.055, ease: 'back.out(1.45)', clearProps: 'transform,opacity' }, 0.1)
-        .from(select('[data-home-motion="art"]'), { y: 35, x: 28, scale: 0.83, rotation: 8, opacity: 0, duration: 0.68, ease: 'back.out(1.7)', clearProps: 'transform,opacity' }, 0.18)
+      timeline.from(select('[data-home-motion="cover"]'), { y: -38, rotation: -0.6, duration: 0.66, ease: 'bounce.out', clearProps: 'transform' }, 0)
+        .from(select('[data-home-motion="stripe"]'), { xPercent: 18, opacity: 0.5, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' }, 0.04)
+        .from(select('[data-home-motion="title"]'), { y: 18, opacity: 0, duration: 0.48, stagger: 0.055, ease: 'back.out(1.5)', clearProps: 'transform,opacity' }, 0.1)
+        .from(select('[data-home-motion="art"]'), { x: 28, opacity: 0, duration: 0.55, ease: 'back.out(1.5)', clearProps: 'transform,opacity' }, 0.18)
         .from(select('[data-home-motion="ticket"]'), { y: 32, rotation: 3, opacity: 0, duration: 0.5, ease: 'back.out(1.5)', clearProps: 'transform,opacity' }, 0.35)
         .from(select('[data-home-motion="index"]'), { y: 25, opacity: 0, duration: 0.4, stagger: 0.045, ease: 'back.out(1.25)', clearProps: 'transform,opacity' }, 0.46)
     })
@@ -69,20 +69,21 @@ export default function HomePage() {
   return <main className="public-home-page" ref={root} data-home-loading={selection.status === 'loading' || checking} data-home-status={selection.status}>
     {preview && <div className="public-home-preview-banner" role="status"><strong>首页草稿预览 · 仅本人可见</strong><span>{selection.status === 'error' ? '草稿未能读取，请回到编排面板重新预览。' : '尚未发布到公开首页'}</span></div>}
     <div className="public-home-opening">
-      <section className="public-home-hero" aria-labelledby="home-title">
-        <div className="public-home-color-left" data-home-motion="panel-left" aria-hidden="true" />
-        <div className="public-home-color-right" data-home-motion="panel-right" aria-hidden="true" />
-        <span className="public-home-hole is-top" aria-hidden="true" /><span className="public-home-hole is-bottom" aria-hidden="true" />
+      <section className="public-home-hero" aria-labelledby="home-title" data-home-motion="cover">
+        <div className="public-home-stripe" data-home-motion="stripe" aria-hidden="true" />
         <div className="public-home-hero-copy">
-          <span className="public-home-kicker" data-home-motion="title">个人手账 / 动画探索</span>
-          <h1 id="home-title"><span className="public-home-blackline" data-home-motion="title">从喜欢的动画，</span><br /><span className="public-home-paperline" data-home-motion="title">翻开自己的</span><br /><span className="public-home-lastline" data-home-motion="title">下一页<span className="public-home-stop">。</span></span></h1>
-          <p data-home-motion="title">沿着故事、题材与创作者，<br />发现下一部，也留下这一刻。</p>
-          <Link className="public-home-action" to={SHOWCASE_PATH} data-home-motion="title">翻看站长的手账 <span aria-hidden="true">↗</span></Link>
+          <span className="public-home-kicker" data-home-motion="title"><i className="fa-solid fa-star" aria-hidden="true" /> ANIME JOURNAL</span>
+          <h1 id="home-title">
+            <span data-home-motion="title">从喜欢的动画，</span>
+            <span data-home-motion="title">翻开自己的</span>
+            <span className="public-home-lastline" data-home-motion="title">下一页。</span>
+          </h1>
+          <Link className="public-home-action" to={SHOWCASE_PATH}>翻看站长的手账 <span aria-hidden="true">↗</span></Link>
         </div>
         <div className="public-home-art-scene" aria-hidden="true" data-home-motion="art">
-          <div className="public-home-ring" /><div className="public-home-halftone" /><div className="public-home-art-star" />
+          <div className="public-home-ring" /><div className="public-home-halftone" />
           <SiteArtwork artwork="home" className="public-home-character" alt="" loading="eager" fetchPriority="high"
-            sizes="(max-width: 760px) 82vw, (max-width: 1328px) 46vw, 600px" />
+            sizes="(max-width: 1328px) 44vw, 563px" />
           <span className="public-home-sticker">喜欢，就记下来！</span>
         </div>
       </section>
