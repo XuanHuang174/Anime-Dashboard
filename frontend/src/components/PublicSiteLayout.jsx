@@ -9,6 +9,16 @@ import { usePublicPositionRestore } from '../hooks/usePublicHistory.js'
 import { prefetchPublicRoute } from '../utils/publicRouteModules.js'
 import SiteFeedbackLink from './SiteFeedbackLink.jsx'
 
+function restoreTicket(ticket) {
+  const link = ticket?.querySelector('.public-home-action')
+  if (!link || document.activeElement !== document.body) return
+  const bounds = link.getBoundingClientRect()
+  const navBottom = document.querySelector('.public-site-nav')?.getBoundingClientRect().bottom ?? 0
+  if (bounds.bottom <= navBottom || bounds.top >= window.innerHeight) return
+  link.focus({ preventScroll: true })
+  ticket.classList.add('is-restored')
+}
+
 export default function PublicSiteLayout() {
   usePublicPositionRestore()
   const location = useLocation()
@@ -39,7 +49,11 @@ export default function PublicSiteLayout() {
         if (hashTarget) document.getElementById('explore')?.scrollIntoView({ block: 'start', behavior: 'instant' })
         else {
           const anchor = saved.anchor && document.getElementById(saved.anchor)
-          window.scrollTo({ top: anchor ? window.scrollY + anchor.getBoundingClientRect().top - saved.offset : saved.y, behavior: 'instant' })
+          // The ticket lifts on hover. Its animated heading would shift the scroll position on every round trip.
+          const ticket = anchor && anchor.id === 'home-journal-title' && anchor.closest('aside')
+          const top = anchor && !ticket ? window.scrollY + anchor.getBoundingClientRect().top - saved.offset : saved.y
+          window.scrollTo({ top, behavior: 'instant' })
+          if (ticket) restoreTicket(ticket)
         }
         finish()
       })
@@ -65,7 +79,11 @@ export default function PublicSiteLayout() {
 
   return <PublicSessionContext.Provider value={session}>
     <div className="public-site-layout" onPointerOver={prefetch} onFocusCapture={prefetch} onClickCapture={event => {
-      if (location.pathname === '/' && new URLSearchParams(location.search).get('home_preview') !== '1' && event.target.closest('a')) rememberHome(location.key, event.target.closest('section[aria-labelledby]'))
+      if (!isHome || new URLSearchParams(location.search).get('home_preview') === '1') return
+      const link = event.target.closest('a')
+      if (link) rememberHome(location.key, link.matches('.public-home-ticket-action .public-home-action')
+        ? link.closest('aside')
+        : link.closest('section[aria-labelledby]'))
     }}>
     <a className="public-site-skip" href="#public-content">跳到主要内容</a>
     <header className={isHome ? 'public-site-nav public-home-nav' : 'public-site-nav'}>

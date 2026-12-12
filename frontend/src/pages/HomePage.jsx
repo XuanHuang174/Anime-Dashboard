@@ -4,6 +4,7 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
+import { homePosition, lastHomePosition } from '../utils/homeScroll.js'
 import SiteArtwork from '../components/SiteArtwork.jsx'
 import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
 import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../components/HomePublicContent.jsx'
@@ -44,14 +45,10 @@ export default function HomePage() {
   }, [preview, location.search, selection.status])
 
   useGSAP(() => {
-    const returning = hasPlayedEntrance
+    const returning = hasPlayedEntrance || homePosition(location.key) || (location.state?.restoreHome && lastHomePosition())
+    if (returning) return
     const media = gsap.matchMedia()
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      if (returning) {
-        gsap.from('.public-home-personal', { y: 8, opacity: 0.85, duration: 0.18,
-          ease: 'power2.out', clearProps: 'transform,opacity' })
-        return
-      }
       const stage = root.current
       const select = selector => stage.querySelectorAll(selector)
       const timeline = gsap.timeline({ onComplete: () => { hasPlayedEntrance = true } })
@@ -94,12 +91,17 @@ export default function HomePage() {
           <h2 id="home-journal-title">{authenticated ? '下一页，继续写你的喜欢。' : '给每一份喜欢，留个位置。'}</h2>
           <p>{checking ? '正在确认登录状态…' : authenticated ? '记录 · 观看计划 · 回顾 · 片单 · 关注' : '建立自己的手账，记录与管理都在这里。'}</p>
         </div>
-        <div className="public-home-ticket-action"><Link className="public-home-action" to="/dashboard">{authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span></Link></div>
+        <div className="public-home-ticket-action">
+          <Link className="public-home-ticket-pick" to="/pick"><i className="fa-solid fa-dice" aria-hidden="true" /> 帮我选三部</Link>
+          <Link className="public-home-action" to="/dashboard" state={{ fromHomeTicket: true }}>
+            {authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </aside>
     </div>
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
-      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2><Link className="public-pick-tool" to="/pick">帮我选番剧</Link></div>
+      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2></div>
       <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path} key={entry.path} aria-label={entry.title} data-home-motion="index">
         <span className="public-home-index-top"><i className={`fa-solid ${entry.icon}`} aria-hidden="true" /><span>{entry.label}</span><b aria-hidden="true">↗</b></span>
         <h3 aria-label={entry.title}>{entry.lines.map(line => <span key={line}>{line}</span>)}</h3><p>{entry.description}</p>

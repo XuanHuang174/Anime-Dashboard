@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-a2-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-a3-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -93,6 +93,11 @@ try {
   }))
   check('anonymous-home-loads-without-any-private-or-catalog-reads', !calls.some(call => /^(user\/|records\/|showcase\/|recommendations\/)/.test(call.path)))
   const navigation = page.getByRole('navigation', { name: '网站导航' })
+  const ticket = page.locator('.public-home-personal')
+  const journal = ticket.locator('.public-home-action')
+  check('ticket-offers-public-pick-without-loading-results',
+    await ticket.getByRole('link', { name: '帮我选三部' }).getAttribute('href') === '/pick'
+    && !calls.some(call => call.path.startsWith('quick-pick/')))
   check('home-navigation-offers-season-and-rankings', await navigation.getByRole('link').count() === 5
     && await navigation.getByText('本季新番').getAttribute('href') === '/season'
     && await navigation.getByText('榜单').getAttribute('href') === '/rankings')
@@ -121,6 +126,13 @@ try {
       return box.bottom < document.querySelector('.public-home-personal').getBoundingClientRect().top
         && (box.right <= art.left + 1 || box.top >= art.bottom - 1)
         && form.querySelector('input').getBoundingClientRect().width >= 100
+    }))
+    check(`ticket-actions-fit-${width}`, await ticket.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return [...node.querySelectorAll('a')].every(link => {
+        const rect = link.getBoundingClientRect()
+        return rect.left >= box.left && rect.right <= box.right && rect.height >= 44
+      })
     }))
     await page.screenshot({ path: fileURLToPath(new URL(`opening-${width}.png`, output)) })
     await page.locator('.public-home-opening').screenshot({ path: fileURLToPath(new URL(`cover-${width}.png`, output)) })
@@ -160,6 +172,9 @@ try {
     await page.locator('#home-title').waitFor()
   }
 
+  await journal.click()
+  await page.waitForURL(origin + '/login')
+  check('guest-ticket-keeps-login-boundary', await page.locator('.memphis-dashboard').count() === 0)
   await page.goto(origin + '/dashboard?view=plans#queue')
   await page.waitForURL(origin + '/login')
   await page.locator('input[autocomplete="username"]').fill('synthetic-user')
@@ -172,6 +187,36 @@ try {
   await page.waitForURL(origin + '/')
   await page.getByRole('link', { name: /回到我的手账/ }).waitFor()
   check('return-home-keeps-login-and-does-not-open-logout-dialog', await page.evaluate(() => Boolean(localStorage.getItem('anime_journal_access_token'))) && await page.locator('#logoutConfirmTitle').count() === 0)
+
+  await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))
+  const ticketY = () => ticket.evaluate(node => node.getBoundingClientRect().top)
+  const reducedY = await ticketY()
+  await journal.click()
+  await page.locator('.dashboard-return-home-cta').waitFor()
+  check('ticket-opens-at-top-with-reduced-motion', await page.evaluate(() => scrollY === 0
+    && !document.querySelector('.dashboard-memphis-console').style.transform))
+  await page.goBack()
+  await page.locator('.public-home-personal.is-restored').waitFor()
+  check('ticket-back-restores-without-motion', Math.abs(await ticketY() - reducedY) < 5
+    && await ticket.evaluate(node => node.getAnimations({ subtree: true }).length === 0))
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await journal.hover()
+  await page.waitForTimeout(350)
+  check('ticket-hover-lifts-and-advances-arrow', await ticket.evaluate(node =>
+    getComputedStyle(node).translate.includes('-3px') && getComputedStyle(node.querySelector('.public-home-action span')).translate.includes('4px')))
+  await page.screenshot({ path: fileURLToPath(new URL('ticket-hover.png', output)) })
+  await journal.click()
+  await page.locator('.dashboard-return-home-cta').waitFor()
+  await page.waitForTimeout(350)
+  check('repeat-ticket-entry-clears-transform', await page.locator('.dashboard-memphis-console').evaluate(node => !node.style.transform))
+  await page.mouse.move(0, 0)
+  await page.locator('.dashboard-return-home-cta').click()
+  await page.locator('.public-home-personal.is-restored').waitFor()
+  await page.waitForTimeout(450)
+  check('ticket-return-restores-position-and-focus', await page.evaluate(() => scrollY === 215)
+    && await journal.evaluate(link => document.activeElement === link))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
 
   const profileReads = () => calls.filter(call => call.path === 'user/profile/').length
   const before = profileReads()

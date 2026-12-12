@@ -5,7 +5,7 @@ import { histogramHighlight } from '../utils/ratingPreferences.js'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import api from '../api/api.js'
 import { clearTokens } from '../auth/tokenStorage.js'
 import AnimeGrid from '../components/AnimeGrid.jsx'
@@ -104,6 +104,7 @@ function Dashboard() {
   const dashboardRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const { username: sharedUsername = '' } = useParams()
   const isSharedJournal = Boolean(sharedUsername)
   const explorationTags = useExplorationTopics(recommendationClient, isSharedJournal ? false : undefined)
@@ -993,8 +994,17 @@ function Dashboard() {
   useGSAP(() => {
     const consoleElement = dashboardRef.current?.querySelector('.dashboard-memphis-console')
     if (!consoleElement) return undefined
+    const fromTicket = location.pathname === '/dashboard' && location.state?.fromHomeTicket && navigationType === 'PUSH'
+    if (fromTicket) window.scrollTo({ top: 0, behavior: 'instant' })
     if (hasPlayedDashboardHeaderEntrance) {
       setIsHeaderEntranceComplete(true)
+      if (fromTicket) {
+        const media = gsap.matchMedia()
+        media.add('(prefers-reduced-motion: no-preference)', () => {
+          gsap.from(consoleElement, { y: -14, duration: 0.24, ease: 'back.out(1.5)', clearProps: 'transform' })
+        })
+        return () => media.revert()
+      }
       return undefined
     }
 
