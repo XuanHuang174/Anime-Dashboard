@@ -118,20 +118,51 @@ export default function HomePage() {
           <h3>{entry.title}</h3><p>{entry.description}</p>
         </Link>)}</div>
     </section>
-    <HomeRecords selection={selection.data?.selection} preferences={selection.data?.owner?.rating_preferences} />
     <section className="public-home-section public-home-public" aria-labelledby="home-read-title">
-      <div className="public-home-section-title"><h2 id="home-read-title">别人的一页，也许正合你意。</h2><p>PUBLIC PAGES ↗</p></div>
+      <div className="public-home-section-title"><h2 id="home-read-title">别人的一页</h2></div>
       <div className="public-home-reading-grid">
-        <Link to={SHOWCASE_PATH} className="public-home-feature"><span className="public-home-label">站长的公开记录</span><h3>把看过的故事，<br />写成有温度的手账。</h3><div><span>作品 · 评分 · 观看感受</span><b>翻看完整手账 ↗</b></div><span className="public-home-feature-ring">{avatar && avatar !== failedAvatar ? <img src={avatar} alt="XHcode 的头像" loading="lazy" onError={() => setFailedAvatar(avatar)} /> : <span aria-label="XHcode">XH</span>}</span></Link>
+        <Link to={SHOWCASE_PATH} className="public-home-feature">
+          <span className="public-home-feature-ring">{avatar && avatar !== failedAvatar
+            ? <img src={avatar} alt="XHcode 的头像" loading="lazy" onError={() => setFailedAvatar(avatar)} />
+            : <span aria-label="XHcode">XH</span>}</span>
+          <div><h3>站长的公开记录</h3><p>翻看评分与观看感想</p></div>
+          <b aria-hidden="true">↗</b>
+        </Link>
         <div className="public-home-public-links">
-          <Link to="/featured"><span className="public-home-link-mark" aria-hidden="true">READ</span><div><span>精选专栏</span><h3>读一段推荐，遇见一部动画。</h3></div><b aria-hidden="true">↗</b></Link>
-          <Link to="/universe"><span className="public-home-link-mark" aria-hidden="true">MEET</span><div><span>番剧共创宇宙</span><h3>也翻一翻，更多人的喜欢。</h3></div><b aria-hidden="true">↗</b></Link>
+          <Link to="/featured">
+            <svg viewBox="0 0 80 80" aria-hidden="true" fill="#fffdfa" stroke="#111" strokeWidth="3" strokeLinejoin="round">
+              <g transform="rotate(-9 40 40)">
+                <path d="M10 19h24q6 0 6 5 0-5 6-5h24v47H46q-4 0-6 4-2-4-6-4H10z" fill="#4ecdc4"/>
+                <path d="M14 13h17q6 0 9 5 3-5 9-5h17v46H49q-6 0-9 5-3-5-9-5H14zM40 18v46"/>
+                <path d="M20 23h13v14H20z" fill="#ff8fab"/>
+                <path d="M20 44h14m-14 7h10m17-15h13m-13 7h13m-13 7h9"/>
+              </g>
+              <path d="m57 3 4 10 11 1-8 7 2 11-9-6-10 6 3-11-9-7 12-1z" fill="#ffe66d"/>
+            </svg>
+            <div><h3>精选专栏</h3><p>跟着推荐发现动画</p></div>
+            <b aria-hidden="true">↗</b>
+          </Link>
+          <Link to="/universe">
+            <svg viewBox="0 0 80 80" aria-hidden="true" fill="#fffdfa" stroke="#111" strokeWidth="3" strokeLinejoin="round">
+              <circle cx="39" cy="41" r="25" fill="#ffabc1"/>
+              <path d="M23 37q3-10 13-12" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round"/>
+              <path d="M15 48C-17 88 91 34 63 32l-3-5C112 18-12 99 4 56q3-6 10-13z"/>
+              <path d="m61 3 3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#4ecdc4"/>
+              <circle cx="12" cy="18" r="4"/><circle cx="68" cy="62" r="5" fill="#4ecdc4"/>
+            </svg>
+            <div><h3>番剧共创宇宙</h3><p>逛逛大家分享的公开手账</p></div>
+            <b aria-hidden="true">↗</b>
+          </Link>
         </div>
       </div>
     </section>
-    <section className="public-home-season" aria-labelledby="home-season-title"><div><span>SEASON NOTES / 选片与放送</span><h2 id="home-season-title">这一季，想留住哪些故事？</h2><p>从已收录的本季作品出发，再翻翻来源星期表。</p></div><div><Link to="/season">挑选本季作品 ↗</Link><Link to="/season?view=week">查看本周放送 ↗</Link></div></section>
-    {!preview&&<HomeAiring/>}
+    <HomeRecords selection={selection.data?.selection} preferences={selection.data?.owner?.rating_preferences} />
     <HomeFeatured />
+    {!preview && <HomeAiring />}
+    <section className="public-home-season" aria-labelledby="home-season-title">
+      <h2 id="home-season-title"><i className="fa-solid fa-calendar-days" aria-hidden="true" /> 这一季，接着看</h2>
+      <div><Link to="/season">挑选本季作品 ↗</Link><Link to="/season?view=week">查看本周放送 ↗</Link></div>
+    </section>
     <p className="public-home-credit">首页插画：X / @yng_hoti</p>
     <BackToTop theme="memphis" />
   </main>

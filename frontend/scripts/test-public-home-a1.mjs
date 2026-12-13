@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-d-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-e-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -31,6 +31,7 @@ let failLocalArtwork = false
 let failingHomeSection = ''
 let emptyHome = false
 let customSelection
+let extraColumn = false
 let revokedHomeRecord = false
 const artworkManifest = JSON.parse(await readFile(new URL('../src/data/siteArtwork.json', import.meta.url), 'utf8'))
 const artworkFiles = Object.values(artworkManifest).flatMap(image => image.variants)
@@ -106,7 +107,10 @@ await context.route('**/*', async route => {
     selection: emptyHome ? null : customSelection ?? { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
   else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
   else if (path === 'showcase-filters/') data = { results: [{ id: 99, name: '日常里的喜欢', tags: ['日常'], match_mode: 'any', sort_order: 0, watch_statuses: [], score_state: 'any', review_state: 'any' }], count: 1, next: null }
-  else if (path === 'home/featured/') data = { results: emptyHome ? [] : [{ id: 301, title: featured.chinese_title, cover: featured.poster_url, excerpt: featured.review, href: '/featured?entry=301' }] }
+  else if (path === 'home/featured/') {
+    data = { results: emptyHome ? [] : [{ id: 301, title: featured.chinese_title, cover: featured.poster_url, excerpt: featured.review, href: '/featured?entry=301' }] }
+    if (extraColumn) data.results.push({ id: 302, title: '星轨列车', cover: featured.poster_url, excerpt: '从车窗里望出去，沿途的风景都是写给故乡的信。', href: '/featured?entry=302' })
+  }
   else if (path === 'showcase/71/') { status = revokedHomeRecord ? 404 : 200; data = revokedHomeRecord ? { detail: '本机合成已撤下记录' } : records[0] }
   else if (path === 'featured/') data = { results: [featured], count: 1, next: null }
   else if (path === 'featured/301/') data = featured
@@ -448,12 +452,32 @@ try {
   check('a2-theme-opens-public-filter-with-pagination', calls.some(call => call.path === 'showcase/' && new URLSearchParams(call.query).get('quick_filter') === '99'))
 
   await page.goto(origin + '/')
+  const reading = page.locator('.public-home-reading-grid')
+  await reading.waitFor()
+  for (const path of ['/universe', '/featured']) {
+    await reading.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.locator('[aria-labelledby="home-records-title"][data-home-status="ready"]').waitFor()
+    const offset = await reading.evaluate(node => node.getBoundingClientRect().top)
+    await reading.locator('a[href="' + path + '"]').click()
+    await page.waitForURL(origin + path)
+    await navigation.waitFor()
+    check('e-home-opens-original' + path, await navigation.getByRole('link').count() === 4
+      && await page.locator('.public-home-nav').count() === 0)
+    await page.goBack()
+    await page.waitForFunction(y => {
+      const grid = document.querySelector('.public-home-reading-grid')
+      return grid && !document.querySelector('[data-home-loading="true"]') && Math.abs(grid.getBoundingClientRect().top - y) < 5
+    }, offset)
+    check('e-reading-position-restored' + path, new URL(page.url()).pathname === '/')
+  }
   await page.locator('#home-records-title').scrollIntoViewIfNeeded()
   await page.locator('.public-home-preview-grid .public-home-preview').first().waitFor()
   check('a2-public-summaries-exclude-already-selected-records', await page.locator('.public-home-preview-grid .public-home-preview').count() === 3
     && !(await page.locator('.public-home-preview-grid').textContent()).includes('A1 合成公开作品'))
   await page.locator('#home-featured-title').scrollIntoViewIfNeeded()
   await page.locator('.public-home-column-preview').first().waitFor()
+  check('e-one-column-uses-available-width', await page.locator('.public-home-column-preview').evaluate(card =>
+    Math.abs(card.offsetWidth - card.parentElement.clientWidth) < 2))
   await page.locator('.public-home-column-preview').first().click()
   await page.locator('[data-entry-id="301"].is-home-target').waitFor()
   check('a3-featured-preview-locates-reviewed-card-without-opening-detail', new URL(page.url()).searchParams.get('entry') === '301' && await page.locator('#detailModal').count() === 0)
@@ -514,12 +538,35 @@ try {
   check('a2-withdrawn-detail-never-reuses-stale-preview', await page.locator('#detailModal').count() === 0)
   revokedHomeRecord = false
 
+  extraColumn = true
   const callStart = calls.length
   await page.goto(origin + '/')
-  for (const width of [1440, 768, 390, 320]) {
+  await reading.waitFor()
+  check('e-reading-destinations', await reading.locator('a').evaluateAll(links =>
+    links.map(a => a.pathname).join(',') === '/showcase,/featured,/universe'))
+  check('e-season-shortcuts', await page.locator('.public-home-season a').evaluateAll(links =>
+    links.map(a => a.getAttribute('href')).join(',') === '/season,/season?view=week'))
+  for (const width of [1440, 1024, 961, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.locator('#home-featured-title').scrollIntoViewIfNeeded()
     await page.locator('.public-home-column-preview').first().waitFor()
+    await page.locator('.public-home-preview-grid .public-home-preview').first().waitFor()
+    check('e-two-featured-targets-' + width, await page.locator('.public-home-column-preview').evaluateAll(cards =>
+      cards.map(card => card.search).join(',') === '?entry=301,?entry=302'))
+    await reading.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(() => document.querySelector('.public-home-feature-ring img')?.naturalWidth > 0)
+    check('e-reading-layout-' + width, await reading.evaluate(grid => {
+      const [owner, column, universe] = [...grid.querySelectorAll('a')].map(a => a.getBoundingClientRect())
+      const avatar = grid.querySelector('.public-home-feature-ring').getBoundingClientRect()
+      return Math.abs(avatar.top + avatar.bottom - owner.top - owner.bottom) <= 2
+        && (innerWidth > 960 ? owner.right < column.left && column.right < universe.left
+          : owner.bottom < column.top && column.bottom < universe.top)
+    }))
+    await page.locator('.public-home-public').screenshot({ path: fileURLToPath(new URL('reading-' + width + '.png', output)) })
+    if (width === 1440) {
+      await recordsSection.screenshot({ path: fileURLToPath(new URL('records.png', output)) })
+      await page.locator('[aria-labelledby="home-featured-title"]').screenshot({ path: fileURLToPath(new URL('columns.png', output)) })
+    }
     check(`a2-rich-home-no-horizontal-overflow-${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     await page.screenshot({ path: fileURLToPath(new URL(`home-a2-${width}.png`, output)), fullPage: true })
   }
