@@ -86,8 +86,8 @@ function DetailEpisode({row,highlight=false}){
     <div className="work-airing-channels"><WorkspaceDisclosure label={`查看第 ${row.episode} 集的频道`}>{row.channels.map((c,i)=><p key={i}>{c.name} · {civilDay(new Date(c.start))} {airingTime(c.start,'Asia/Shanghai')}{c.cancelled?' · 已撤销':c.conflict?' · 待核对':''} <a href={c.source_url} target="_blank" rel="noreferrer">来源 ↗</a></p>)}</WorkspaceDisclosure></div>
   </li>
 }
-export function WorkAiring({item}){
-  const state=useAiring('tz=Asia%2FShanghai',{work:item.bangumi_id}),[expanded,setExpanded]=useState(false)
+export function WorkAiring({item,state}){
+  const [expanded,setExpanded]=useState(false)
   const rows=state.data?.results||[],next=state.data?.next_episode,remaining=rows.filter(row=>row.key!==next?.key),limit=next?3:4
   return <section className="work-airing" aria-label="作品放送安排"><header className="work-airing-heading"><h2>放送安排</h2><AiringCalendarButton work={item.bangumi_id}/></header>
     {state.status==='loading'?<p role="status">正在核对分集安排…</p>:state.status==='error'?<p role="alert">排程暂未读取。<button type="button" onClick={state.reload}>重新核对放送</button></p>:<>

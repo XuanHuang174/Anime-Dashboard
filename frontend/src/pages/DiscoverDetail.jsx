@@ -6,7 +6,8 @@ import gsap from 'gsap'
 import api from '../api/api.js'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import BackToTop from '../components/BackToTop.jsx'
-import {WorkAiring} from '../components/AiringSchedule.jsx'
+import WorkPanels, { NextEpisode } from '../components/WorkPanels.jsx'
+import useAiring from '../hooks/useAiring.js'
 import DiscoveryJournalProvider, { DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
 import { DiscoveryFailure, DiscoveryPoster } from './Discover.jsx'
 import { distinctOriginalTitle, discoveryReturn, validateDiscovery } from '../utils/discovery.js'
@@ -19,13 +20,17 @@ export default function DiscoverDetail() {
   const [resource, setState] = useState({ status: 'loading', identity: bangumiId }), [attempt, setAttempt] = useState(0), [expanded, setExpanded] = useState(false)
   const synopsis = useRef(null), [synopsisOverflow,setSynopsisOverflow] = useState(false)
   const state = resource.identity === bangumiId ? resource : { status: 'loading' }
-  const { authenticated } = usePublicSession()
+  const { authenticated, checking } = usePublicSession()
+  const [active, select] = useState(null)
+  const controls = useRef(null)
+  const airing = useAiring('tz=Asia%2FShanghai', { work: state.item?.bangumi_id, enabled: state.status === 'ready' })
   const origin = useRef({ id: bangumiId, value: location.state?.discoveryReturn })
   if (origin.current.id !== bangumiId || location.state?.discoveryReturn) origin.current = { id: bangumiId, value: location.state?.discoveryReturn }
   const returnTo = discoveryReturn(origin.current.value)
   const returnLabel = returnTo==='/'||returnTo.startsWith('/?') ? '首页' : returnTo.startsWith('/dashboard') ? '我的日历' : returnTo.startsWith('/pick') ? '帮我选番剧' : returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
+    select(null)
     setExpanded(false); setState({ status: 'loading', identity: bangumiId }); window.scrollTo({ top: 0, behavior: 'instant' })
     if (!/^[1-9]\d{0,9}$/.test(bangumiId) || Number(bangumiId) > 2147483647) {
       setState({ status: 'error', identity: bangumiId, error: { response: { status: 400, data: { detail: '作品链接不完整，请从公开目录重新选择。' } } } })
@@ -86,6 +91,11 @@ export default function DiscoverDetail() {
           {item.tags.length > 0 && <div className="discovery-detail-tags">
             {item.tags.map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag}</Link>)}
           </div>}
+          <NextEpisode data={airing.data} work={item.bangumi_id} onOpen={() => {
+            select('airing')
+            controls.current.querySelector('#show-airing').focus({ preventScroll: true })
+            controls.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+          }} />
           <section className="discovery-synopsis" aria-labelledby="discovery-story-title">
             <h2 id="discovery-story-title">作品简介</h2>
             <p id="work-story" ref={synopsis} className={!expanded ? 'is-collapsed' : ''}>
@@ -101,9 +111,7 @@ export default function DiscoverDetail() {
           <div className="discovery-detail-actions"><DiscoveryJournalAction item={item} detail /></div>
         </div>
       </section>
-      <div className="discovery-detail-body">
-        <WorkAiring key={item.bangumi_id} item={item}/>
-      </div>
+      <WorkPanels {...{ item, airing, authenticated, checking, active, select, controls }} />
       <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title">继续探索</h2></div><div className="discovery-continue-grid">
         <article className="discovery-thread"><h3>按题材查找</h3><div>{item.tags.slice(0, 6).map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag} ↗</Link>)}{!item.tags.length && <Link to="/discover">翻翻番剧精选 ↗</Link>}</div></article>
         <article className="discovery-thread is-similar">{item.can_explore === false ? <><p>推荐题材待补充</p><Link to="/discover">继续翻目录 ↗</Link></> : <>{!authenticated && <small>登录后继续探索</small>}<Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></>}</article>

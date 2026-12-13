@@ -11,7 +11,7 @@ export default function SeriesSummary(props) {
   const session = useSeriesSession()
   return <Summary key={`${session}:${props.bangumiId || props.recordId}`} {...props} session={session} />
 }
-function Summary({ client: baseClient = defaultClient, bangumiId, recordId, session, compact = false, onReviewIdentity, reviewLabel = '核对标准作品 ↗' }) {
+function Summary({ client: baseClient = defaultClient, bangumiId, disabledFallback = null, recordId, session, compact = false, onReviewIdentity, reviewLabel = '核对标准作品 ↗' }) {
   const [state, setState] = useState({ status: 'loading' }), [attempt, retry] = useState(0)
   const [adult, setAdult] = useState(false)
   const client = useMemo(() => recordId && adult ? baseClient.forScope('include_adult') : baseClient, [baseClient, recordId, adult])
@@ -55,7 +55,7 @@ function Summary({ client: baseClient = defaultClient, bangumiId, recordId, sess
       onLost: () => setState({ status: 'error', message: '系列资料或访问范围已变化，请重新读取。' }) })
     return () => monitor.dispose()
   }, [client, scope, session, state.status, data?.context])
-  if (state.status === 'disabled') return null
+  if (state.status === 'disabled') return disabledFallback
   return <section className={`series-summary${compact ? ' series-summary--compact' : ''}`} aria-label="系列与关联">
     <h3><span aria-hidden="true">⌘</span> 系列与关联</h3>
     {state.status === 'loading' ? <p role="status">正在读取关联资料…</p> : state.status === 'unlinked'

@@ -100,7 +100,7 @@ try{
   }
   await page.setViewportSize({width:1440,height:900})
   await page.getByRole('button',{name:'放送日历订阅',exact:true}).click();await dialogChecks(page,'public')
-  await page.goto(`${base}/discover/1902800001`);await page.locator('.work-airing-next').waitFor()
+  await page.goto(`${base}/discover/1902800001`);await page.locator('#show-airing').click();await page.locator('.work-airing-next').waitFor()
   const synopsis=page.locator('.discovery-synopsis>p').first()
   await page.getByRole('button',{name:'展开简介 ＋',exact:true}).waitFor()
   const collapsed=await synopsis.boundingBox();await page.getByRole('button',{name:'展开简介 ＋',exact:true}).click()

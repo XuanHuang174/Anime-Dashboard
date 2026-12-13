@@ -23,7 +23,7 @@ try{
   assert.equal(await cal.locator('[data-work-id="1902800001"]').count(),0)
   assert.equal(await cal.locator('[data-work-id="1902800002"]').count(),0)
   assert.equal(await cal.locator('.airing-row').count(),1)
-  await page.goto(`${base}/discover/1902800001`);await page.locator('.work-airing-next').waitFor();assert.ok(await page.locator('.work-airing ol>li').count()<=4)
+  await page.goto(`${base}/discover/1902800001`);await page.locator('#show-airing').click();await page.locator('.work-airing-next').waitFor();assert.ok(await page.locator('.work-airing ol>li').count()<=4)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   console.log('F2 read-only session check passed: late owner response discarded after account switch; compact detail renders at 390px.')
 }finally{await browser.close()}

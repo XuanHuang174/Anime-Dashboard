@@ -170,7 +170,7 @@ export function creditsRoute(path) {
 }
 export function creditsBackground(location) {
   const path = location?.pathname?.replace(/\/$/, '')
-  return ['/dashboard', '/recommendations', '/recommendations/similar', '/recommendations/tags'].includes(path) ? location : null
+  return ['/dashboard', '/recommendations', '/recommendations/similar', '/recommendations/tags'].includes(path) || /^\/discover\/[1-9]\d{0,9}$/.test(path) ? location : null
 }
 export function creditsNavigationState(location, scope) {
   return { creditsBackground: creditsBackground(location.state?.creditsBackground) || creditsBackground(location),

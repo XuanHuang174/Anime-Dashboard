@@ -5,11 +5,13 @@ import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { civilDay, shiftDay } from '../src/utils/airing.js'
+import { seriesPage } from '../tests/fixtures/seriesContract.js'
+import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsContract.js'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-d1-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-d2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -105,9 +107,21 @@ await context.route('**/*', async route => {
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
   if (path === 'rankings/') data = rankingFixture(url)
   else if (path === 'airing/' && broadcastMode === 'error') status = 503
+  else if (path === 'recommendations/series/93/workspace/') data = seriesPage({source:93})
+  else if (path === 'recommendations/capabilities/') data = {credits:creditsCapability}
+  else if (path === 'recommendations/credits/subjects/93/') data = creditsSummary(93, url.searchParams.has('expanded'))
   else if (path === 'airing/93/') {
     url.searchParams.set('date', civilDay())
-    data = { ...broadcastFixture(url), results: [], count: 0 }
+    data = broadcastFixture(url)
+    const date = shiftDay(civilDay(), 1)
+    const row = { ...data.results[0], kind:'broadcast', date, episode: 8, state:'scheduled', changed:false, channels:[],
+      item:{bangumi_id:93, title:'合成作品 13', original:'', season:'', type:'TV', cover:'', href:'/discover/93', tags:[], score:8.7},
+      key:'airing:93:8', start:date+'T20:00:00+08:00', end:date+'T20:30:00+08:00' }
+    data.source = { status:'fresh', precise_ready:true, observed_at:new Date().toISOString(),
+      window:[civilDay()+'T00:00:00+08:00',shiftDay(date,30)+'T00:00:00+08:00'] }
+    data.results = [row]
+    data.count = 1
+    data.next_episode = row
   }
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'discovery/') {
@@ -670,11 +684,45 @@ try {
   check('d1-rating', (await overview.locator('.discovery-source-score').innerText()).includes('样本较少')
     && await overview.locator('.discovery-source-score a').getAttribute('href') === 'https://bgm.tv/subject/93')
   await overview.locator('.entry-detail-buttons').waitFor()
-  await journalPage.locator('.work-airing').getByText(/暂未收录未来/).waitFor()
+  const panels = journalPage.locator('.work-panels')
+  const capturePanel = async name => {
+    await panels.evaluate(el => el.scrollIntoView({block:'start'}))
+    await journalPage.screenshot({path:fileURLToPath(new URL('panel-' + name + '.png', output))})
+    check('d2-mobile-' + name, await panels.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  }
+  const preview = journalPage.locator('.work-upcoming')
+  await preview.waitFor()
+  check('d2-preview', (await preview.innerText()).includes('第 8 集') && !await panels.locator('#work-panel').isVisible()
+    && !calls.some(c => c.path === 'recommendations/series/93/workspace/' || c.path === 'recommendations/credits/subjects/93/'))
+  const loads = () => calls.filter(c => c.path === 'airing/93/').length
+  const initialLoads = loads()
+  await preview.click()
+  await panels.locator('.work-airing-next').waitFor()
+  await capturePanel('airing')
+  check('d2-shared-schedule', loads() === initialLoads && await panels.locator('[data-episode-key]').count() === 1)
+  await panels.locator('#show-series').click()
+  await panels.locator('.series-summary li').first().waitFor()
+  await capturePanel('series')
+  await panels.locator('.series-summary .rec-button').click()
+  await journalPage.waitForURL('**/recommendations/series/93')
+  await journalPage.goBack()
+  await panels.locator('.series-summary li').first().waitFor()
+  check('d2-exclusive', await panels.locator('.work-airing').count() === 0 && await panels.locator('.series-summary li').count() === 3)
+  await panels.locator('#show-credits').click()
+  await panels.locator('.credits-studios button').first().waitFor()
+  await capturePanel('credits')
+  await panels.locator('.credits-cast-toggle').click()
+  await panels.locator('.credits-cast-list li').first().waitFor()
+  check('d2-cast', await panels.locator('.credits-cast-list li').count() === 61 && await panels.locator('.series-summary').count() === 0)
+  await journalPage.keyboard.press('Escape')
+  check('d2-escape', !await panels.locator('#work-panel').isVisible() && await panels.locator('#show-credits:focus').count() === 1)
+  await panels.locator('#show-airing').click()
+  await journalPage.evaluate(() => scrollTo(0,0))
   for (const width of [320,390,620,780,781,1024,1440]) {
     await journalPage.setViewportSize({width,height:940})
     check('d1-overview-' + width, await overview.evaluate(el => document.documentElement.scrollWidth <= innerWidth
       && el.querySelector('h1').getBoundingClientRect().left > el.querySelector('.discovery-poster').getBoundingClientRect().right))
+    check('d2-controls-' + width, await panels.locator('.work-switches').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     check('d1-schedule-' + width, await journalPage.locator('.work-airing').evaluate(el =>
       el.getBoundingClientRect().top >= document.querySelector('.work-overview').getBoundingClientRect().bottom))
     if ([320,390,1440].includes(width)) await journalPage.screenshot({path:fileURLToPath(new URL('detail-' + width + '.png', output))})

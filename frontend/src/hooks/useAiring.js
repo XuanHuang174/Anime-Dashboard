@@ -10,7 +10,7 @@ export default function useAiring(query,{privateView=false,work=null,enabled=tru
     if(!enabled)return
     const abort=new AbortController();setResource({key,status:'loading'})
     api.get(`airing/${work?work+'/':privateView?'mine/':''}?${query}`,{signal:abort.signal,optionalAuth:true,connectionRetry:false}).then(({data})=>{
-      if(!abort.signal.aborted&&(!privateView||session===seriesSession())){validateAiring(data,{session,privateView});if(work&&[...data.results,...data.references].some(row=>row.item?.bangumi_id!==work))throw Error('作品排程身份不一致。');setResource({key,status:'ready',data})}
+      if(!abort.signal.aborted&&(!privateView||session===seriesSession())){validateAiring(data,{session,privateView});if(work&&[...data.results,...data.references,...(data.next_episode?[data.next_episode]:[])].some(row=>row.item?.bangumi_id!==work))throw Error('作品排程身份不一致。');setResource({key,status:'ready',data})}
     }).catch(error=>{if(!abort.signal.aborted&&(!privateView||session===seriesSession()))setResource({key,status:'error',error})})
     return()=>abort.abort()
   },[key,attempt,refreshKey,session,privateView,work,enabled])

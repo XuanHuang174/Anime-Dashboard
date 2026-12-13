@@ -14,7 +14,7 @@ export default function CreditsSummary(props) {
   const session = useSeriesSession()
   return <Summary key={`${session}:${props.recordId || props.bangumiId}`} {...props} session={session} />
 }
-function Summary({ client: base = defaultClient, recordId, bangumiId, session }) {
+function Summary({ client: base = defaultClient, recordId, bangumiId, disabledFallback = null, session }) {
   const [adult, setAdult] = useState(false), [expanded, setExpanded] = useState(false), [attempt, retry] = useState(0)
   const [state, setState] = useState({ status: 'loading' }), [full, setFull] = useState(null)
   const root = useRef(null), navigate = useNavigate(), location = useLocation()
@@ -73,7 +73,7 @@ function Summary({ client: base = defaultClient, recordId, bangumiId, session })
     const context = gsap.context(() => gsap.fromTo(root.current, { y: 10, opacity: .45 }, { y: 0, opacity: 1, duration: .25, clearProps: 'transform,opacity' }), root.current)
     return () => context.revert()
   }, [state.status])
-  if (state.status === 'disabled') return null
+  if (state.status === 'disabled') return disabledFallback
   const data = state.data, section = (full?.data || data)?.sections.voice_actor
   const go = (kind, person) => navigate(`/recommendations/credits/${kind}/${person}`, { state: creditsNavigationState(location, scope) })
   return <section ref={root} className="credits-summary" aria-label="声优与制作资料">

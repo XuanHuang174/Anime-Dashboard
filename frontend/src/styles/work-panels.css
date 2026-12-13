@@ -1,0 +1,76 @@
+.public-site-layout .discovery-detail-page .work-panels {
+  padding: 0;
+  border: 0;
+  gap: 0;
+  scroll-margin-top: 126px;
+}
+.work-switches {
+  display: flex;
+  gap: 6px;
+  border-bottom: 2px solid #111;
+  margin-bottom: 2px;
+}
+.work-switches button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid transparent;
+  border-bottom: 0;
+  margin-bottom: -2px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 850;
+  color: #111;
+  cursor: pointer;
+}
+.work-switches button[aria-expanded=true] { border-color: #111; background: #ffe66d; }
+.work-switches button span { font-size: 14px; }
+.work-panel-content { margin-top: 16px; min-width: 0; overflow-wrap: anywhere; }
+.work-panel-content :is(.credits-summary, .series-summary, .work-airing) {
+  margin: 0;
+  background: #fffdf9;
+  border: 2px solid #111;
+  box-shadow: 4px 4px #111;
+  padding: clamp(14px, 2vw, 24px);
+}
+.work-panel-content :is(.credits-summary, .series-summary) h3 { font-size: 20px; }
+.work-panel-content > p, .work-panel-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.work-panel-login { font-weight: 800; border-bottom: 3px solid #4ecdc4; }
+.work-upcoming {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  background: #e4f6f2;
+  border: 0;
+  border-left: 5px solid #4ecdc4;
+  color: #111;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.work-upcoming small { color: #36544f; font-size: 12px; }
+.work-upcoming > span { margin-left: auto; font-weight: 900; }
+@media (hover:hover) {
+  .work-switches button[aria-expanded=false]:hover { background: linear-gradient(#e4f6f2 calc(100% - 2px), transparent 0); }
+  .work-upcoming:hover { border-color: #111; }
+}
+@media (max-width: 620px) {
+  .work-switches { gap: 0; }
+  .work-switches button { flex: 1 1 auto; min-height: 44px; font-size: 13px; gap: 3px; padding: 0 2px; }
+  .work-switches button span { font-size: 11px; }
+  .work-upcoming { padding: 10px; gap: 4px 7px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-panel-content { animation: work-reveal .18s ease-out; }
+  @keyframes work-reveal { from { opacity: .5; translate: 0 5px; } }
+}
