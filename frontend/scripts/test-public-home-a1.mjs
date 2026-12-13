@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-a1-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-a2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -252,11 +252,45 @@ try {
   const current = navigation.locator('[aria-current]')
   const navColor = link => link.evaluate(el => getComputedStyle(el).backgroundColor)
   const pickTool = page.locator('.discovery-opening a[href="/pick"]')
-  for (const width of [1440, 801, 800, 768, 701, 700, 621, 390, 320]) {
+  const searchButton = page.locator('.discovery-search button')
+  const selectedScope = page.locator('.discovery-scope [aria-pressed=true]')
+  const inactive = page.locator('.discovery-scope [aria-pressed=false]')
+  const controlStyle = link => link.evaluate(el => {
+    const { translate, boxShadow, transitionDuration, backgroundColor } = getComputedStyle(el)
+    return { translate, boxShadow, transitionDuration, backgroundColor }
+  })
+  await selectedScope.hover()
+  check('a2-selected-scope-stable', await navColor(selectedScope) === 'rgb(17, 17, 17)'
+    && (await controlStyle(selectedScope)).boxShadow.includes('rgb(78, 205, 196)'))
+  await inactive.hover()
+  check('a2-reduced-motion', (await controlStyle(inactive)).translate === 'none'
+    && (await controlStyle(inactive)).transitionDuration === '0s')
+  await searchButton.hover()
+  check('a2-search-hover', await navColor(searchButton) === 'rgb(78, 205, 196)')
+  await page.locator('#discovery-query').focus()
+  check('a2-focus-ring', await page.locator('.discovery-search').evaluate(el => getComputedStyle(el).outlineStyle === 'solid'))
+  await page.keyboard.press('Tab')
+  check('a2-keyboard-search', await searchButton.evaluate(el => el.matches(':focus-visible')))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const waitMotion = async el => el.evaluate(async node => {
+    node.getBoundingClientRect()
+    await Promise.all(node.getAnimations().map(animation => animation.finished))
+    return getComputedStyle(node).translate
+  })
+  await inactive.hover()
+  check('a2-inactive-lifts', await waitMotion(inactive) === '-1px -1px')
+  await pickTool.hover()
+  check('a2-picker-lifts', await waitMotion(pickTool) === '-2px -2px')
+  await page.mouse.down()
+  check('a2-picker-presses', await waitMotion(pickTool) === '1px 1px')
+  await page.mouse.move(1, 1)
+  await page.mouse.up()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [1440, 1001, 801, 800, 768, 701, 700, 621, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await current.hover()
-    if ([1440, 621, 320].includes(width)) await page.screenshot({
-      path: fileURLToPath(new URL(`directory-${width}.png`, output)), clip: { x: 0, y: 0, width, height: 350 }
+    if ([1440, 801, 621, 320].includes(width)) await page.screenshot({
+      path: fileURLToPath(new URL(`directory-${width}.png`, output)), clip: { x: 0, y: 0, width, height: 470 }
     })
     check('plus-directory-' + width, await navColor(current) === 'rgb(255, 253, 250)'
       && await navigation.getByRole('link').count() === 5 && await pickTool.isVisible()
@@ -264,6 +298,11 @@ try {
         const box = sel => document.querySelector(sel).getBoundingClientRect()
         const nav = box('.public-site-nav'), search = box('.discovery-search'), pick = box('.public-pick-tool')
         return document.documentElement.scrollWidth <= innerWidth && pick.right <= innerWidth
+          && Math.abs(box('.discovery-tabs button').bottom
+            - (innerWidth <= 620 ? box('.discovery-filter-top').top + box('.discovery-filter-top').height / 2
+              : box('.discovery-filter-top').bottom) + 2) < 1
+          && search.height === 48 && pick.height === 48
+          && (innerWidth <= 800 || Math.abs(pick.top - search.top) < 1)
           && (innerWidth > 800 ? pick.left >= search.right : pick.bottom <= search.top)
           && parseFloat(getComputedStyle(document.querySelector('.discovery-filter-top')).scrollMarginTop) >= nav.height
       }))
@@ -277,12 +316,23 @@ try {
   await pickTool.click()
   await page.locator('.quick-pick-page').waitFor()
   check('plus-picker-under-directory', await current.getAttribute('href') === '/discover')
+  check('a2-picker-action', await navColor(page.locator('.pick-primary')) === 'rgb(255, 230, 109)')
   await navigation.getByText('本季新番').click()
   await page.locator('.season-page').waitFor()
   check('plus-season', await current.getAttribute('href') === '/season')
+  const seasonTab = page.locator('.season-tabs [aria-pressed=true]')
+  await seasonTab.hover()
+  check('a2-season-selected', await navColor(seasonTab) === 'rgb(17, 17, 17)'
+    && (await controlStyle(seasonTab)).boxShadow.includes('rgb(78, 205, 196)'))
+  await page.screenshot({ path: fileURLToPath(new URL('season-320.png', output)) })
   await navigation.getByText('榜单').click()
   await page.locator('.rankings-page').waitFor()
   check('plus-rankings', await current.getAttribute('href') === '/rankings')
+  const rankingsTab = page.locator('.rankings-tabs [aria-pressed=true]')
+  await rankingsTab.hover()
+  check('a2-rankings-selected', await navColor(rankingsTab) === 'rgb(17, 17, 17)'
+    && (await controlStyle(rankingsTab)).boxShadow.includes('rgb(78, 205, 196)'))
+  await page.screenshot({ path: fileURLToPath(new URL('rankings-320.png', output)) })
   for (const [path, section] of [['/season?view=week', '/season'], ['/rankings?view=data', '/rankings'], ['/discover/71', '/discover']]) {
     await page.goto(origin + path)
     await page.locator('#public-content main:not(.workspace-route-loading)').first().waitFor()
