@@ -11,6 +11,7 @@ import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../compone
 import BackToTop from '../components/BackToTop.jsx'
 import {HomeAiring} from '../components/AiringSchedule.jsx'
 import HomeBroadcast from '../components/HomeBroadcast.jsx'
+import HomeRankings from '../components/HomeRankings.jsx'
 
 gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
@@ -100,7 +101,10 @@ export default function HomePage() {
         </div>
       </aside>
     </div>
-    {!preview && <HomeBroadcast />}
+    {!preview && <div className="home-boards">
+      <HomeBroadcast />
+      <HomeRankings />
+    </div>}
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
       <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2></div>
@@ -122,7 +126,6 @@ export default function HomePage() {
       </div>
     </section>
     <section className="public-home-season" aria-labelledby="home-season-title"><div><span>SEASON NOTES / 选片与放送</span><h2 id="home-season-title">这一季，想留住哪些故事？</h2><p>从已收录的本季作品出发，再翻翻来源星期表。</p></div><div><Link to="/season">挑选本季作品 ↗</Link><Link to="/season?view=week">查看本周放送 ↗</Link></div></section>
-    <section className="public-home-season public-home-rankings" aria-labelledby="home-rankings-title"><div><span>RANKINGS & DATA / 榜单与数据探索</span><h2 id="home-rankings-title">看看口碑，也看看样本。</h2><p>从公共榜单找到线索，沿着完整数据继续发现。</p></div><div><Link to="/rankings">翻翻口碑榜 ↗</Link><Link to="/rankings?view=score">查看评分榜 ↗</Link><Link to="/rankings?view=follow">查看关注榜 ↗</Link><Link to="/rankings?view=data">探索作品数据 ↗</Link></div></section>
     {!preview&&<HomeAiring/>}
     <HomeFeatured />
     <p className="public-home-credit">首页插画：X / @yng_hoti</p>

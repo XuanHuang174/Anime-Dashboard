@@ -19,6 +19,8 @@
 .public-site-layout { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: #fff5ee; }
 .public-site-layout > #public-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .public-site-layout :is(section[id], main[id], h1[id], h2[id]) { scroll-margin-top:90px; }
+/* Keep the cover width stable even before the external reset loads. */
+body:has(.public-home-page) { margin: 0; }
 .public-site-layout > #public-content > .public-home-page { flex: 1; }
 .public-site-nav__inner {
   box-sizing: border-box;

@@ -75,7 +75,7 @@ export default function HomeBroadcast() {
       </Link>)}</div>
   }
 
-  return <section className="public-home-section home-broadcast" aria-labelledby="home-broadcast-title">
+  return <section className="public-home-section home-board home-broadcast" aria-labelledby="home-broadcast-title">
     <div className="hb-head">
       <h2 id="home-broadcast-title"><i className="fa-solid fa-tower-broadcast" aria-hidden="true" /> 近日放送</h2>
       <div role="group" aria-label="选择放送日期">{days.map((label, i) =>

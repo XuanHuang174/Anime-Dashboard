@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-b-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-c-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -17,7 +17,11 @@ const records = [
   { id: 72, anime: { id: 902, chinese_title: 'A1 合成奇幻作品', japanese_title: 'Synthetic Fantasy', airing_period: '2020-7', base_tags: ['奇幻'], poster_url: '' }, personal_score: '8.8', watch_status: 'watching', watch_status_display: '在看', watched_eps: 3, total_eps: 12, review: '', custom_tags: [] },
 ]
 const report = { checks: [], errors: [] }
-const check = (name, value) => { assert.ok(value, name); report.checks.push(name) }
+const check = (name, value) => {
+  assert.ok(value, name)
+  report.checks.push(name)
+  if (process.env.HOME_QA_TRACE) console.log(name)
+}
 const browser = await chromium.launch({ headless: true, channel: 'msedge' })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 const calls = []
@@ -35,6 +39,24 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
   tags: ['日常'], excerpt: '这是仅用于本机验收的公开感想，验证摘要与完整记录的衔接。', href: `/showcase?record=${71 + index}&page_size=24` }))
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
+
+let rankingMode = 'ready'
+function rankingFixture(url) {
+  const options = Object.fromEntries(url.searchParams)
+  options.min_votes = Number(options.min_votes)
+  const results = rankingMode === 'empty' ? [] : ['海边邮局', '星轨列车', '夏日列车与星空下的约定', '第四部'].map((title, i) => ({
+    title, original: '', season: '', type: 'TV', cover: '', tags: [], bangumi_id: 81+i,
+    href: '/discover/' + (81+i), rank: i+1, rating_count: 1200-i*100,
+    score: (options.board === 'score' ? 9.5 : 9.1) - i/10, collection_count: 12345-i*100,
+    metric_status: { rating: 'verified', collection: 'verified' }
+  }))
+  return { version: 'public-rankings.d1.v1', kind: 'list', options, context: 'fixture',
+    source: { snapshot: 'a'.repeat(64), revision: 1, live: false, archive_at: '2026-12-01T00:00:00Z',
+      computed_at: '2026-12-05T00:00:00Z', archive_name: 'fixture.zip', as_of: '2026-12-05' },
+    policy: { official_rank: false, private_data_used: rankingMode === 'private', realtime_heat: false },
+    catalog_coverage: { public_count: 10 }, filters: { regions: ['日本'], tags: [], types: [], min_votes: [100] },
+    count: results.length, eligible_count: results.length, matching_count: 10, page: 1, pages: 1, page_size: 20, results }
+}
 
 let broadcastMode = 'fresh'
 function broadcastFixture(url) {
@@ -75,7 +97,8 @@ await context.route('**/*', async route => {
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'airing/' && broadcastMode === 'error') status = 503
+  if (path === 'rankings/') data = rankingFixture(url)
+  else if (path === 'airing/' && broadcastMode === 'error') status = 503
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
@@ -120,6 +143,34 @@ try {
   check('anonymous-home-loads-without-any-private-or-catalog-reads', !calls.some(call => /^(user\/|records\/|showcase\/|recommendations\/)/.test(call.path)))
   const navigation = page.getByRole('navigation', { name: '网站导航' })
   const panel = page.locator('.home-broadcast')
+  const ranks = page.locator('.home-ranks')
+  const board = name => ranks.getByRole('button', { name, exact: true }).click()
+  await ranks.getByText(/9.1 分/).waitFor()
+  check('rankings-only-default-public-top-three', calls.filter(c => c.path.startsWith('rankings/')).length === 1
+    && await ranks.locator('.hb-list a').count() === 3
+    && await ranks.locator('.hb-list a').first().getAttribute('href') === '/discover/81')
+  await board('评分')
+  await ranks.getByText(/9.5 分/).waitFor()
+  check('rankings-score-threshold', calls.some(c => c.path === 'rankings/' && c.query.includes('board=score') && c.query.includes('min_votes=100')))
+  await board('关注')
+  await ranks.getByText(/12,345/).waitFor()
+  check('rankings-follow-no-vote-filter', calls.some(c => c.path === 'rankings/' && c.query.includes('board=follow') && c.query.includes('min_votes=0')))
+  await ranks.locator('.hb-foot a').last().click()
+  await page.locator('.rankings-page[data-ready="true"]').waitFor()
+  check('rankings-opens-matching-list', new URL(page.url()).searchParams.get('view') === 'follow')
+  await page.goBack()
+  await ranks.getByText(/12,345/).waitFor()
+  check('rankings-restore-selection', await ranks.getByRole('button', { name: '关注' }).getAttribute('aria-pressed') === 'true')
+  rankingMode = 'empty'
+  await board('评分')
+  await ranks.getByText(/暂无符合/).waitFor()
+  rankingMode = 'private'
+  await board('口碑')
+  await ranks.getByText('重试').waitFor()
+  check('rankings-reject-private-response', !await ranks.locator('.hb-list a').count())
+  rankingMode = 'ready'
+  await ranks.getByText('重试').click()
+  await ranks.getByText(/9.1 分/).waitFor()
   const chooseDay = name => panel.getByRole('button', { name, exact: true }).click()
   await panel.locator('.hb-list a').first().waitFor()
   check('broadcast-public-only', !calls.some(call => call.path === 'airing/mine/' || call.path === 'season/'))
@@ -128,6 +179,7 @@ try {
   check('broadcast-date-and-details', (await panel.locator('.hb-foot a').getAttribute('href')).includes('date=' + shiftDay(civilDay(), 1))
     && await panel.locator('.hb-list a').count() === 3 && await panel.locator('.hb-list a').first().getAttribute('href') === '/discover/71')
   await panel.screenshot({ path: fileURLToPath(new URL('broadcast.png', output)) })
+  await page.locator('.home-boards').screenshot({ path: fileURLToPath(new URL('boards.png', output)) })
   broadcastMode = 'stale'
   await chooseDay('后天')
   await panel.getByText('来源星期参考').waitFor()
@@ -144,6 +196,9 @@ try {
   check('broadcast-retry', await panel.locator('.hb-list a').count() === 3)
   await page.setViewportSize({ width: 320, height: 900 })
   await panel.screenshot({ path: fileURLToPath(new URL('broadcast-320.png', output)) })
+  await ranks.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await ranks.screenshot({ path: fileURLToPath(new URL('ranks-320.png', output)) })
+  check('rankings-mobile-fits', await ranks.evaluate(el => el.scrollWidth <= el.clientWidth))
   check('broadcast-mobile-fits', await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
   await page.setViewportSize({ width: 1440, height: 900 })
   await panel.locator('.hb-foot a').click()
@@ -343,7 +398,9 @@ try {
   await page.reload()
   check('reduced-motion-starts-with-visible-unanimated-content', await page.locator('[data-home-motion]').evaluateAll(elements => elements.length > 10 && elements.every(element => !element.style.opacity && !element.style.transform)))
 
-  await page.locator('.public-home-feature-ring img').evaluate(image => image.decode())
+  const ownerAvatar = page.locator('.public-home-feature-ring img')
+  await ownerAvatar.scrollIntoViewIfNeeded()
+  await page.waitForFunction(() => document.querySelector('.public-home-feature-ring img')?.naturalWidth > 0)
   check('a2-owner-avatar-comes-from-public-owner-profile', await page.getByRole('img', { name: 'XHcode 的头像' }).isVisible())
   check('a2-owner-wording-is-consistent', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).count() === 1
     && await page.getByText('站长的公开记录', { exact: true }).count() === 1
