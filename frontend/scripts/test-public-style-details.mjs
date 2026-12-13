@@ -54,8 +54,8 @@ try{
  await page.goto(origin+'/');await page.locator('.public-home-feature').waitFor()
  assert.equal(await page.locator('.public-home-intro,.public-home-side-label,.public-home-art-caption,.public-home-ribbon').count(),0)
  await page.locator('.public-home-feature').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('[aria-labelledby=home-records-title]')?.dataset.homeLoading==='false')
- await page.locator('.public-home-feature').hover();await page.waitForTimeout(250);const featureShadow=await page.locator('.public-home-feature').evaluate(n=>getComputedStyle(n).boxShadow);assert(featureShadow.includes('255, 255, 255'),featureShadow)
- for(const link of await page.locator('.public-home-public-links>a').all()){await link.hover();await page.waitForTimeout(250);assert.equal(await link.evaluate(n=>getComputedStyle(n).boxShadow),'none')}
+ await page.locator('.public-home-feature').hover();await page.waitForTimeout(250);const featureShadow=await page.locator('.public-home-feature').evaluate(n=>getComputedStyle(n).boxShadow);assert(featureShadow.includes('17, 17, 17'),featureShadow)
+ for(const link of await page.locator('.public-home-public-links>a').all()){await link.hover();await page.waitForTimeout(250);assert((await link.evaluate(n=>getComputedStyle(n).boxShadow)).includes('17, 17, 17'))}
  for(const link of await page.locator('.public-home-season:not(.public-home-rankings) a').all()){await link.hover();await page.waitForTimeout(250);assert((await link.evaluate(n=>getComputedStyle(n).boxShadow)).includes('255, 255, 255'))}
  checks.push('homepage-adornments-and-targeted-shadows')
  for(const path of ['/featured','/universe']){

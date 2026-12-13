@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import HomeBoardSkeleton from './HomeBoardSkeleton.jsx'
 import api from '../api/api.js'
 import { rankingOptions, rankingQuery, validateRankings, RANKING_VIEWS, rankingTime } from '../utils/rankings.js'
 
@@ -27,7 +28,7 @@ function RankList({ board, origin }) {
     return () => controller.abort()
   }, [board, attempt])
 
-  if (result === null) return <p>正在读取{RANKING_VIEWS[board]}…</p>
+  if (result === null) return <HomeBoardSkeleton ranking label={`正在读取${RANKING_VIEWS[board]}`} />
   if (!result) return <p>榜单暂时无法读取。<button type="button" onClick={() => {
     setResult(null)
     retry(n => n + 1)

@@ -4,6 +4,7 @@ import api from '../api/api.js'
 import useAiring from '../hooks/useAiring.js'
 import { airingTime, civilDay, shiftDay } from '../utils/airing.js'
 import { validateSeason } from '../utils/season.js'
+import HomeBoardSkeleton from './HomeBoardSkeleton.jsx'
 import './HomeBroadcast.css'
 
 const zone = 'Asia/Shanghai'
@@ -30,7 +31,7 @@ function WeekdayReference({ date, reason, renderRows }) {
     return () => controller.abort()
   }, [day, attempt])
   if (items === false) return <p>星期表读取失败。<button onClick={() => { setItems(null); retry(n => n + 1) }}>重试</button></p>
-  if (!items) return <p>正在核对来源星期表…</p>
+  if (!items) return <HomeBoardSkeleton label="正在核对来源星期表" />
   return <><p>{reason} · {items.length ? '仅供星期参考，不代表当天播出' : '暂无可用星期参考'}</p>{items.length > 0 && renderRows(items)}</>
 }
 
@@ -82,7 +83,7 @@ export default function HomeBroadcast() {
         <button type="button" key={label} aria-pressed={offset === i} onClick={() => choose(i)}>{label}</button>)}</div>
     </div>
     <div className="hb-body" aria-live="polite">
-      {status === 'loading' ? <p>正在读取放送日程…</p>
+      {status === 'loading' ? <HomeBoardSkeleton label="正在读取放送日程" />
         : !valid ? <p>放送日程暂时无法读取。<button onClick={reload}>重试</button></p>
         : !precise ? <WeekdayReference key={date} date={date} reason={expired ? '分集来源已过期' : '分集排程暂不可用'} renderRows={renderRows} />
         : rows.length ? renderRows(rows)
@@ -90,6 +91,7 @@ export default function HomeBroadcast() {
     </div>
     <div className="hb-foot">
       <span>{date.slice(5).replace('-', '/')} · 北京时间 · 日本电视排程，不代表平台上线
+        {status === 'loading' && <span className="hb-time-placeholder" aria-hidden="true" />}
         {valid && Number.isFinite(observed) && ' · 核对于 ' + civilDay(new Date(observed)).slice(5).replace('-', '/') + ' ' + airingTime(observed, zone)}</span>
       <Link to={'/season?view=week&' + query}>完整放送日程 ↗</Link>
     </div>

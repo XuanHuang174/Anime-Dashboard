@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-e-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-polish-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -83,6 +83,8 @@ function broadcastFixture(url) {
     source: { status: stale ? 'stale' : 'fresh', precise_ready: !stale, observed_at } }
 }
 
+let releaseBoards
+const initialBoards = new Promise(resolve => { releaseBoards = resolve })
 await context.route('**/*', async route => {
   const url = new URL(route.request().url())
   const artwork = artworkFiles.find(image => image.src === url.href || image.fallback === url.pathname)
@@ -96,6 +98,7 @@ await context.route('**/*', async route => {
   }
   if (!url.pathname.startsWith('/api/')) return route.continue()
   const path = url.pathname.slice(5)
+  if (path === 'airing/' || path === 'rankings/') await initialBoards
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
@@ -150,7 +153,26 @@ try {
   const panel = page.locator('.home-broadcast')
   const ranks = page.locator('.home-ranks')
   const board = name => ranks.getByRole('button', { name, exact: true }).click()
+  const boards = page.locator('.home-boards')
+  await boards.locator('.hb-skeleton').nth(1).waitFor()
+  check('board-skeletons-reduced-motion', await boards.locator('.hb-skeleton').evaluateAll(nodes =>
+    nodes.every(node => node.children.length === 3 && !node.getAnimations().length)))
+  await boards.screenshot({ path: fileURLToPath(new URL('loading.png', output)) })
+  const sizes = async () => {
+    const heights = {}
+    for (const width of [320, 390, 768, 960, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      heights[width] = await boards.evaluate(el => el.offsetHeight)
+    }
+    return heights
+  }
+  const loading = await sizes()
+  releaseBoards()
   await ranks.getByText(/9.1 分/).waitFor()
+  await panel.locator('.hb-list a').first().waitFor()
+  const ready = await sizes()
+  console.log({ loading, ready })
+  check('boards-keep-height', Object.keys(loading).every(width => Math.abs(loading[width] - ready[width]) <= 1))
   check('rankings-only-default-public-top-three', calls.filter(c => c.path.startsWith('rankings/')).length === 1
     && await ranks.locator('.hb-list a').count() === 3
     && await ranks.locator('.hb-list a').first().getAttribute('href') === '/discover/81')
@@ -214,8 +236,9 @@ try {
   check('broadcast-back-keeps-day', await panel.getByText('明天').getAttribute('aria-pressed') === 'true')
   const ticket = page.locator('.public-home-personal')
   const journal = ticket.locator('.public-home-action')
-  check('ticket-offers-public-pick-without-loading-results',
-    await ticket.getByRole('link', { name: '帮我选三部' }).getAttribute('href') === '/pick'
+  check('explore-offers-public-pick-without-loading-results',
+    await page.locator('#explore').getByRole('link', { name: '帮我选三部' }).getAttribute('href') === '/pick'
+    && await ticket.locator('a').count() === 1
     && !calls.some(call => call.path.startsWith('quick-pick/')))
   check('home-navigation-offers-season-and-rankings', await navigation.getByRole('link').count() === 5
     && await navigation.getByText('本季新番').getAttribute('href') === '/season'
@@ -231,6 +254,15 @@ try {
   for (const width of [1440, 1024, 768, 760, 701, 700, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     check(`home-no-horizontal-overflow-${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    check('credit-and-pick-' + width, await page.evaluate(() => {
+      const title = document.querySelector('#home-explore-title')
+      const pick = document.querySelector('#explore a[href="/pick"]').getBoundingClientRect()
+      const rect = title.getBoundingClientRect()
+      return document.body.innerText.split('X：@yng_hoti').length === 2 && !document.querySelector('.public-home-credit')
+        && Math.abs(parseFloat(getComputedStyle(title, '::after').width) - rect.width) < 1
+        && pick.left > rect.right && Math.abs(pick.right - title.parentElement.getBoundingClientRect().right) < 1
+        && pick.top <= rect.top && pick.bottom >= rect.bottom
+    }))
     check(`home-title-clears-illustration-${width}`, await page.locator('.public-home-hero').evaluate(hero => {
       const art = hero.querySelector('.public-home-character').getBoundingClientRect()
       const lines = hero.querySelectorAll('h1 > span')
@@ -454,6 +486,14 @@ try {
   await page.goto(origin + '/')
   const reading = page.locator('.public-home-reading-grid')
   await reading.waitFor()
+  const owner = reading.locator('.public-home-feature')
+  const ownerColors = () => owner.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).boxShadow].join('|'))
+  const beforeHover = await ownerColors()
+  await owner.hover()
+  await page.waitForTimeout(250)
+  check('coral-no-hover-tint-or-tape', beforeHover.startsWith('rgb(255, 127, 115)') && beforeHover === await ownerColors()
+    && await page.locator('.public-home-feature,.public-home-personal').evaluateAll(nodes =>
+      nodes.every(el => getComputedStyle(el, '::before').content === 'none')))
   for (const path of ['/universe', '/featured']) {
     await reading.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await page.locator('[aria-labelledby="home-records-title"][data-home-status="ready"]').waitFor()

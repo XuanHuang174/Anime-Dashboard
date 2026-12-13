@@ -5,6 +5,7 @@ import gsap from 'gsap'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import { SHOWCASE_PATH } from '../utils/publicNavigation.js'
 import { homePosition, lastHomePosition } from '../utils/homeScroll.js'
+import siteArtwork from '../data/siteArtwork.json'
 import SiteArtwork from '../components/SiteArtwork.jsx'
 import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
 import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../components/HomePublicContent.jsx'
@@ -79,11 +80,11 @@ export default function HomePage() {
           </h1>
           <HomeSearch key={location.key} />
         </div>
-        <div className="public-home-art-scene" aria-hidden="true" data-home-motion="art">
+        <div className="public-home-art-scene" data-home-motion="art">
           <div className="public-home-ring" /><div className="public-home-halftone" />
           <SiteArtwork artwork="home" className="public-home-character" alt="" loading="eager" fetchPriority="high"
             sizes="(max-width: 1328px) 44vw, 563px" />
-          <span className="public-home-sticker">喜欢，就记下来！</span>
+          <span className="public-home-sticker">{siteArtwork.home.credit}</span>
         </div>
       </section>
       <aside className={`public-home-personal${authenticated ? ' is-member' : ''}`} aria-labelledby="home-journal-title" aria-busy={checking} data-home-motion="ticket">
@@ -94,7 +95,6 @@ export default function HomePage() {
           <p>{checking ? '正在确认登录状态…' : authenticated ? '记录 · 观看计划 · 回顾 · 片单 · 关注' : '建立自己的手账，记录与管理都在这里。'}</p>
         </div>
         <div className="public-home-ticket-action">
-          <Link className="public-home-ticket-pick" to="/pick"><i className="fa-solid fa-dice" aria-hidden="true" /> 帮我选三部</Link>
           <Link className="public-home-action" to="/dashboard" state={{ fromHomeTicket: true }}>
             {authenticated ? '回到我的手账' : '开始我的手账'} <span aria-hidden="true">→</span>
           </Link>
@@ -110,6 +110,7 @@ export default function HomePage() {
       <div className="public-home-section-title">
         <h2 id="home-explore-title">从你的喜欢出发</h2>
         {!authenticated && !checking && <span className="home-explore-login">登录后探索</span>}
+        <Link className="home-quick-pick" to="/pick"><i className="fa-solid fa-dice" aria-hidden="true" /> 帮我选三部</Link>
       </div>
       <div className="public-home-explore-grid">{explorationEntries.map(entry =>
         <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path}
@@ -163,7 +164,6 @@ export default function HomePage() {
       <h2 id="home-season-title"><i className="fa-solid fa-calendar-days" aria-hidden="true" /> 这一季，接着看</h2>
       <div><Link to="/season">挑选本季作品 ↗</Link><Link to="/season?view=week">查看本周放送 ↗</Link></div>
     </section>
-    <p className="public-home-credit">首页插画：X / @yng_hoti</p>
     <BackToTop theme="memphis" />
   </main>
 }

@@ -68,7 +68,7 @@ try {
   // use the real backend throughout.
   await page.route('**/api/home/selection/',route=>route.fulfill({json:{selection:{kind:'theme',title:'样式验收选页',reason:'公开合成资料',href:'/showcase',records:[{id:1,title:'合成选页',href:'/showcase',cover:'',tags:[]}]}}}))
   await page.goto(base+'/');await page.locator('.public-home-feature').waitFor();await page.waitForFunction(()=>document.querySelector('.public-home-page')?.dataset.homeLoading!=='true');await page.emulateMedia({reducedMotion:'reduce'});await page.locator('.public-home-feature').scrollIntoViewIfNeeded();await page.waitForTimeout(500);await page.locator('.public-home-feature').hover();await page.waitForTimeout(250)
-  assert.match(await page.locator('.public-home-feature').evaluate(el=>getComputedStyle(el).boxShadow),/rgb\(255, 143, 171\)/)
+  assert.match(await page.locator('.public-home-feature').evaluate(el=>getComputedStyle(el).boxShadow),/rgb\(17, 17, 17\)/)
   await page.locator('.public-home-pick-books>a').first().hover();await page.waitForTimeout(250);assert.equal(await page.locator('.public-home-pick-books>a').first().evaluate(el=>getComputedStyle(el).boxShadow),'none')
   assert.deepEqual(errors,[])
   console.log('E1 browser checks passed: private preview, consent, export, feed, pause/resume, scope, lost response, rotation, revoke, readonly, four widths and homepage hover styles.')

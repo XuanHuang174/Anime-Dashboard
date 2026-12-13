@@ -119,7 +119,6 @@ body:has(.public-home-page) { margin: 0; }
   margin: -24px 28px 0 40px; padding: 18px 24px;
   background: #ffe1ea; border: 2px solid #111; box-shadow: 6px 6px #111; transform: rotate(-.7deg);
 }
-.public-home-personal::before, .public-home-feature::before { content: ''; position: absolute; top: -12px; left: 43%; width: 86px; height: 21px; background: #ffe66dce; border: 1px solid #1113; transform: rotate(6deg); pointer-events: none; }
 .public-home-ticket-icon {
   display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 50px;
   background: var(--home-pink); border: 2px solid #111; font-size: 20px;
@@ -133,11 +132,12 @@ body:has(.public-home-page) { margin: 0; }
   align-self: stretch; display: flex; align-items: center; gap: 20px;
   border-left: 1px dashed #1116; padding-left: 22px;
 }
-.public-home-ticket-pick {
+.public-home-page #explore .home-quick-pick {
   display: inline-flex; align-items: center; min-height: 44px; gap: 6px;
-  color: #111; font-size: 14px; font-weight: 900; text-decoration: none; white-space: nowrap;
+  margin-left: auto; padding: 6px 12px; border: 2px solid #111; background: var(--home-yellow);
+  box-shadow: 3px 3px #111; color: #111; font-size: 14px; font-weight: 900; text-decoration: none; white-space: nowrap;
 }
-.public-home-ticket-pick:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+#explore .home-quick-pick:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .public-home-personal .public-home-action { background: var(--home-pink); white-space: nowrap; gap: 18px; }
 .public-home-personal:has(.public-home-action:is(:hover,:focus-visible)) { background: #ffc6d7; }
 .public-home-personal:has(.public-home-action:active) { background: var(--home-pink); }
@@ -166,7 +166,7 @@ body:has(.public-home-page) { margin: 0; }
 .public-home-section { margin-top: 40px; scroll-margin-top: 90px; }
 .public-home-section-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 23px; }
 .public-home-section-title h2 { position: relative; font-size: 28px; font-weight: 900; letter-spacing: -.04em; }
-#home-explore-title::after { content: ''; position: absolute; left: 0; bottom: -5px; width: 44%; height: 6px; background: var(--home-teal); transform: rotate(-2deg); }
+#home-explore-title::after { content: ''; position: absolute; left: 0; bottom: -5px; width: 100%; height: 6px; background: var(--home-teal); transform: rotate(-2deg); }
 .public-home-section-title p { font-size: 12px; font-weight: 700; white-space: nowrap; }
 .public-home-explore-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 19px; padding: 4px 4px; }
 .public-home-explore { --index-turn: 0deg; position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 18px 20px 20px; color: #111; text-decoration: none; background: #fffdfa; border: 2px solid #111; box-shadow: 5px 5px 0 #111; transform: rotate(var(--index-turn)); transition: translate .18s ease, box-shadow .18s ease; }
@@ -177,6 +177,12 @@ body:has(.public-home-page) { margin: 0; }
 .public-home-explore h3 { font-size: clamp(17px, 1.6vw, 22px); line-height: 1.4; font-weight: 900; }
 .public-home-explore p { margin-top: 5px; font-size: 14px; line-height: 1.6; }
 .home-explore-login { font-size: 12px; color: #51483f; white-space: nowrap; }
+@media (max-width: 460px) {
+  #explore .public-home-section-title { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+  #explore .home-quick-pick { grid-area: 1 / 2; }
+  .public-home-page #explore .home-quick-pick { padding-inline: 7px; font-size: 13px; }
+  .home-explore-login { grid-column: 1; }
+}
 #home-read-title::after {
   content: ''; position: absolute; inset: auto 0 -5px; height: 6px;
   background: var(--home-yellow); transform: rotate(-2deg);
@@ -190,8 +196,7 @@ body:has(.public-home-page) { margin: 0; }
   min-height: 136px; padding: 18px; position: relative; color: #111;
   text-decoration: none; border: 2px solid #111; box-shadow: 5px 5px #111;
 }
-.public-home-feature { background: var(--home-teal); }
-.public-home-feature::before { left: 64%; width: 72px; transform: rotate(-10deg); }
+.public-home-feature { background: #ff7f73; }
 .public-home-feature-ring {
   display: grid; place-items: center; border-radius: 50%; border: 3px solid #111;
   overflow: hidden; background: #fffdfa; font-size: 22px; font-weight: 900;
@@ -228,7 +233,6 @@ body:has(.public-home-page) { margin: 0; }
   .public-home-reading-grid a { gap: 10px; padding: 12px; }
   .public-home-reading-grid p { font-size: 12px; }
 }
-.public-home-page .public-home-credit { text-align: right; font-size: 12px; padding-top: 15px; }
 .public-site-nav a:focus-visible, .public-site-footer a:focus-visible, .public-home-page a:focus-visible { outline: 3px solid #111; outline-offset: 5px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .public-home-action:hover { translate: -2px -2px; box-shadow: 6px 6px 0 #111; }
@@ -259,12 +263,12 @@ body:has(.public-home-page) { margin: 0; }
   .public-home-hero-copy { padding: 21px 4% 36px; }
   .public-home-kicker { font-size: 10px; padding: 3px 5px; }
   .public-home-hero h1 { font-size: clamp(20px, 6.3vw, 38px); margin: 16px 0 22px; line-height: 1.32; }
-  .public-home-sticker { display: none; }
+  .public-home-sticker { bottom: 6%; right: 1%; font-size: 11px; padding: 2px 5px; transform: rotate(5deg); }
   .public-home-personal { flex-wrap: wrap; margin: -15px 7px 0; padding: 19px 16px; gap: 12px; }
   .public-home-ticket-icon { width: 38px; height: 48px; font-size: 18px; }
   .public-home-ticket-kicker { font-size: 11px; letter-spacing: .02em; }
   .public-home-personal h2 { font-size: 18px; }.public-home-personal p { font-size: 13px; }
-  .public-home-ticket-action { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-left: 0; border-top: 1px dashed #1115; padding: 11px 0 0; }
+  .public-home-ticket-action { width: 100%; justify-content: flex-end; border-left: 0; border-top: 1px dashed #1115; padding: 11px 0 0; }
   .public-home-ticket-action .public-home-action { min-height: 44px; font-size: 14px; padding: 9px 11px; gap: 8px; }
   .public-home-section { margin-top: 34px; }.public-home-section-title { gap: 10px; margin-bottom: 21px; }
   .public-home-section-title h2 { font-size: 24px; }.public-home-section-title p { font-size: 11px; }
@@ -286,8 +290,8 @@ body:has(.public-home-page) { margin: 0; }
   .public-site-footer { padding: 20px 16px; }
 }
 @media (max-width: 360px) {
-  .public-home-ticket-icon,.public-home-ticket-pick i { display: none; }
-  .public-home-ticket-pick,.public-home-ticket-action .public-home-action { font-size: 13px; }
+  .public-home-ticket-icon { display: none; }
+  .public-home-ticket-action .public-home-action { font-size: 13px; }
   .public-home-ticket-kicker { letter-spacing: 0; }.public-home-personal h2 { font-size: 16px; }
   .public-home-section-title > p { display: none; }
   .public-home-explore h3 { font-size: 15px; }
