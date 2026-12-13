@@ -40,7 +40,14 @@ try{
    const url=page.url();await page.getByRole('searchbox',{name:'搜索题材',exact:true}).fill('不存在的题材')
    await page.getByText('没有匹配选项',{exact:true}).waitFor();assert.equal(page.url(),url)
    await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false');assert(await trigger.evaluate(n=>document.activeElement===n))
-   await trigger.click();await page.getByRole('searchbox',{name:'搜索题材',exact:true}).fill('日常');await page.keyboard.press('Enter');await ready()
+   await trigger.click();await page.getByRole('searchbox',{name:'搜索题材',exact:true}).fill('日常');await page.keyboard.press('Enter')
+   if(path==='/discover'){
+    assert.equal(page.url(),url)
+    await page.getByRole('button',{name:/应用筛选/}).click()
+    await page.waitForURL(u=>u.searchParams.get('tag')==='日常')
+    await page.getByRole('button',{name:/更多筛选/}).click()
+   }
+   await ready()
    assert.equal(new URL(page.url()).searchParams.get('tag'),'日常');assert.equal(await trigger.innerText().then(s=>s.trim()),'日常');assert(await noOverflow());checks.push(`searchable-topic-${path}-${width}`)
   }
  }

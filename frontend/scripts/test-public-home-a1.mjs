@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-b1-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-b2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -111,7 +111,7 @@ await context.route('**/*', async route => {
       title: '合成作品 ' + (i + 1), original: '', season: '', type: 'TV', cover: '', tags: ['日常'],
       bangumi_id: 81 + i, href: '/discover/' + (81 + i), score: 8, release: '2026-10-01'
     }))
-    data = { version: 'public-discovery.v1', results, filters: { tags: [], types: [] }, next: 'fixture-next', previous: null,
+    data = { version: 'public-discovery.v1', results, filters: { tags: ['日常','音乐','校园','科幻','冒险'], types: ['TV','WEB'] }, next: 'fixture-next', previous: null,
       policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
   }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
@@ -359,10 +359,78 @@ try {
   await page.waitForURL(url => url.searchParams.get('tag') === '日常')
   check('b1-quick-filter-keeps-pending-search', new URL(page.url()).searchParams.get('q') === '列车')
   await page.locator('.discovery-back-filters').click()
-  check('b1-back-to-filter', await page.locator('#discovery-filters').isVisible()
-    && await page.locator('.discovery-filter-toggle').evaluate(n => n === document.activeElement))
+  const filterPanel = page.locator('#discovery-filters')
+  const toggleFilters = page.locator('.discovery-filter-toggle')
+  const countQueries = () => calls.filter(c => c.path === 'discovery/').length
+  const applyButton = filterPanel.locator('button[type=submit]')
+  const yearField = filterPanel.getByLabel('放送年份')
+  check('b1-back-to-filter', await filterPanel.evaluate(n => n.matches(':modal') && n.contains(document.activeElement)))
+  await page.locator('.discovery-card').first().waitFor()
+  const beforeFilters = countQueries()
+  await yearField.fill('2026')
+  await filterPanel.getByLabel('放送季度').selectOption('4')
+  await filterPanel.getByLabel('作品类型').selectOption('TV')
+  await filterPanel.locator('#discovery-topic').click()
+  await page.keyboard.press('Escape')
+  check('b2-escape-closes-menu-first', await filterPanel.isVisible() && !await filterPanel.locator('[role=listbox]').count())
+  for (const [width, height] of [[320, 568], [390, 844], [700, 480], [701, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForFunction(phone => document.querySelector('#discovery-filters').matches(':modal') === phone, width <= 700)
+    check('b2-panel-' + width, await filterPanel.evaluate(n => {
+      const box = n.getBoundingClientRect(), submit = n.querySelector('button[type=submit]').getBoundingClientRect()
+      return box.left >= 0 && box.right <= innerWidth && n.scrollWidth <= n.clientWidth
+        && (!n.matches(':modal') || (submit.bottom <= innerHeight && submit.top > 0))
+    }) && await yearField.inputValue() === '2026')
+    if (width === 1440) await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}))
+    await page.screenshot({ path: fileURLToPath(new URL('filters-' + width + '.png', output)) })
+  }
+  check('b2-draft-no-requests', countQueries() === beforeFilters && !new URL(page.url()).searchParams.has('year'))
+  await applyButton.click()
+  await page.waitForURL(url => url.searchParams.get('year') === '2026')
+  await page.locator('.discovery-card').first().waitFor()
+  check('b2-one-apply', countQueries() === beforeFilters + 1 && await page.locator('.catalog-chips button').count() === 4)
+  await toggleFilters.click()
+  await filterPanel.getByText('重置条件').click()
+  check('b2-reset-draft-only', await yearField.inputValue() === '' && countQueries() === beforeFilters + 1)
+  await page.keyboard.press('Escape')
+  check('b2-escape-restores-focus', await toggleFilters.evaluate(n => n === document.activeElement))
+  await toggleFilters.click()
+  await applyButton.click()
+  await page.waitForFunction(() => Math.abs(document.querySelector('.discovery-result-bar').getBoundingClientRect().top
+    - document.querySelector('.public-site-nav').getBoundingClientRect().height - 16) < 3)
+  check('b2-unchanged-applies-after-collapse', countQueries() === beforeFilters + 1)
+  await page.getByRole('button', { name: '移除2026 年' }).click()
+  await page.waitForURL(url => !url.searchParams.has('year'))
+  check('b2-remove-one', new URL(page.url()).searchParams.get('quarter') === '4')
+  await page.goBack()
+  await page.getByRole('button', { name: '移除2026 年' }).waitFor()
+  await page.setViewportSize({width:320,height:900})
+  await toggleFilters.click()
+  await yearField.fill('23')
+  await applyButton.click()
+  check('b2-invalid-year', await yearField.evaluate(n => !n.validity.valid) && await filterPanel.isVisible())
+  await filterPanel.getByText('取消').click()
+  check('b2-cancel-retains-query', new URL(page.url()).searchParams.get('year') === '2026')
   await page.locator('.catalog-actions').getByText('恢复默认').click()
   await page.waitForURL(origin + '/discover')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await toggleFilters.click()
+  await filterPanel.locator('#discovery-topic').click()
+  await filterPanel.getByRole('option', { name: '音乐' }).click()
+  const votes = filterPanel.getByLabel('评分人数')
+  await votes.selectOption('200')
+  await filterPanel.getByLabel('放送状态').selectOption('upcoming')
+  check('b2-upcoming-no-votes', await votes.isDisabled() && await votes.inputValue() === '0')
+  await filterPanel.getByLabel('放送状态').selectOption('released')
+  check('b2-restore-votes', await votes.inputValue() === '200')
+  await filterPanel.getByLabel('放送状态').selectOption('upcoming')
+  await applyButton.click()
+  await page.waitForURL(url => url.searchParams.get('release') === 'upcoming')
+  await filterPanel.waitFor({ state: 'hidden' })
+  const applied = new URL(page.url()).searchParams
+  check('b2-sheet-apply', applied.get('tag') === '音乐' && applied.get('sort') === 'newest'
+    && !applied.has('min_votes') && await page.locator('.catalog-chips button').count() === 2)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(origin + '/discover?release=upcoming')
   check('b1-upcoming-default', await page.locator('.discovery-sort select').inputValue() === 'newest')
   await page.evaluate(() => window.scrollTo(0, 0))

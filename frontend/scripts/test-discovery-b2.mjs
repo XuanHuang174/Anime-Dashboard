@@ -57,6 +57,7 @@ try {
   check('complete-scope-retains-future-work', (await ids()).includes(1900000100))
   await page.getByRole('button',{name:/筛选/}).first().click()
   await page.getByLabel('放送状态',{exact:true}).selectOption('upcoming')
+  await page.getByRole('button',{name:/应用筛选/}).click()
   await page.waitForURL(/release=upcoming/)
   await page.waitForFunction(()=>document.querySelector('.discovery-card')?.dataset.workId==='1900000100' && document.querySelectorAll('.discovery-card').length===1)
   check('upcoming-switches-to-time-order-without-rating-gate',await page.getByLabel('目录排序').inputValue()==='newest')

@@ -1,4 +1,5 @@
-import SearchableSelect from '../components/SearchableSelect.jsx'
+import CatalogFilters from '../components/CatalogFilters.jsx'
+import { activeFilters, catalogFilters, filterChanges } from '../utils/catalogFilters.js'
 import WorkspaceDisclosure from '../components/WorkspaceDisclosure.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -42,16 +43,18 @@ export default function Discover() {
   const [text, setText] = useState(params.get('q') || '')
   const [composing, setComposing] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const filterToggle = useRef(null)
+  useLayoutEffect(() => setExpanded(false), [location.key])
   const [attempt, setAttempt] = useState(0), [resource, setState] = useState({ status: 'loading', query: location.search })
   const state = resource.query === location.search ? resource : { status: 'loading', data: null, error: null }
   const [options, setOptions] = useState({ tags: [], types: ['TV', 'OVA', '剧场版', 'WEB', '短片', '动态漫画'] })
   const saved = discoveryPosition(location.key)
   useEffect(() => setText(params.get('q') || ''), [location.search])
   useEffect(() => {
-    if (composing || text.trim() === (params.get('q') || '')) return undefined
+    if (expanded || composing || text.trim() === (params.get('q') || '')) return undefined
     const timer = setTimeout(() => update({ q: text.trim() }, true), 450)
     return () => clearTimeout(timer)
-  }, [text, composing, location.search])
+  }, [text, expanded, composing, location.search])
   useEffect(() => {
     const controller = new AbortController()
     setState({ status: 'loading', query: location.search, data: null, error: null })
@@ -105,10 +108,17 @@ export default function Discover() {
     if (focus) node.focus({ preventScroll: true })
   }
   const navigateResults = (next, replace = false, reveal = true) => {
+    setExpanded(false)
     const query = next.toString(), search = query ? `?${query}` : ''
     pending.current = { search, focus: keyboard.current, reveal }
     if (search === location.search) {
-      if (reveal && state.status !== 'loading') { pending.current = null; revealResults(keyboard.current) }
+      if (reveal && state.status !== 'loading') {
+        pending.current = null
+        const focus = keyboard.current
+        // The inline panel must leave the flow before measuring this same URL.
+        if (expanded) requestAnimationFrame(() => revealResults(focus))
+        else revealResults(focus)
+      }
       return
     }
     setParams(next, { replace })
@@ -122,7 +132,6 @@ export default function Discover() {
     navigateResults(next, replace, !replace)
   }
   const page = token => { const next = new URLSearchParams(params); token ? next.set('cursor', token) : next.delete('cursor'); navigateResults(next) }
-  const filters = ['tag', 'year', 'quarter', 'type', 'region', 'release', 'min_votes'].filter(key => params.get(key))
   const policy = state.data?.policy
   const criteria = policy ? [
     policy.region && policy.region !== 'any' && (policy.region === 'unknown' ? '地区待补充' : policy.region),
@@ -131,7 +140,10 @@ export default function Discover() {
     policy.recent_grace && '近 30 天新番宽限',
   ].filter(Boolean) : []
   const scope = params.get('scope') || (params.get('q') ? 'all' : 'curated')
-  const release = params.get('release') || (scope === 'all' ? 'all' : 'released')
+  const { values, defaults } = catalogFilters(params, scope, params.get('q'))
+  const release = values.release
+  const filters = activeFilters(values, defaults)
+  const applyFilters = draft => update(filterChanges(draft, defaults, params.get('sort')))
   const broaden = () => update({ scope: 'all', region: '', min_votes: '0', release: 'all', sort: 'newest' })
   const remember = event => {
     const work = event.target.closest('[data-work-id]')
@@ -159,18 +171,19 @@ export default function Discover() {
     <section aria-labelledby="discovery-catalog-title" className="discovery-catalog">
       <h2 id="discovery-catalog-title" className="discovery-sr">作品筛选与结果</h2>
       <div className="workspace-catalog-controls"><div className="discovery-scope" aria-label="目录范围">{[['curated', '番剧精选'], ['all', '全部已收录']].map(([value, label]) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => update({ scope: value, region: '', min_votes: '', release: '', sort: value === 'all' ? 'newest' : 'merit' })}>{label}</button>)}</div>
-      <div className="discovery-filter-top"><div className="discovery-tabs" aria-label="快捷题材">{DISCOVERY_QUICK_TAGS.map(tag => <button type="button" key={tag} aria-pressed={(params.get('tag') || '') === tag} onClick={() => update({ tag })}>{tag || '全部'}</button>)}</div><button type="button" className="discovery-filter-toggle" aria-expanded={expanded} aria-controls="discovery-filters" onClick={() => setExpanded(value => !value)}><i className="fa-solid fa-sliders" aria-hidden="true" /> 更多筛选{filters.length > 0 ? ` ${filters.length}` : ''}</button></div>
+      <div className="discovery-filter-top"><div className="discovery-tabs" aria-label="快捷题材">{DISCOVERY_QUICK_TAGS.map(tag => <button type="button" key={tag} aria-pressed={(params.get('tag') || '') === tag} onClick={() => update({ tag })}>{tag || '全部'}</button>)}</div><button type="button" className="discovery-filter-toggle" ref={filterToggle} aria-expanded={expanded} aria-controls="discovery-filters" onClick={() => setExpanded(value => !value)}><i className="fa-solid fa-sliders" aria-hidden="true" /> 更多筛选{filters.length > 0 ? ` ${filters.length}` : ''}</button></div>
       </div>
-      <div id="discovery-filters" className="discovery-filters" hidden={!expanded}>
-        <div className="workspace-topic-field"><label htmlFor="discovery-topic">全部题材</label><SearchableSelect id="discovery-topic" label="全部题材" value={params.get('tag') || ''} onChange={tag => update({tag})} options={options.tags} allOption={{value:'',label:'不限题材'}} searchPlaceholder="搜索题材" contained/></div>
-        <label>放送年份<input type="number" inputMode="numeric" min="1000" max="9999" placeholder="例如 2026" key={params.get('year') || 'any'} defaultValue={params.get('year') || ''} onBlur={event => { if (event.target.value !== (params.get('year') || '')) update({ year: event.target.value }) }} onKeyDown={event => { if (event.key === 'Enter') event.target.blur() }} /></label>
-        <label>放送季度<select aria-label="放送季度" value={params.get('quarter') || ''} onChange={event => update({ quarter: event.target.value })}><option value="">不限季度</option>{['冬季 / 1—3 月', '春季 / 4—6 月', '夏季 / 7—9 月', '秋季 / 10—12 月'].map((label, i) => <option key={label} value={i+1}>{label}</option>)}</select></label>
-        <label>作品类型<select aria-label="作品类型" value={params.get('type') || ''} onChange={event => update({ type: event.target.value })}><option value="">全部类型</option>{options.types.map(type => <option key={type}>{type}</option>)}</select></label>
-        <label>作品地区<select aria-label="作品地区" value={params.get('region') || (scope === 'curated' ? '日本' : 'any')} onChange={event => update({ region: event.target.value || 'any' })}><option value="any">不限地区</option>{(options.regions || ['日本', '中国大陆', '美国', '法国', '英国', '韩国']).map(region => <option key={region}>{region}</option>)}<option value="unknown">地区待补充</option></select></label>
-        <label>放送状态<select aria-label="放送状态" value={release} onChange={event => update({ release: event.target.value, ...(event.target.value === 'upcoming' ? { sort: 'newest', min_votes: '0' } : {}) })}><option value="released">已放送</option><option value="upcoming">待播</option><option value="all">不限状态</option></select></label>
-        <label>评分人数<select aria-label="评分人数" value={params.get('min_votes') || (scope === 'curated' && release !== 'upcoming' && !params.get('q') ? '100' : '0')} onChange={event => update({ min_votes: event.target.value })}><option value="0">不限人数</option>{[100, 200, 500].map(count => <option key={count} value={count}>至少 {count} 人</option>)}</select></label>
-      </div>
+      <CatalogFilters open={expanded} values={values} defaults={defaults} options={options}
+        onCancel={() => { setExpanded(false); filterToggle.current?.focus({ preventScroll: true }) }}
+        onApply={applyFilters} />
       <div className="discovery-result-bar" ref={resultTarget} tabIndex={-1} aria-label="动画查找结果">
+        {filters.length > 0 && <div className="catalog-chips" aria-label="已选条件">
+          {filters.map(({ key, label }) => <button key={key} type="button" aria-label={'移除' + label}
+            onClick={() => applyFilters({ ...values, [key]: defaults[key],
+              ...(key === 'release' && release === 'upcoming' ? { min_votes: defaults.min_votes } : {}) })}>
+            {label} <span aria-hidden="true">×</span>
+          </button>)}
+        </div>}
         <span className="catalog-count" role="status" aria-live="polite">
           {state.status === 'loading' ? '查找中…' : state.status === 'ready'
             ? <>本页 <strong>{state.data.results.length}</strong> 部{state.data.next && <span>还有下一页</span>}</>
@@ -188,7 +201,6 @@ export default function Discover() {
           <button type="button" className="discovery-back-filters" aria-label="返回筛选" onClick={() => {
             setExpanded(true)
             root.current.querySelector('.discovery-filter-top')?.scrollIntoView({ block: 'start', behavior: 'instant' })
-            root.current.querySelector('.discovery-filter-toggle')?.focus({ preventScroll: true })
           }}><span>返回</span>筛选 ↑</button>
           {location.search && <button type="button" onClick={() => navigateResults(new URLSearchParams())}>恢复默认</button>}
           <label className="discovery-sort"><span>排序</span>
