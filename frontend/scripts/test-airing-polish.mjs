@@ -108,9 +108,9 @@ try{
   await page.getByRole('button',{name:'收起简介 −',exact:true}).click()
   for(const width of [320,390,768,1024,1440]){
     await page.setViewportSize({width,height:900});await overflow(page,`detail ${width}`)
-    const layout=await page.locator('.discovery-detail-body').evaluate(el=>[...el.children].map(c=>{const b=c.getBoundingClientRect();return{x:b.x,y:b.y,width:b.width}}))
-    if(width>1000)assert.ok(Math.abs(layout[0].y-layout[1].y)<1&&layout[1].x>layout[0].x,'desktop detail columns')
-    else assert.ok(layout[1].y>layout[0].y&&Math.abs(layout[1].x-layout[0].x)<1,'mobile detail stacks')
+    const overview=await page.locator('.work-overview').boundingBox()
+    const schedule=await page.locator('.discovery-detail-body .work-airing').boundingBox()
+    assert.ok(schedule.y>=overview.y+overview.height && Math.abs(schedule.width-overview.width)<2,'schedule follows the full overview')
     assert.equal(await page.locator('.work-airing [data-episode-key]').evaluateAll(rows=>new Set(rows.map(r=>r.dataset.episodeKey)).size),await page.locator('.work-airing [data-episode-key]').count(),'next episode appears once')
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
     await page.screenshot({path:`${out}/detail-${width}.png`,fullPage:true})

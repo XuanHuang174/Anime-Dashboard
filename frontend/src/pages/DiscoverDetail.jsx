@@ -10,7 +10,9 @@ import {WorkAiring} from '../components/AiringSchedule.jsx'
 import DiscoveryJournalProvider, { DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
 import { DiscoveryFailure, DiscoveryPoster } from './Discover.jsx'
 import { distinctOriginalTitle, discoveryReturn, validateDiscovery } from '../utils/discovery.js'
+import { workRelease } from '../utils/workRelease.js'
 import '../styles/discovery.css'
+import '../styles/work-overview.css'
 
 export default function DiscoverDetail() {
   const root = useRef(null), location = useLocation(), navigate = useNavigate(), { bangumiId } = useParams()
@@ -48,6 +50,8 @@ export default function DiscoverDetail() {
     }
   }
   const item = state.item
+  const release = item && workRelease(item)
+  const status = { upcoming: '待播', uncertain: '放送待确认', released: '已放送' }[item?.release_state]
   useLayoutEffect(() => {
     const node=synopsis.current
     if (!node || expanded) return undefined
@@ -61,17 +65,43 @@ export default function DiscoverDetail() {
     {state.status === 'loading' && <PublicLoading variant="detail" label="正在读取作品资料" onRetry={() => setAttempt(value => value+1)}/>}
     {state.status === 'error' && <><h1>这一页暂时无法读取</h1><DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} /><Link to={returnTo} onClick={goBack}>继续浏览{returnLabel} →</Link></>}
     {state.status === 'ready' && <DiscoveryJournalProvider items={[item]}>
-      <section className="discovery-detail-hero" aria-labelledby="discovery-work-title">
-        <div className="discovery-detail-art"><span className="discovery-tape" aria-hidden="true" /><DiscoveryPoster item={item} detail /></div>
-        <div className="discovery-detail-copy"><h1 id="discovery-work-title">{item.title}</h1>{distinctOriginalTitle(item) && <p className="discovery-original">{item.original}</p>}
-          <p className="discovery-detail-meta">{item.release || item.season || '放送时间待补充'} · {item.type || '类型待补充'}{item.release_state === 'upcoming' ? ' · 待播' : item.release_state === 'uncertain' ? ' · 放送状态待确认' : ''}</p>
-          <div className="discovery-detail-tags">{item.tags.map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag}</Link>)}</div>
-          <div className="discovery-source-score"><span>Bangumi 来源评分</span><strong>{item.score ? item.score.toFixed(1) : '—'}</strong><small>{item.rating_count == null ? '评分人数待补充' : `${item.rating_count.toLocaleString()} 人评分${item.rating_count < 100 ? ' · 样本较少' : ''}`}</small></div>
-          <div className="discovery-detail-actions"><DiscoveryJournalAction item={item} detail /></div><a className="discovery-story-anchor" href="#discovery-story-title" onClick={event=>{event.preventDefault();const heading=root.current.querySelector('#discovery-story-title');heading?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});heading?.focus({preventScroll:true})}}>阅读简介 ↓</a>
-          <div className="discovery-source">资料来自标准作品目录 · <a href={item.source_url} target="_blank" rel="noopener noreferrer">查看 Bangumi 来源 ↗</a></div>
+      <section className="discovery-detail-hero work-overview" aria-labelledby="discovery-work-title">
+        <div className="discovery-detail-art"><DiscoveryPoster item={item} detail /></div>
+        <div className="discovery-detail-copy">
+          <div className="work-identity">
+            <h1 id="discovery-work-title">{item.title}</h1>
+            {distinctOriginalTitle(item) && <p className="discovery-original">{item.original}</p>}
+            <p className="discovery-detail-meta">
+              <span>{release.label}{release.quarter && ' · ' + release.quarter}</span>
+              <span>{item.type || '类型待补充'}{status && ' · ' + status}</span>
+            </p>
+          </div>
+          <div className="discovery-source-score">
+            <strong>{item.score ? <><span aria-hidden="true">★ </span>{item.score.toFixed(1)}</> : '暂无评分'}</strong>
+            <a href={item.source_url} target="_blank" rel="noopener noreferrer" aria-label="查看 Bangumi 来源（新窗口）">Bangumi ↗</a>
+            <small>{item.rating_count == null ? '评分人数待补充' : item.rating_count.toLocaleString() + ' 人评分'}
+              {item.score > 0 && item.rating_count != null && item.rating_count < 100 && ' · 样本较少'}
+            </small>
+          </div>
+          {item.tags.length > 0 && <div className="discovery-detail-tags">
+            {item.tags.map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag}</Link>)}
+          </div>}
+          <section className="discovery-synopsis" aria-labelledby="discovery-story-title">
+            <h2 id="discovery-story-title">作品简介</h2>
+            <p id="work-story" ref={synopsis} className={!expanded ? 'is-collapsed' : ''}>
+              {item.synopsis.trim() || '简介待补充，可前往 Bangumi 查看作品资料。'}
+            </p>
+            {synopsisOverflow && <button type="button" aria-expanded={expanded} aria-controls="work-story"
+              onClick={() => {
+                if (expanded) synopsis.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+                setExpanded(value => !value)
+              }}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}
+            {item.synopsis_truncated && <p><a href={item.source_url} target="_blank" rel="noopener noreferrer">在 Bangumi 阅读完整简介 ↗</a></p>}
+          </section>
+          <div className="discovery-detail-actions"><DiscoveryJournalAction item={item} detail /></div>
         </div>
       </section>
-      <div className="discovery-detail-body"><section className="discovery-synopsis" aria-labelledby="discovery-story-title"><h2 id="discovery-story-title" tabIndex={-1}>作品简介</h2><p ref={synopsis} className={!expanded ? 'is-collapsed' : ''}>{item.synopsis || '这部作品的简介尚未补充。可以前往来源页面查看资料。'}</p>{synopsisOverflow && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起简介 −' : '展开简介 ＋'}</button>}{item.synopsis_truncated && <p>简介较长，完整资料可前往 Bangumi 来源页面查看。</p>}</section>
+      <div className="discovery-detail-body">
         <WorkAiring key={item.bangumi_id} item={item}/>
       </div>
       <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title">继续探索</h2></div><div className="discovery-continue-grid">

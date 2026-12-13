@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-c2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-d1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -105,6 +105,10 @@ await context.route('**/*', async route => {
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
   if (path === 'rankings/') data = rankingFixture(url)
   else if (path === 'airing/' && broadcastMode === 'error') status = 503
+  else if (path === 'airing/93/') {
+    url.searchParams.set('date', civilDay())
+    data = { ...broadcastFixture(url), results: [], count: 0 }
+  }
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'discovery/') {
     if (heldCatalog) await heldCatalog
@@ -122,8 +126,10 @@ await context.route('**/*', async route => {
       policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
   }
   else if (path === 'discovery/93/') data = { version: 'public-discovery.v1', item: {
-    bangumi_id: 93, title: '合成作品 13', original: '', cover: '', tags: [], type: 'TV', season: '', score: 8.7,
-    href: '/discover/93', synopsis: '合成简介', source_url: 'https://bgm.tv/subject/93'
+    bangumi_id: 93, title: '合成作品 13 · 夏日列车与星空下的约定', original: '夜空を越える列車と夏の日の約束',
+    cover: '', tags: ['校园', '日常'], type: 'TV', season: '', score: 8.7, rating_count: 41,
+    release: '2026-10-01', release_state: 'released',
+    href: '/discover/93', synopsis: '夏天的最后一班列车驶过山谷，沿途的风景让人想起很久以前的约定。'.repeat(16), source_url: 'https://bgm.tv/subject/93'
   } }
   else if (path === 'discovery/journal/') data = {
     version: 'discovery-journal.v1', owner_id: 41001,
@@ -658,6 +664,27 @@ try {
   const startOffset = await offset()
   await refCard.locator('.discovery-cover-link').click()
   await journalPage.locator('.discovery-detail-hero').waitFor()
+  const overview = journalPage.locator('.work-overview')
+  check('d1-release', await overview.locator('.discovery-detail-meta').evaluate(el =>
+    ['2026年10月1日','秋季','TV','已放送'].every(label => el.innerText.includes(label))))
+  check('d1-rating', (await overview.locator('.discovery-source-score').innerText()).includes('样本较少')
+    && await overview.locator('.discovery-source-score a').getAttribute('href') === 'https://bgm.tv/subject/93')
+  await overview.locator('.entry-detail-buttons').waitFor()
+  await journalPage.locator('.work-airing').getByText(/暂未收录未来/).waitFor()
+  for (const width of [320,390,620,780,781,1024,1440]) {
+    await journalPage.setViewportSize({width,height:940})
+    check('d1-overview-' + width, await overview.evaluate(el => document.documentElement.scrollWidth <= innerWidth
+      && el.querySelector('h1').getBoundingClientRect().left > el.querySelector('.discovery-poster').getBoundingClientRect().right))
+    check('d1-schedule-' + width, await journalPage.locator('.work-airing').evaluate(el =>
+      el.getBoundingClientRect().top >= document.querySelector('.work-overview').getBoundingClientRect().bottom))
+    if ([320,390,1440].includes(width)) await journalPage.screenshot({path:fileURLToPath(new URL('detail-' + width + '.png', output))})
+  }
+  const storyButton = overview.locator('.discovery-synopsis button')
+  await storyButton.click()
+  check('d1-expanded', await storyButton.getAttribute('aria-expanded') === 'true'
+    && await overview.locator('#work-story').evaluate(n => n.scrollHeight <= n.clientHeight + 1))
+  await storyButton.click()
+  check('d1-collapsed', await storyButton.getAttribute('aria-expanded') === 'false')
   await journalPage.setViewportSize({width:1440, height:940})
   await journalPage.goBack()
   await refCard.locator('.discovery-cover-link:focus').waitFor()

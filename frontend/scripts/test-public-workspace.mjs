@@ -25,7 +25,7 @@ try{
   await page.setViewportSize({width:1440,height:1000})
   const work=page.locator(card).first();await work.locator('a').first().scrollIntoViewIfNeeded();const y=await page.evaluate(()=>scrollY),url=page.url()
   await work.locator('a').first().click();await page.locator('.discovery-detail-hero').waitFor();const index=await page.evaluate(()=>history.state?.idx),detail=page.url()
-  await page.getByRole('link',{name:'阅读简介 ↓',exact:true}).click();await page.locator('#discovery-story-title').waitFor()
+  await page.locator('.work-overview #work-story').scrollIntoViewIfNeeded()
   assert.equal(page.url(),detail);assert.equal(await page.evaluate(()=>history.state?.idx),index)
   assert(await page.getByRole('link',{name:`← 返回${label}`,exact:true}).count())
   await page.getByRole('link',{name:`← 返回${label}`,exact:true}).click();await page.locator(card).first().waitFor();await page.waitForTimeout(200)

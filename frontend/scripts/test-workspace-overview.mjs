@@ -38,7 +38,7 @@ try{
  await page.setViewportSize({width:1440,height:900})
  await page.getByRole('button',{name:'年份',exact:true}).click()
  const detail=page.locator('.ranking-mini-row a').first();await detail.scrollIntoViewIfNeeded();const y=await page.evaluate(()=>scrollY)
- await detail.click();await page.locator('.discovery-detail-hero').waitFor();await page.getByRole('link',{name:'阅读简介 ↓',exact:true}).click()
+ await detail.click();await page.locator('.work-overview #work-story').scrollIntoViewIfNeeded()
  await page.getByRole('link',{name:'← 返回榜单与数据',exact:true}).click();await ready();await page.waitForTimeout(150)
  assert.equal(await page.getByRole('button',{name:'年份',exact:true}).getAttribute('aria-pressed'),'true')
  assert(Math.abs(await page.evaluate(()=>scrollY)-y)<10);checks.push('overview-chart-detail-return')
