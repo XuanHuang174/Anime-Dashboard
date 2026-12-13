@@ -122,6 +122,33 @@ class AdapterTests(SimpleTestCase):
         with patch('recommendations.airing_sources.MAX_BYTES',5):
             with self.assertRaises(ValueError):client.get(response.url)
 
+    def test_same_revision_only_allows_newer_explicit_cancellation(self):
+        previous = bundle()
+        previous['programmes'][0]['revision'] = 0
+        previous = rehash(previous)
+
+        def observe(base, **fields):
+            client = Mock(receipts=[])
+            client.get.side_effect = [
+                xml('Prog', [raw_program(**fields)]), xml('Ch', base['channels']),
+                xml('Title', base['titles']), json.dumps({'items': base['bangumi_data']}),
+            ]
+            return collect(*map(stamp, base['window']), client=client, previous=base,
+                           observed_at=stamp(base['observed_at']) + timedelta(hours=1))
+
+        deleted = dict(Revision='0', Deleted='1', LastUpdate='2026-12-06 13:00:00')
+        result = observe(previous, **deleted)
+        self.assertTrue(result['programmes'][0]['deleted'])
+        self.assertEqual(schedule_changes(build(previous), build(result, clock=NOW+timedelta(hours=1)))['cancelled'], ['syoboi:1'])
+        self.assertTrue(observe(result, **deleted)['programmes'][0]['deleted'])
+        for change in [dict(LastUpdate='2026-12-06 12:00:00'), dict(LastUpdate='2026-12-06 11:00:00'),
+                       dict(Count='9'), dict(TID='11'), dict(ChID='57'), dict(StOffset='0'),
+                       dict(StTime='2026-12-07 01:30:00'), dict(Flag='8')]:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'revision'):
+                observe(previous, **(deleted | change))
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            observe(result, Revision='0', Deleted='0', LastUpdate='2026-12-06 14:00:00')
+
     def test_delta_uses_watermark_and_updates_original_pid_without_recurrence(self):
         previous=bundle();changed=raw_program(StTime='2026-12-07 02:25:00',EdTime='2026-12-07 02:55:00',Revision='2')
         class Client:

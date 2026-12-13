@@ -199,9 +199,18 @@ def collect(start, end, *, client=None, previous=None, observed_at=None):
     for row in invalid:
         old.pop(row['pid'], None)
     for pid,row in parsed.items():
-        prior=old.get(pid)
-        if prior and (row['revision']<prior['revision'] or row['revision']==prior['revision'] and any(row[k]!=prior[k] for k in ('start','end','deleted','tid','channel','episode'))):
-            raise ValueError('Upstream programme revision regressed or changed without a revision')
+        prior = old.get(pid)
+        if prior and row['revision'] <= prior['revision']:
+            # Syoboi can mark a PID deleted without bumping Revision. Only
+            # accept a later, explicit cancellation of the very same airing.
+            changed = any(row[k] != prior[k] for k in ('start','end','tid','channel','episode'))
+            if row['deleted'] != prior['deleted']:
+                changed = changed or not row['deleted'] or (
+                    stamp(row['last_update']) <= stamp(prior['last_update'])
+                    or any(row[k] != prior[k] for k in ('flags','offset','warning'))
+                )
+            if row['revision'] < prior['revision'] or changed:
+                raise ValueError('Upstream programme revision regressed or changed without a revision')
         old[pid]=row
     previous_ids = {row['pid'] for row in previous['programmes']} if previous else set()
     selected = [row for row in old.values() if start <= stamp(row['start']) < end
