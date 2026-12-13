@@ -28,7 +28,7 @@
 @media(max-width:1000px) { .discovery-detail-body { grid-template-columns:minmax(0,1.35fr) minmax(240px,1fr); gap:24px; }.discovery-journal-note { padding:24px 18px; }.discovery-synopsis { padding:22px; } }
 @media(max-width:620px) {
  .discovery-opening-row { padding:22px 0; }.discovery-scope { gap:8px; margin-top:15px; }.discovery-scope > span { flex-basis:100%; margin:5px 0 0; font-size:11px; }
- .discovery-card-meta { grid-template-columns:1fr; gap:3px; min-height:6.2em; align-content:start; }.discovery-card-meta > span:first-child { white-space:nowrap; display:block; text-overflow:ellipsis; }.discovery-rating { text-align:left; }
+ .discovery-rating { text-align:left; }
  .discovery-card-bottom { gap:6px; flex-direction:column; min-height:83px; }.discovery-card-bottom > a { padding:5px 0; }.discovery-card-bottom .discovery-member-login { padding-top:5px; }
  .discovery-detail-body { grid-template-columns:1fr; gap:28px; padding-top:24px; }.discovery-synopsis { padding:20px 17px; }.discovery-journal-note { padding:25px 20px; }
  .discovery-member-actions.is-detail { width:100%; }.discovery-journal-note h2 { font-size:22px; }.discovery-continue { margin-top:34px; }.discovery-continue-grid { grid-template-columns:1fr; gap:18px; }.discovery-thread { padding:22px 20px; }.discovery-thread h3 { font-size:21px; }

@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-b2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-c1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -108,11 +108,22 @@ await context.route('**/*', async route => {
   else if (path === 'discovery/') {
     const query = url.searchParams.get('q')
     const results = Array.from({ length: 24 }, (_, i) => ({
-      title: '合成作品 ' + (i + 1), original: '', season: '', type: 'TV', cover: '', tags: ['日常'],
-      bangumi_id: 81 + i, href: '/discover/' + (81 + i), score: 8, release: '2026-10-01'
+      title: i === 1 ? '夏日列车与星空下的约定 · 一段很长很长的旅途' : '合成作品 ' + (i + 1),
+      original: i === 0 ? '合成作品 1' : '夜空を越える列車と夏の日の約束', season: '', type: 'TV',
+      cover: i === 0 ? origin + artworkManifest.home.variants[0].fallback : '', tags: ['日常', '校园', '治愈'],
+      bangumi_id: 81 + i, href: '/discover/' + (81 + i), score: i === 1 ? null : 8.7,
+      rating_count: [23818, null, 41][i] ?? (i === 1 ? null : 1200),
+      release: ['2026-10-01', '2027-04', '2024', ''][i] ?? '2026-10-01',
+      release_state: i === 1 ? 'upcoming' : i === 2 ? 'uncertain' : 'released'
     }))
     data = { version: 'public-discovery.v1', results, filters: { tags: ['日常','音乐','校园','科幻','冒险'], types: ['TV','WEB'] }, next: 'fixture-next', previous: null,
       policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
+  }
+  else if (path === 'discovery/journal/') data = {
+    version: 'discovery-journal.v1', owner_id: 41001,
+    results: url.searchParams.get('ids').split(',').map((id, i) => ({
+      bangumi_id: Number(id), record_id: i === 1 ? 71 : null, watch_status: i === 1 ? 'completed' : null
+    }))
   }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
     selection: emptyHome ? null : customSelection ?? { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
@@ -257,6 +268,19 @@ try {
   await page.waitForURL(origin + '/discover')
   await page.locator('#discovery-title').waitFor()
   check('discovery-navigation-points-to-public-directory', await page.locator('#discovery-title').isVisible())
+  const cards = page.locator('.discovery-card')
+  await cards.first().locator('img.is-loaded').waitFor()
+  check('c1-score-and-source', await cards.first().locator('.catalog-score').innerText().then(s => s.includes('8.7'))
+    && (await cards.first().locator('.discovery-card-meta').innerText()).includes('Bangumi · 23,818 人评分'))
+  check('c1-precise-dates', await cards.evaluateAll(nodes => ['2026-10-01 · TV', '2027-04 · TV · 待播', '2024 · TV · 放送待确认', '日期待补 · TV']
+    .every((expected, i) => nodes[i].querySelector('.discovery-card-meta span').textContent === expected)))
+  check('c1-missing-and-small-samples', await cards.nth(1).locator('.catalog-score').innerText() === '暂无评分'
+    && (await cards.nth(2).innerText()).includes('样本较少'))
+  check('c1-no-redundant-original', await cards.first().locator('.catalog-original').count() === 0
+    && await cards.nth(1).locator('.catalog-original').count() === 1)
+  const cover = cards.first().locator('.discovery-cover-link')
+  await cover.hover()
+  check('c1-reduced-motion', await cover.locator('img').evaluate(el => getComputedStyle(el).transform === 'none'))
   const current = navigation.locator('[aria-current]')
   const navColor = link => link.evaluate(el => getComputedStyle(el).backgroundColor)
   const pickTool = page.locator('.discovery-opening a[href="/pick"]')
@@ -287,6 +311,10 @@ try {
   })
   await inactive.hover()
   check('a2-inactive-lifts', await waitMotion(inactive) === '-1px -1px')
+  await cover.hover()
+  await waitMotion(cover.locator('img'))
+  check('c1-cover-feedback', await cover.evaluate(el => getComputedStyle(el.querySelector('.discovery-poster')).boxShadow.includes('78, 205, 196')
+    && getComputedStyle(el.querySelector('img')).transform !== 'none'))
   await pickTool.hover()
   check('a2-picker-lifts', await waitMotion(pickTool) === '-2px -2px')
   await page.mouse.down()
@@ -298,6 +326,20 @@ try {
     await page.setViewportSize({ width, height: 900 })
     await current.hover()
     await page.locator('.discovery-card').first().waitFor()
+    check('c1-poster-layout-' + width, await cards.evaluateAll(nodes => {
+      const first = nodes[0].getBoundingClientRect()
+      const actions = nodes[0].querySelector('.discovery-card-bottom').getBoundingClientRect()
+      const titleTop = nodes[0].querySelector('h3').getBoundingClientRect().top
+      return nodes.every(n => {
+        const poster = n.querySelector('.discovery-cover-link').getBoundingClientRect()
+        const score = n.querySelector('.catalog-score').getBoundingClientRect()
+        const bar = n.querySelector('.discovery-card-bottom').getBoundingClientRect()
+        return Math.abs(poster.height - poster.width * 1.5) < 1 && score.top > poster.top && score.top - poster.top < 12
+          && score.right < poster.right && poster.right - score.right < 12 && score.left >= poster.left
+          && (poster.top > first.top + 1 || (Math.abs(bar.top - actions.top) < 1
+            && Math.abs(n.querySelector('h3').getBoundingClientRect().top - titleTop) < 1))
+      })
+    }))
     check('b1-toolbar-' + width, await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect()
       const first = rect('.discovery-card')
@@ -550,6 +592,27 @@ try {
   await page.waitForURL(origin + '/')
   await page.getByRole('link', { name: /回到我的手账/ }).waitFor()
   check('return-home-keeps-login-and-does-not-open-logout-dialog', await page.evaluate(() => Boolean(localStorage.getItem('anime_journal_access_token'))) && await page.locator('#logoutConfirmTitle').count() === 0)
+  const journalPage = await context.newPage()
+  await journalPage.goto(origin + '/discover')
+  const signedCards = journalPage.locator('.discovery-card')
+  const owned = signedCards.nth(1).locator('.discovery-entry-trigger')
+  await owned.waitFor()
+  for (const width of [1440, 390, 320]) {
+    await journalPage.setViewportSize({width, height: 940})
+    await signedCards.first().locator('.discovery-cover-link').evaluate(n => n.scrollIntoView({ block: 'start' }))
+    await journalPage.evaluate(() => window.scrollBy(0, -120))
+    await journalPage.screenshot({path:fileURLToPath(new URL('cards-' + width + '.png', output))})
+    await owned.click()
+    check('c1-journal-menu-' + width, (await owned.innerText()).includes('看过')
+      && await journalPage.locator('.discovery-status-popover:popover-open button').count() === 4)
+    await journalPage.keyboard.press('Escape')
+    const menu = signedCards.first().locator('.discovery-action-menu')
+    await menu.locator('summary').click()
+    check('c1-more-actions-' + width, (await menu.innerText()).includes('资料纠错')
+      && await menu.locator('div').first().evaluate(el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth))
+    await journalPage.keyboard.press('Escape')
+  }
+  await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))
   const ticketY = () => ticket.evaluate(node => node.getBoundingClientRect().top)

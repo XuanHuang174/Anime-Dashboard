@@ -9,7 +9,7 @@ import { useGSAP } from '@gsap/react'
 import api from '../api/api.js'
 import BackToTop from '../components/BackToTop.jsx'
 import DiscoveryJournalProvider, { DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
-import { DISCOVERY_QUICK_TAGS, discoveryPosition, rememberDiscovery, validateDiscovery } from '../utils/discovery.js'
+import { DISCOVERY_QUICK_TAGS, discoveryPosition, distinctOriginalTitle, rememberDiscovery, validateDiscovery } from '../utils/discovery.js'
 import '../styles/discovery.css'
 import '../styles/discovery-b2.css'
 import '../styles/discovery-b3.css'
@@ -36,6 +36,38 @@ export function DiscoveryRating({ item }) {
   return <span className="discovery-rating"><span>Bangumi {item.score ? item.score.toFixed(1) : '暂无评分'}</span><small>{item.rating_count == null ? '评分人数待补' : `${item.rating_count.toLocaleString()} 人评分`}{item.rating_count != null && item.rating_count < 100 && item.score ? ' · 样本较少' : ''}</small></span>
 }
 
+function CatalogCard({ item, returnState }) {
+  const original = distinctOriginalTitle(item)
+  const date = item.release || item.season || item.year || '日期待补'
+  const stateLabel = { upcoming: '待播', uncertain: '放送待确认' }[item.release_state]
+  const rating = item.score ? item.score.toFixed(1) : '暂无评分'
+  const sample = item.rating_count == null ? '评分人数待补' : `${item.rating_count.toLocaleString('zh-CN')} 人评分`
+  const smallSample = item.rating_count != null && item.rating_count < 100 && Boolean(item.score)
+  const link = { to: item.href, state: returnState }
+
+  return <article className="discovery-card" data-work-id={item.bangumi_id}>
+    <Link {...link} className="discovery-cover-link" aria-label={`查看${item.title}的详情，Bangumi ${rating}`}>
+      <DiscoveryPoster item={item} />
+      <span className="catalog-score" title={`Bangumi · ${rating}`} data-unrated={item.score ? undefined : true}>
+        {item.score > 0 && <span aria-hidden="true">★</span>}{rating}
+      </span>
+    </Link>
+    <div className="discovery-card-meta">
+      <span>{date} · {item.type || '类型待补'}{stateLabel && ` · ${stateLabel}`}</span>
+      <span>Bangumi · {sample}{smallSample && <small> · 样本较少</small>}</span>
+    </div>
+    <div className="catalog-title">
+      <h3 title={item.title}><Link {...link}>{item.title}</Link></h3>
+      {original && <p className="catalog-original" title={item.original}>{item.original}</p>}
+    </div>
+    <p className="discovery-card-tags">{item.tags.slice(0, 3).join(' / ') || '\u00a0'}</p>
+    <div className="discovery-card-bottom">
+      <Link {...link}>查看资料 ↗</Link>
+      <DiscoveryJournalAction item={item} secondary compact />
+    </div>
+  </article>
+}
+
 export default function Discover() {
   const root = useRef(null), restoring = useRef(false)
   const pending = useRef(null), keyboard = useRef(false), resultTarget = useRef(null)
@@ -49,6 +81,9 @@ export default function Discover() {
   const state = resource.query === location.search ? resource : { status: 'loading', data: null, error: null }
   const [options, setOptions] = useState({ tags: [], types: ['TV', 'OVA', '剧场版', 'WEB', '短片', '动态漫画'] })
   const saved = discoveryPosition(location.key)
+  const returnState = { discoveryReturn: {
+    pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx,
+  } }
   useEffect(() => setText(params.get('q') || ''), [location.search])
   useEffect(() => {
     if (expanded || composing || text.trim() === (params.get('q') || '')) return undefined
@@ -217,13 +252,15 @@ export default function Discover() {
       <div className="discovery-results">
       {state.status === 'error' && <DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} reset={() => { if (state.error?.response?.data?.code === 'discovery_cursor_invalid') { const next = new URLSearchParams(params); next.delete('cursor'); navigateResults(next) } else navigateResults(new URLSearchParams()) }} />}
       {state.status === 'loading' && <PublicLoading variant="posters" label="正在查找动画" onRetry={() => setAttempt(value => value+1)}/>}
-      {state.status === 'ready' && <DiscoveryJournalProvider items={state.data.results}>{state.data.results.length ? <div className="discovery-grid">{state.data.results.map((item, index) => <article className="discovery-card" key={item.bangumi_id} data-work-id={item.bangumi_id}>
-
-        <Link to={item.href} className="discovery-cover-link" state={{ discoveryReturn: { pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx } }}><DiscoveryPoster item={item} /><span className="discovery-cover-arrow" aria-hidden="true">↗</span><span className="discovery-sr">查看{item.title}的详情</span></Link>
-        <div className="discovery-card-meta"><span>{item.release || item.season || '日期待补'} · {item.type || '类型待补'}{item.release_state === 'upcoming' ? ' · 待播' : item.release_state === 'uncertain' ? ' · 放送待确认' : ''}</span><DiscoveryRating item={item} /></div>
-        <h3 title={item.title}><Link to={item.href} state={{ discoveryReturn: { pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx } }}>{item.title}</Link></h3><p className="discovery-card-tags">{item.tags.slice(0, 3).join(' / ') || '\u00a0'}</p>
-        <div className="discovery-card-bottom"><Link to={item.href} state={{ discoveryReturn: { pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx } }}>查看资料 ↗</Link><DiscoveryJournalAction item={item} secondary compact /></div>
-      </article>)}</div> : <div className="discovery-state"><h3>这一页还没有匹配的故事。</h3><p>可以减少筛选条件，或换一个中文名、日文名再找找。部分作品的地区、日期或评分人数尚未补齐。</p><button type="button" onClick={broaden}>扩大到全部已收录</button><button type="button" onClick={() => navigateResults(new URLSearchParams())}>恢复默认</button></div>}
+      {state.status === 'ready' && <DiscoveryJournalProvider items={state.data.results}>
+        {state.data.results.length ? <div className="discovery-grid">
+          {state.data.results.map(item => <CatalogCard key={item.bangumi_id} item={item} returnState={returnState} />)}
+        </div> : <div className="discovery-state">
+          <h3>这一页还没有匹配的故事。</h3>
+          <p>可以减少筛选条件，或换一个中文名、日文名再找找。部分作品的地区、日期或评分人数尚未补齐。</p>
+          <button type="button" onClick={broaden}>扩大到全部已收录</button>
+          <button type="button" onClick={() => navigateResults(new URLSearchParams())}>恢复默认</button>
+        </div>}
       <div className="discovery-pagination"><span>以当前筛选结果为准</span><div><button type="button" disabled={!state.data.previous} onClick={() => page(state.data.previous)}>上一页</button><button type="button" disabled={!state.data.next} onClick={() => page(state.data.next)}>下一页 →</button></div></div></DiscoveryJournalProvider>}
       </div>
     </section>
