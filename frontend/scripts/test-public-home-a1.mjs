@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-a2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-b1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -105,7 +105,15 @@ await context.route('**/*', async route => {
   if (path === 'rankings/') data = rankingFixture(url)
   else if (path === 'airing/' && broadcastMode === 'error') status = 503
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
-  else if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
+  else if (path === 'discovery/') {
+    const query = url.searchParams.get('q')
+    const results = Array.from({ length: 24 }, (_, i) => ({
+      title: '合成作品 ' + (i + 1), original: '', season: '', type: 'TV', cover: '', tags: ['日常'],
+      bangumi_id: 81 + i, href: '/discover/' + (81 + i), score: 8, release: '2026-10-01'
+    }))
+    data = { version: 'public-discovery.v1', results, filters: { tags: [], types: [] }, next: 'fixture-next', previous: null,
+      policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
+  }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
     selection: emptyHome ? null : customSelection ?? { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
   else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
@@ -289,8 +297,15 @@ try {
   for (const width of [1440, 1001, 801, 800, 768, 701, 700, 621, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await current.hover()
-    if ([1440, 801, 621, 320].includes(width)) await page.screenshot({
-      path: fileURLToPath(new URL(`directory-${width}.png`, output)), clip: { x: 0, y: 0, width, height: 470 }
+    await page.locator('.discovery-card').first().waitFor()
+    check('b1-toolbar-' + width, await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect()
+      const first = rect('.discovery-card')
+      return first.top < (innerWidth <= 620 ? 550 : innerWidth <= 900 ? 460 : 320)
+        && rect('.discovery-sort').right <= innerWidth && rect('.catalog-count').right <= rect('.catalog-actions').left
+    }))
+    if ([1440, 801, 621, 390, 320].includes(width)) await page.screenshot({
+      path: fileURLToPath(new URL(`directory-${width}.png`, output)), clip: { x: 0, y: 0, width, height: width <= 620 ? 565 : 420 }
     })
     check('plus-directory-' + width, await navColor(current) === 'rgb(255, 253, 250)'
       && await navigation.getByRole('link').count() === 5 && await pickTool.isVisible()
@@ -313,6 +328,44 @@ try {
   check('plus-journal-stays-pink', await navColor(journalLink) === 'rgb(255, 143, 171)')
   await seasonsLink.hover()
   check('plus-inactive-hover-mint', await navColor(seasonsLink) === 'rgb(228, 243, 236)')
+  const rules = page.getByRole('button', { name: '来源与规则', exact: true })
+  const beforeRules = await rules.boundingBox()
+  await rules.click()
+  check('b1-rules-open-in-place', (await rules.boundingBox()).y === beforeRules.y
+    && await page.locator('.discovery-policy .workspace-disclosure-body').isVisible())
+  await rules.click()
+  const directoryQuery = page.locator('#discovery-query')
+  await directoryQuery.focus()
+  await directoryQuery.dispatchEvent('compositionstart')
+  await directoryQuery.fill('xing')
+  await page.waitForTimeout(550)
+  check('b1-no-intermediate-query', !new URL(page.url()).search)
+  await directoryQuery.fill('星轨')
+  await directoryQuery.dispatchEvent('compositionend')
+  await page.waitForURL(url => url.searchParams.get('q') === '星轨')
+  check('b1-search-keeps-focus', await directoryQuery.evaluate(n => n === document.activeElement))
+  await directoryQuery.press('Enter')
+  await page.locator('.discovery-result-bar:focus').waitFor()
+  await page.locator('.discovery-sort select').selectOption('newest')
+  await page.waitForURL(url => url.searchParams.get('sort') === 'newest')
+  check('b1-narrow-query-actions', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+    && new URLSearchParams(location.search).get('q') === '星轨'))
+  await page.locator('.discovery-card').first().waitFor()
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  check('b1-320-single-action-row', await page.locator('.catalog-actions').evaluate(n => n.offsetHeight <= 44))
+  await page.screenshot({ path: fileURLToPath(new URL('query-320.png', output)), clip: { x: 0, y: 0, width: 320, height: 560 } })
+  await directoryQuery.fill('列车')
+  await page.locator('.discovery-tabs').getByText('日常', { exact: true }).click()
+  await page.waitForURL(url => url.searchParams.get('tag') === '日常')
+  check('b1-quick-filter-keeps-pending-search', new URL(page.url()).searchParams.get('q') === '列车')
+  await page.locator('.discovery-back-filters').click()
+  check('b1-back-to-filter', await page.locator('#discovery-filters').isVisible()
+    && await page.locator('.discovery-filter-toggle').evaluate(n => n === document.activeElement))
+  await page.locator('.catalog-actions').getByText('恢复默认').click()
+  await page.waitForURL(origin + '/discover')
+  await page.goto(origin + '/discover?release=upcoming')
+  check('b1-upcoming-default', await page.locator('.discovery-sort select').inputValue() === 'newest')
+  await page.evaluate(() => window.scrollTo(0, 0))
   await pickTool.click()
   await page.locator('.quick-pick-page').waitFor()
   check('plus-picker-under-directory', await current.getAttribute('href') === '/discover')

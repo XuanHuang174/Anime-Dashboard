@@ -40,6 +40,7 @@ export default function Discover() {
   const pending = useRef(null), keyboard = useRef(false), resultTarget = useRef(null)
   const location = useLocation(), [params, setParams] = useSearchParams()
   const [text, setText] = useState(params.get('q') || '')
+  const [composing, setComposing] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [attempt, setAttempt] = useState(0), [resource, setState] = useState({ status: 'loading', query: location.search })
   const state = resource.query === location.search ? resource : { status: 'loading', data: null, error: null }
@@ -47,10 +48,10 @@ export default function Discover() {
   const saved = discoveryPosition(location.key)
   useEffect(() => setText(params.get('q') || ''), [location.search])
   useEffect(() => {
-    if (text.trim() === (params.get('q') || '')) return undefined
+    if (composing || text.trim() === (params.get('q') || '')) return undefined
     const timer = setTimeout(() => update({ q: text.trim() }, true), 450)
     return () => clearTimeout(timer)
-  }, [text, location.search])
+  }, [text, composing, location.search])
   useEffect(() => {
     const controller = new AbortController()
     setState({ status: 'loading', query: location.search, data: null, error: null })
@@ -115,12 +116,20 @@ export default function Discover() {
   const update = (values, replace = false) => {
     const next = new URLSearchParams(params)
     next.delete('cursor')
-    Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
+    // A quick filter click can arrive before the search debounce finishes.
+    const changes = composing ? values : { q: text.trim(), ...values }
+    Object.entries(changes).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
     navigateResults(next, replace, !replace)
   }
   const page = token => { const next = new URLSearchParams(params); token ? next.set('cursor', token) : next.delete('cursor'); navigateResults(next) }
   const filters = ['tag', 'year', 'quarter', 'type', 'region', 'release', 'min_votes'].filter(key => params.get(key))
   const policy = state.data?.policy
+  const criteria = policy ? [
+    policy.region && policy.region !== 'any' && (policy.region === 'unknown' ? '地区待补充' : policy.region),
+    policy.ranking_released_only ? '仅已放送' : ({ released: '已放送', upcoming: '待播', all: '不限放送状态' })[policy.release],
+    Number(policy.min_votes) > 0 && `≥ ${policy.min_votes} 人评分`,
+    policy.recent_grace && '近 30 天新番宽限',
+  ].filter(Boolean) : []
   const scope = params.get('scope') || (params.get('q') ? 'all' : 'curated')
   const release = params.get('release') || (scope === 'all' ? 'all' : 'released')
   const broaden = () => update({ scope: 'all', region: '', min_votes: '0', release: 'all', sort: 'newest' })
@@ -133,9 +142,18 @@ export default function Discover() {
   return <main className="discovery-page" ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
     <section className="discovery-opening" aria-labelledby="discovery-title">
       <div className="workspace-title"><h1 id="discovery-title">动画目录</h1></div>
-      <form className="discovery-search" role="search" onSubmit={event => { event.preventDefault(); update({ q: text.trim() }) }}>
-        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /><label className="discovery-sr" htmlFor="discovery-query">查找动画</label><input id="discovery-query" type="search" value={text} maxLength={120} onChange={event => setText(event.target.value)} placeholder="番名、日文名或 Bangumi ID" /><button type="submit">查找动画 ↗</button>
-      </form><div className="discovery-search-foot"><span>公开动画目录 · 以当前收录资料为准</span><Link to={`/showcase?${new URLSearchParams({ search: text.trim(), page_size: '24' })}`}>只想翻站长的手账？ ↗</Link></div>
+      <form className="discovery-search" role="search" onSubmit={event => {
+        event.preventDefault()
+        if (!composing) update({ q: text.trim() })
+      }}>
+        <label className="discovery-sr" htmlFor="discovery-query">查找动画</label>
+        <input id="discovery-query" type="search" value={text} maxLength={120}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={event => { setText(event.currentTarget.value); setComposing(false) }}
+          onChange={event => setText(event.target.value)}
+          placeholder="中日文名或 Bangumi ID" enterKeyHint="search" />
+        <button type="submit"><i className="fa-solid fa-magnifying-glass" aria-hidden="true" />搜索</button>
+      </form>
       <Link className="public-pick-tool" to="/pick"><i className="fa-solid fa-dice" aria-hidden="true" />帮我选三部</Link>
     </section>
     <section aria-labelledby="discovery-catalog-title" className="discovery-catalog">
@@ -152,8 +170,38 @@ export default function Discover() {
         <label>放送状态<select aria-label="放送状态" value={release} onChange={event => update({ release: event.target.value, ...(event.target.value === 'upcoming' ? { sort: 'newest', min_votes: '0' } : {}) })}><option value="released">已放送</option><option value="upcoming">待播</option><option value="all">不限状态</option></select></label>
         <label>评分人数<select aria-label="评分人数" value={params.get('min_votes') || (scope === 'curated' && release !== 'upcoming' && !params.get('q') ? '100' : '0')} onChange={event => update({ min_votes: event.target.value })}><option value="0">不限人数</option>{[100, 200, 500].map(count => <option key={count} value={count}>至少 {count} 人</option>)}</select></label>
       </div>
-      {policy && <div className="discovery-policy"><span>{policy.scope === 'curated' ? '番剧精选' : '全部已收录'}</span>{policy.region && policy.region !== 'any' && <span>{policy.region === 'unknown' ? '地区待补充' : policy.region}</span>}<span>{policy.ranking_released_only ? '已放送 · 评分榜范围' : ({ released: '已放送', upcoming: '待播', all: '不限放送状态' })[policy.release]}</span>{Number(policy.min_votes) > 0 && <span>≥ {policy.min_votes} 人评分{policy.recent_grace ? ' · 近 30 天新番宽限' : ''}</span>}<WorkspaceDisclosure label="来源与规则"><p>精选采用来源明确标注的地区与正式作品类型，排除已明确分类的广告、MV、宣传片和总集篇。口碑优先综合评分与人数，使用固定 100 人、7 分的平滑基准；卡片始终展示原始 Bangumi 分数。口碑与评分榜只展示已明确放送的作品，评分排序严格按原分数排列。日期不完整时不会断言已经开播，缺失资料仍可在全部已收录中查找。关注人数来自来源收藏状态总数，并非实时热度。</p></WorkspaceDisclosure></div>}
-      <div className="discovery-result-bar" ref={resultTarget} tabIndex={-1} aria-label="动画查找结果"><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{state.status === 'loading' ? '—' : state.status === 'ready' ? `本页 ${state.data.results.length} 部${state.data.next ? ' · 还有下一页' : ''}` : '目录未能读取'}</span><div><button type="button" className="discovery-back-filters" onClick={() => { setExpanded(true); root.current.querySelector('.discovery-filter-top')?.scrollIntoView({ block: 'start', behavior: 'instant' }); root.current.querySelector('.discovery-filter-toggle')?.focus({preventScroll:true}) }}>返回筛选 ↑</button>{(filters.length > 0 || params.get('q') || params.get('scope')) && <button type="button" onClick={() => navigateResults(new URLSearchParams())}>恢复默认</button>}<label className="discovery-sort">排序<select aria-label="目录排序" value={params.get('sort') || 'merit'} onChange={event => update({ sort: event.target.value })}><option value="merit" disabled={release === 'upcoming'}>口碑优先</option><option value="newest">放送时间：新到旧</option><option value="oldest">放送时间：旧到新</option><option value="score" disabled={release === 'upcoming'}>Bangumi 评分</option><option value="popular">关注人数</option></select></label></div></div>
+      <div className="discovery-result-bar" ref={resultTarget} tabIndex={-1} aria-label="动画查找结果">
+        <span className="catalog-count" role="status" aria-live="polite">
+          {state.status === 'loading' ? '查找中…' : state.status === 'ready'
+            ? <>本页 <strong>{state.data.results.length}</strong> 部{state.data.next && <span>还有下一页</span>}</>
+            : '目录未能读取'}
+        </span>
+        <div className="discovery-policy">
+          {policy && <span className="catalog-criteria">{criteria.join(' · ')}</span>}
+          <WorkspaceDisclosure label="来源与规则">
+            <p>番剧精选限来源标明地区与正式类型的作品，排除已标明的广告、MV、宣传片和总集篇。资料不全的作品可在全部已收录中查找。</p>
+            <p>按名称搜索时，先看完全匹配，再看开头匹配和包含匹配。同一匹配程度内按所选方式排序。未输入关键词时，口碑和评分排序仅展示已确认放送的作品。</p>
+            <p>口碑优先按 100 人、7 分的基准平滑计算，评分排序使用 Bangumi 原分。卡片显示原分。关注人数来自来源收藏状态总数，不能代表实时热度。</p>
+          </WorkspaceDisclosure>
+        </div>
+        <div className="catalog-actions">
+          <button type="button" className="discovery-back-filters" aria-label="返回筛选" onClick={() => {
+            setExpanded(true)
+            root.current.querySelector('.discovery-filter-top')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+            root.current.querySelector('.discovery-filter-toggle')?.focus({ preventScroll: true })
+          }}><span>返回</span>筛选 ↑</button>
+          {location.search && <button type="button" onClick={() => navigateResults(new URLSearchParams())}>恢复默认</button>}
+          <label className="discovery-sort"><span>排序</span>
+            <select aria-label="目录排序" value={params.get('sort') || (release === 'upcoming' ? 'newest' : 'merit')} onChange={event => update({ sort: event.target.value })}>
+              <option value="merit" disabled={release === 'upcoming'}>口碑优先</option>
+              <option value="newest">放送新到旧</option>
+              <option value="oldest">放送旧到新</option>
+              <option value="score" disabled={release === 'upcoming'}>评分优先</option>
+              <option value="popular">关注人数</option>
+            </select>
+          </label>
+        </div>
+      </div>
       <div className="discovery-results">
       {state.status === 'error' && <DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} reset={() => { if (state.error?.response?.data?.code === 'discovery_cursor_invalid') { const next = new URLSearchParams(params); next.delete('cursor'); navigateResults(next) } else navigateResults(new URLSearchParams()) }} />}
       {state.status === 'loading' && <PublicLoading variant="posters" label="正在查找动画" onRetry={() => setAttempt(value => value+1)}/>}
