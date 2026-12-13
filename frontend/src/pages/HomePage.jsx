@@ -17,10 +17,10 @@ gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
 
 const explorationEntries = [
-  { path: '/recommendations', icon: 'fa-star', label: 'FOR YOU', title: '为我推荐', lines: ['把我的喜欢', '变成线索'], description: '用你的手账，找到下一部。', color: 'yellow' },
-  { path: '/recommendations/similar', icon: 'fa-shuffle', label: 'STORY', title: '从一部找相似', lines: ['从一部', '找相似'], description: '沿着喜欢的故事，继续发现。' },
-  { path: '/recommendations/tags', icon: 'fa-tags', label: 'MOOD', title: '按题材翻一翻', lines: ['按题材', '翻一翻'], description: '今天的心情，适合哪种故事？', color: 'teal' },
-  { path: '/recommendations/credits', icon: 'fa-microphone', label: 'CREATORS', title: '人物与制作', lines: ['跟着声音', '遇见创作'], description: '人物、声优与熟悉的团队。' },
+  { path: '/recommendations', icon: 'fa-star', title: '为我推荐', description: '从手账里找下一部', color: 'yellow' },
+  { path: '/recommendations/similar', icon: 'fa-shuffle', title: '从一部找相似', description: '选一部喜欢的动画' },
+  { path: '/recommendations/tags', icon: 'fa-tags', title: '按题材翻一翻', description: '挑几个喜欢的标签', color: 'teal' },
+  { path: '/recommendations/credits', icon: 'fa-microphone', title: '人物与制作', description: '角色、声优与团队' },
 ]
 
 export default function HomePage() {
@@ -107,12 +107,16 @@ export default function HomePage() {
     </div>}
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
-      <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2></div>
-      <div className="public-home-explore-grid">{explorationEntries.map(entry => <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path} key={entry.path} aria-label={entry.title} data-home-motion="index">
-        <span className="public-home-index-top"><i className={`fa-solid ${entry.icon}`} aria-hidden="true" /><span>{entry.label}</span><b aria-hidden="true">↗</b></span>
-        <h3 aria-label={entry.title}>{entry.lines.map(line => <span key={line}>{line}</span>)}</h3><p>{entry.description}</p>
-        {!authenticated && !checking && <small>登录后探索</small>}
-      </Link>)}</div>
+      <div className="public-home-section-title">
+        <h2 id="home-explore-title">从你的喜欢出发</h2>
+        {!authenticated && !checking && <span className="home-explore-login">登录后探索</span>}
+      </div>
+      <div className="public-home-explore-grid">{explorationEntries.map(entry =>
+        <Link className={`public-home-explore${entry.color ? ` is-${entry.color}` : ''}`} to={entry.path}
+          key={entry.path} aria-label={entry.title} data-home-motion="index">
+          <span className="public-home-index-top" aria-hidden="true"><i className={`fa-solid ${entry.icon}`} /><b>↗</b></span>
+          <h3>{entry.title}</h3><p>{entry.description}</p>
+        </Link>)}</div>
     </section>
     <HomeRecords selection={selection.data?.selection} preferences={selection.data?.owner?.rating_preferences} />
     <section className="public-home-section public-home-public" aria-labelledby="home-read-title">

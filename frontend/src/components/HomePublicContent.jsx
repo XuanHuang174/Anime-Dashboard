@@ -65,17 +65,43 @@ export function HomeSearch() {
   </form>
 }
 
+function SelectionSpread({ selection }) {
+  const { kind, records, href, title, reason } = selection
+  const theme = kind === 'theme'
+  // Automatic themes link to the full filter, which may include more than the preview.
+  const fixed = new URLSearchParams(href.split('?')[1]).has('record_ids')
+  const action = !theme ? '阅读这部作品的记录' : fixed ? `翻开这 ${records.length} 部` : '沿着这个主题翻一翻'
+  return <div className="public-home-pick" data-count={records.length}>
+    <div className="public-home-pick-copy">
+      <div className="public-home-pick-meta">
+        <span className="public-home-label">{theme ? '主题选页' : '单部精选'}</span>
+        <small>{theme ? `${records.length} 部预览` : '站长的公开记录'}</small>
+      </div>
+      <h3>{title}</h3>
+      {reason && <p>{reason}</p>}
+      {!theme && records[0]?.tags?.length > 0 && <div className="public-home-pick-tags">
+        {records[0].tags.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}
+      </div>}
+      <Link to={href}>{action} <span aria-hidden="true">↗</span></Link>
+    </div>
+    <div className="public-home-pick-books">{records.map((item, index) =>
+      <Link to={item.href} key={item.id} aria-label={`阅读${item.title}的公开记录`}>
+        <HomePoster item={item} />
+        <span className="home-pick-caption"><b aria-hidden="true">0{index + 1}</b><span>{item.title}</span></span>
+      </Link>)}</div>
+  </div>
+}
+
 export function HomeSelection({ resource }) {
   const selection = resource.data?.selection
+  const available = Boolean(selection?.records?.length)
   return <section className="public-home-selection" aria-labelledby="home-selection-title" ref={resource.ref}>
-    <div className="public-home-section-title"><h2 id="home-selection-title">站长选页</h2>
-      <Link className="public-home-action" to={SHOWCASE_PATH}>翻看站长的手账 <span aria-hidden="true">↗</span></Link>
+    <div className="public-home-section-title">
+      <h2 id="home-selection-title">站长选页</h2>
+      <Link to={SHOWCASE_PATH}>翻看站长的手账 <span aria-hidden="true">↗</span></Link>
     </div>
-    <SectionState resource={resource} empty={!selection ? '下一份选页还在整理，先去公开手账翻一翻吧。' : ''} />
-    {resource.status === 'ready' && selection && <div className="public-home-pick">
-      <div className="public-home-pick-copy"><div className="public-home-pick-meta"><span className="public-home-label">{selection.kind === 'theme' ? '主题选页' : '从公开手账翻到的一页'}</span><small>{selection.records.length} 部预览</small></div><h3>{selection.title}</h3><p>{selection.reason}</p>{selection.records[0]?.tags?.length > 0 && <div className="public-home-pick-tags">{selection.records[0].tags.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}</div>}<Link to={selection.href}>{selection.kind === 'theme' ? '沿着这个主题翻一翻' : '阅读这部作品的记录'} <span aria-hidden="true">↗</span></Link></div>
-      <div className="public-home-pick-books">{selection.records.map(item => <Link to={item.href} key={item.id} aria-label={`阅读${item.title}的公开记录`}><HomePoster item={item} /><span>{item.title}</span></Link>)}</div>
-    </div>}
+    <SectionState resource={resource} empty={!available ? '下一份选页还在整理，先去公开手账翻一翻吧。' : ''} />
+    {resource.status === 'ready' && available && <SelectionSpread selection={selection} />}
   </section>
 }
 

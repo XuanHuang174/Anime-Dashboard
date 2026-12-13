@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-c-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-d-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -30,6 +30,7 @@ let failArtwork = false
 let failLocalArtwork = false
 let failingHomeSection = ''
 let emptyHome = false
+let customSelection
 let revokedHomeRecord = false
 const artworkManifest = JSON.parse(await readFile(new URL('../src/data/siteArtwork.json', import.meta.url), 'utf8'))
 const artworkFiles = Object.values(artworkManifest).flatMap(image => image.variants)
@@ -102,7 +103,7 @@ await context.route('**/*', async route => {
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
-    selection: emptyHome ? null : { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
+    selection: emptyHome ? null : customSelection ?? { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
   else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
   else if (path === 'showcase-filters/') data = { results: [{ id: 99, name: '日常里的喜欢', tags: ['日常'], match_mode: 'any', sort_order: 0, watch_statuses: [], score_state: 'any', review_state: 'any' }], count: 1, next: null }
   else if (path === 'home/featured/') data = { results: emptyHome ? [] : [{ id: 301, title: featured.chinese_title, cover: featured.poster_url, excerpt: featured.review, href: '/featured?entry=301' }] }
@@ -477,6 +478,36 @@ try {
   await page.getByText('站长还没有公开收录作品，之后再来翻一翻吧。', { exact: true }).waitFor()
   check('a2-empty-public-data-shows-truthful-state-with-live-navigation', await page.getByRole('link', { name: '翻看站长的手账', exact: true }).count() === 1)
   emptyHome = false
+  const pick = page.locator('.public-home-pick')
+  customSelection = { kind: 'record', title: '山谷里的车站', reason: '这是一段单部精选的导语。',
+    records: [{ ...homeRows[0], cover: '' }], href: homeRows[0].href }
+  await page.reload()
+  await pick.getByText('单部精选', { exact: true }).waitFor()
+  check('d-single-pick-without-poster', await pick.locator('.fa-book-open').count() === 1
+    && await pick.getByText(/阅读这部作品/).getAttribute('href') === homeRows[0].href)
+  customSelection = { kind: 'theme', title: '末班电车之后，故事才刚开始', reason: '从一封没能寄出的信，到一趟开往海边的列车。',
+    records: ['海边邮局', '星轨列车', '明日来信'].map((title, i) => ({ ...homeRows[i], title, position: 'top' })),
+    href: '/showcase?record_ids=71%2C72%2C73&page_size=24#showcasePaginationTop' }
+  await page.reload()
+  await pick.getByText(/翻开这 3 部/).waitFor()
+  check('d-manual-selection-preserves-editorial-order', await pick.locator('.public-home-pick-books a').evaluateAll(links =>
+    links.map(a => new URL(a.href).searchParams.get('record')).join(',') === '71,72,73')
+    && await pick.getByText(/翻开这 3 部/).getAttribute('href') === customSelection.href)
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 960 })
+    await pick.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(() => [...document.querySelectorAll('.public-home-pick-books img')].every(img => img.naturalWidth))
+    await page.locator('.public-home-selection').screenshot({ path: fileURLToPath(new URL('pick-' + width + '.png', output)) })
+    check('d-poster-crops-' + width, await pick.locator('img').evaluateAll(images => images.length === 3 && images.every(image => {
+      const style = getComputedStyle(image)
+      const frame = image.parentElement.getBoundingClientRect()
+      return style.objectPosition === '50% 0%' && style.objectFit === 'cover' && Math.abs(frame.width * 1.5 - frame.height) < 1
+    })))
+    await page.locator('#explore').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.locator('#explore').screenshot({ path: fileURLToPath(new URL('explore-' + width + '.png', output)) })
+  }
+  customSelection = undefined
+  await page.setViewportSize({ width: 1440, height: 900 })
   revokedHomeRecord = true
   await page.goto(origin + '/showcase?record=71&page_size=24')
   await page.getByText(/这份记录暂时无法读取/).waitFor()
