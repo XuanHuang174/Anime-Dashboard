@@ -13,6 +13,7 @@ import { DISCOVERY_QUICK_TAGS, discoveryPosition, distinctOriginalTitle, remembe
 import '../styles/discovery.css'
 import '../styles/discovery-b2.css'
 import '../styles/discovery-b3.css'
+import '../styles/catalog-view.css'
 
 gsap.registerPlugin(useGSAP)
 
@@ -68,6 +69,46 @@ function CatalogCard({ item, returnState }) {
   </article>
 }
 
+const layoutKey = 'discover.layout'
+
+function preferredLayout() {
+  try { return sessionStorage.getItem(layoutKey) === 'list' ? 'list' : 'grid' }
+  catch { return 'grid' }
+}
+
+function navigationBottom() {
+  return document.querySelector('.public-site-nav')?.getBoundingClientRect().bottom || 0
+}
+
+function catalogPosition(layout, work) {
+  const position = { layout, y: window.scrollY }
+  if (work) {
+    position.item = Number(work.dataset.workId)
+    position.offset = work.getBoundingClientRect().top - navigationBottom()
+  }
+  return position
+}
+
+function restoreCatalog(root, position, focus) {
+  const work = position.item && root.querySelector(`[data-work-id="${position.item}"]`)
+  let top = position.y
+  if (work && Number.isFinite(position.offset)) {
+    const offset = Math.max(44 - work.offsetHeight, Math.min(position.offset, innerHeight - navigationBottom() - 44))
+    top = window.scrollY + work.getBoundingClientRect().top - navigationBottom() - offset
+  }
+  window.scrollTo({ top, behavior: 'instant' })
+  if (work && focus) work.querySelector('.discovery-cover-link')?.focus({ preventScroll: true })
+}
+
+function LayoutToggle({ layout, onClick }) {
+  const list = layout === 'list'
+  return <button type="button" className="catalog-layout-toggle" onClick={onClick}
+    aria-label={list ? '切换到海报视图' : '切换到列表视图'} aria-controls="catalog-results">
+    <i className={list ? 'fa-solid fa-table-cells-large' : 'fa-solid fa-list'} aria-hidden="true" />
+    {list ? '海报' : '列表'}
+  </button>
+}
+
 export default function Discover() {
   const root = useRef(null), restoring = useRef(false)
   const pending = useRef(null), keyboard = useRef(false), resultTarget = useRef(null)
@@ -81,6 +122,28 @@ export default function Discover() {
   const state = resource.query === location.search ? resource : { status: 'loading', data: null, error: null }
   const [options, setOptions] = useState({ tags: [], types: ['TV', 'OVA', '剧场版', 'WEB', '短片', '动态漫画'] })
   const saved = discoveryPosition(location.key)
+  const [layout, setLayout] = useState(() => saved?.layout || preferredLayout())
+  const layoutChange = useRef(null)
+  const toggle = <LayoutToggle layout={layout} onClick={() => {
+    const next = layout === 'grid' ? 'list' : 'grid'
+    const nav = navigationBottom()
+    const first = [...root.current.querySelectorAll('.discovery-card')].find(card => card.getBoundingClientRect().bottom > nav)
+    layoutChange.current = catalogPosition(next, first && first.getBoundingClientRect().top < nav ? first : null)
+    try { sessionStorage.setItem(layoutKey, next) } catch { /* Storage may be disabled. */ }
+    setLayout(next)
+  }} />
+  useLayoutEffect(() => {
+    const position = layoutChange.current
+    if (!position) return
+    layoutChange.current = null
+    restoreCatalog(root.current, position, false)
+    rememberDiscovery(location.key, { layout, y: window.scrollY })
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const animation = root.current.querySelector('.discovery-results').animate(
+      [{ opacity: .65, translate: '0 5px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 180, easing: 'ease-out' })
+    return () => animation.cancel()
+  }, [layout, location.key])
   const returnState = { discoveryReturn: {
     pathname: location.pathname, search: location.search, key: location.key, index: window.history.state?.idx,
   } }
@@ -102,10 +165,16 @@ export default function Discover() {
   useLayoutEffect(() => {
     // Routes also renders saved background locations for series overlays and
     // reports POP inside that context. Use explicit query intent + saved keys.
-    restoring.current = !pending.current && Boolean(discoveryPosition(location.key))
+    const previous = discoveryPosition(location.key)
+    restoring.current = !pending.current && Boolean(previous)
+    if (restoring.current && previous.layout) setLayout(previous.layout)
     if (!restoring.current && !pending.current) window.scrollTo({ top: 0, behavior: 'instant' })
     let frame
-    const save = () => { if (!restoring.current) rememberDiscovery(location.key, { ...discoveryPosition(location.key), y: window.scrollY }) }
+    const save = () => {
+      if (restoring.current) return
+      const mode = root.current.dataset.layout
+      rememberDiscovery(location.key, catalogPosition(mode))
+    }
     const listener = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(save) }
     window.addEventListener('scroll', listener, { passive: true })
     const cancel = () => { restoring.current = false; pending.current = null }
@@ -119,8 +188,7 @@ export default function Discover() {
     const frame = requestAnimationFrame(() => {
       const previous = discoveryPosition(location.key)
       if (restoring.current && previous) {
-        window.scrollTo({ top: previous.y, behavior: 'instant' })
-        if (previous.item) root.current.querySelector(`[data-work-id="${previous.item}"] a`)?.focus({ preventScroll: true })
+        restoreCatalog(root.current, previous, true)
       }
       restoring.current = false
       if (pending.current?.search === location.search) {
@@ -183,10 +251,10 @@ export default function Discover() {
   const remember = event => {
     const work = event.target.closest('[data-work-id]')
     if (work && event.target.closest('a')) {
-      rememberDiscovery(location.key, { y: window.scrollY, item: Number(work.dataset.workId) })
+      rememberDiscovery(location.key, catalogPosition(layout, work))
     }
   }
-  return <main className="discovery-page" ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
+  return <main className="discovery-page" data-layout={layout} ref={root} onClickCapture={remember} onPointerDownCapture={() => { keyboard.current = false }} onKeyDownCapture={() => { keyboard.current = true }}>
     <section className="discovery-opening" aria-labelledby="discovery-title">
       <div className="workspace-title"><h1 id="discovery-title">动画目录</h1></div>
       <form className="discovery-search" role="search" onSubmit={event => {
@@ -206,6 +274,7 @@ export default function Discover() {
     <section aria-labelledby="discovery-catalog-title" className="discovery-catalog">
       <h2 id="discovery-catalog-title" className="discovery-sr">作品筛选与结果</h2>
       <div className="workspace-catalog-controls"><div className="discovery-scope" aria-label="目录范围">{[['curated', '番剧精选'], ['all', '全部已收录']].map(([value, label]) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => update({ scope: value, region: '', min_votes: '', release: '', sort: value === 'all' ? 'newest' : 'merit' })}>{label}</button>)}</div>
+      {toggle}
       <div className="discovery-filter-top"><div className="discovery-tabs" aria-label="快捷题材">{DISCOVERY_QUICK_TAGS.map(tag => <button type="button" key={tag} aria-pressed={(params.get('tag') || '') === tag} onClick={() => update({ tag })}>{tag || '全部'}</button>)}</div><button type="button" className="discovery-filter-toggle" ref={filterToggle} aria-expanded={expanded} aria-controls="discovery-filters" onClick={() => setExpanded(value => !value)}><i className="fa-solid fa-sliders" aria-hidden="true" /> 更多筛选{filters.length > 0 ? ` ${filters.length}` : ''}</button></div>
       </div>
       <CatalogFilters open={expanded} values={values} defaults={defaults} options={options}
@@ -219,7 +288,7 @@ export default function Discover() {
             {label} <span aria-hidden="true">×</span>
           </button>)}
         </div>}
-        <span className="catalog-count" role="status" aria-live="polite">
+        <span className="catalog-count" role={state.status === 'loading' ? undefined : 'status'}>
           {state.status === 'loading' ? '查找中…' : state.status === 'ready'
             ? <>本页 <strong>{state.data.results.length}</strong> 部{state.data.next && <span>还有下一页</span>}</>
             : '目录未能读取'}
@@ -247,11 +316,12 @@ export default function Discover() {
               <option value="popular">关注人数</option>
             </select>
           </label>
+          {toggle}
         </div>
       </div>
-      <div className="discovery-results">
+      <div className="discovery-results" id="catalog-results">
       {state.status === 'error' && <DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} reset={() => { if (state.error?.response?.data?.code === 'discovery_cursor_invalid') { const next = new URLSearchParams(params); next.delete('cursor'); navigateResults(next) } else navigateResults(new URLSearchParams()) }} />}
-      {state.status === 'loading' && <PublicLoading variant="posters" label="正在查找动画" onRetry={() => setAttempt(value => value+1)}/>}
+      {state.status === 'loading' && <PublicLoading variant="catalog" label="正在查找动画" onRetry={() => setAttempt(value => value+1)}/>}
       {state.status === 'ready' && <DiscoveryJournalProvider items={state.data.results}>
         {state.data.results.length ? <div className="discovery-grid">
           {state.data.results.map(item => <CatalogCard key={item.bangumi_id} item={item} returnState={returnState} />)}

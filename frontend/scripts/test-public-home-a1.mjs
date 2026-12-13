@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-c1-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-c2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -25,6 +25,7 @@ const check = (name, value) => {
 const browser = await chromium.launch({ headless: true, channel: 'msedge' })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 const calls = []
+let heldCatalog
 let profileUnauthorized = false
 let failArtwork = false
 let failLocalArtwork = false
@@ -106,6 +107,7 @@ await context.route('**/*', async route => {
   else if (path === 'airing/' && broadcastMode === 'error') status = 503
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'discovery/') {
+    if (heldCatalog) await heldCatalog
     const query = url.searchParams.get('q')
     const results = Array.from({ length: 24 }, (_, i) => ({
       title: i === 1 ? '夏日列车与星空下的约定 · 一段很长很长的旅途' : '合成作品 ' + (i + 1),
@@ -119,6 +121,10 @@ await context.route('**/*', async route => {
     data = { version: 'public-discovery.v1', results, filters: { tags: ['日常','音乐','校园','科幻','冒险'], types: ['TV','WEB'] }, next: 'fixture-next', previous: null,
       policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
   }
+  else if (path === 'discovery/93/') data = { version: 'public-discovery.v1', item: {
+    bangumi_id: 93, title: '合成作品 13', original: '', cover: '', tags: [], type: 'TV', season: '', score: 8.7,
+    href: '/discover/93', synopsis: '合成简介', source_url: 'https://bgm.tv/subject/93'
+  } }
   else if (path === 'discovery/journal/') data = {
     version: 'discovery-journal.v1', owner_id: 41001,
     results: url.searchParams.get('ids').split(',').map((id, i) => ({
@@ -612,6 +618,51 @@ try {
       && await menu.locator('div').first().evaluate(el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth))
     await journalPage.keyboard.press('Escape')
   }
+  const switchView = name => journalPage.getByRole('button', { name: '切换到' + name + '视图' })
+  const beforeSwitch = countQueries()
+  await journalPage.evaluate(() => window.scrollTo(0, 0))
+  await switchView('列表').click()
+  for (const width of [1440, 901, 801, 800, 761, 760, 481, 480, 390, 320]) {
+    await journalPage.setViewportSize({width, height: 940})
+    check('c2-list-' + width, await switchView('海报').count() === 1 && await signedCards.evaluateAll(cards =>
+      document.documentElement.scrollWidth <= innerWidth && cards.length === 24 &&
+      cards.every((card,i) => !i || card.offsetTop >= cards[i-1].offsetTop + cards[i-1].offsetHeight - 1)))
+    if (![1440, 481, 390, 320].includes(width)) continue
+    await journalPage.screenshot({path:fileURLToPath(new URL('list-' + width + '.png', output))})
+    await owned.click()
+    check('c2-owned-' + width, (await owned.innerText()).includes('看过')
+      && await journalPage.locator('.discovery-status-popover:popover-open button').count() === 4)
+    await journalPage.keyboard.press('Escape')
+    const menu = signedCards.first().locator('.discovery-action-menu')
+    await menu.locator('summary').click()
+    check('c2-actions-' + width, (await menu.innerText()).includes('资料纠错'))
+    await journalPage.keyboard.press('Escape')
+    await journalPage.evaluate(() => window.scrollTo(0, 0))
+  }
+  check('c2-no-refetch', beforeSwitch === countQueries())
+  let releaseCatalog
+  heldCatalog = new Promise(resolve => { releaseCatalog = resolve })
+  await journalPage.goto(origin + '/discover?tag=日常&sort=popular', {waitUntil:'domcontentloaded'})
+  const placeholders = journalPage.locator('.discovery-skeletons .workspace-skeleton > i')
+  await placeholders.first().waitFor()
+  check('c2-list-loading', await placeholders.count() === 10 && (await placeholders.first().boundingBox()).width === 76
+    && await journalPage.locator('.discovery-catalog [role=status]').count() === 1)
+  await switchView('海报').click()
+  check('c2-grid-loading', (await placeholders.first().boundingBox()).width > 100)
+  await switchView('列表').click()
+  releaseCatalog()
+  heldCatalog = null
+  const refCard = signedCards.nth(12)
+  await refCard.evaluate(n => n.scrollIntoView({block:'center'}))
+  const offset = () => refCard.evaluate(n => n.getBoundingClientRect().top - document.querySelector('.public-site-nav').getBoundingClientRect().bottom)
+  const startOffset = await offset()
+  await refCard.locator('.discovery-cover-link').click()
+  await journalPage.locator('.discovery-detail-hero').waitFor()
+  await journalPage.setViewportSize({width:1440, height:940})
+  await journalPage.goBack()
+  await refCard.locator('.discovery-cover-link:focus').waitFor()
+  check('c2-resized-back', Math.abs(await offset() - startOffset) < 2 && await switchView('海报').isVisible()
+    && new URL(journalPage.url()).searchParams.get('sort') === 'popular')
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))
