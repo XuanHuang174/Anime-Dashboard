@@ -4,11 +4,12 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { civilDay, shiftDay } from '../src/utils/airing.js'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-a3-qa/', import.meta.url)
+const output = new URL('../../.tools/home-3-b-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -35,6 +36,29 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
+let broadcastMode = 'fresh'
+function broadcastFixture(url) {
+  const date = url.searchParams.get('date'), day = Number(url.searchParams.get('day'))
+  const item = { bangumi_id: 71, title: '夏日列车与星空下的约定', original: '', season: '', type: 'TV',
+    cover: '', href: '/discover/71', tags: [], score: null }
+  const common = { page: 1, pages: 1, snapshot: '', reference_count: 0, filters: { tags: [] } }
+  const observed_at = new Date().toISOString()
+  if (day) return { ...common, version: 'public-season.c2.v1', count: 1,
+    options: { year: 2026, quarter: 10, view: 'week', day }, reference_results: [], reference_confirmed_ongoing: false,
+    days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, count: 1 })),
+    calendar: { status: 'fresh', precise_times: false, available_for_selection: true, observed_at, source_url: 'https://api.bgm.tv/calendar' },
+    results: [{ ...item, source_weekday: day, broadcast_time: null, broadcast_time_zone: null }] }
+  const stale = broadcastMode === 'stale'
+  const results = broadcastMode === 'empty' ? [] : ['海边邮局', '星轨列车', item.title].map((title, i) => ({
+    item: { ...item, title, bangumi_id: 71+i, href: '/discover/' + (71+i) }, date, kind: 'broadcast',
+    key: 'airing:' + (71+i) + ':4', episode: 4, channels: [], changed: false, state: stale ? 'reference' : 'scheduled',
+    start: date + 'T2' + i + ':00:00+08:00', end: date + 'T2' + i + ':30:00+08:00'
+  }))
+  return { ...common, version: 'public-airing.f2.v1', today: civilDay(), period_start: date, period_end: shiftDay(date, 1),
+    options: { tz: 'Asia/Shanghai' }, references: [], reference_page: 1, reference_pages: 1, results, count: results.length,
+    source: { status: stale ? 'stale' : 'fresh', precise_ready: !stale, observed_at } }
+}
+
 await context.route('**/*', async route => {
   const url = new URL(route.request().url())
   const artwork = artworkFiles.find(image => image.src === url.href || image.fallback === url.pathname)
@@ -51,7 +75,9 @@ await context.route('**/*', async route => {
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
+  if (path === 'airing/' && broadcastMode === 'error') status = 503
+  else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
+  else if (path === 'discovery/') data = { version: 'public-discovery.v1', results: [], filters: {tags: [], types: []}, next: null, previous: null, page_size: 24 }
   else if (path === 'home/selection/') data = { owner: { username: 'XHcode', avatar: origin + artworkManifest.home.variants[0].fallback },
     selection: emptyHome ? null : { kind: 'theme', title: '日常里的喜欢', reason: '仅供本地验收的主题选页。', records: homeRows.slice(0, 3), href: '/showcase?quick_filter=99&page_size=24#showcasePaginationTop' } }
   else if (path === 'home/records/') data = { results: emptyHome ? [] : homeRows }
@@ -93,6 +119,39 @@ try {
   }))
   check('anonymous-home-loads-without-any-private-or-catalog-reads', !calls.some(call => /^(user\/|records\/|showcase\/|recommendations\/)/.test(call.path)))
   const navigation = page.getByRole('navigation', { name: '网站导航' })
+  const panel = page.locator('.home-broadcast')
+  const chooseDay = name => panel.getByRole('button', { name, exact: true }).click()
+  await panel.locator('.hb-list a').first().waitFor()
+  check('broadcast-public-only', !calls.some(call => call.path === 'airing/mine/' || call.path === 'season/'))
+  await chooseDay('明天')
+  await panel.getByText('20:00').waitFor()
+  check('broadcast-date-and-details', (await panel.locator('.hb-foot a').getAttribute('href')).includes('date=' + shiftDay(civilDay(), 1))
+    && await panel.locator('.hb-list a').count() === 3 && await panel.locator('.hb-list a').first().getAttribute('href') === '/discover/71')
+  await panel.screenshot({ path: fileURLToPath(new URL('broadcast.png', output)) })
+  broadcastMode = 'stale'
+  await chooseDay('后天')
+  await panel.getByText('来源星期参考').waitFor()
+  check('broadcast-stale-hides-time-and-episode', !/20:00|第 4 集/.test(await panel.locator('.hb-body').textContent()))
+  broadcastMode = 'empty'
+  await chooseDay('今天')
+  await panel.getByText(/暂未收录/).waitFor()
+  broadcastMode = 'error'
+  await chooseDay('明天')
+  await panel.getByText('重试').waitFor()
+  broadcastMode = 'fresh'
+  await panel.getByText('重试').click()
+  await panel.getByText('20:00').waitFor()
+  check('broadcast-retry', await panel.locator('.hb-list a').count() === 3)
+  await page.setViewportSize({ width: 320, height: 900 })
+  await panel.screenshot({ path: fileURLToPath(new URL('broadcast-320.png', output)) })
+  check('broadcast-mobile-fits', await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await panel.locator('.hb-foot a').click()
+  await page.locator('.airing-workspace[data-span="day"] .airing-clock').first().waitFor()
+  check('broadcast-opens-selected-day', new URL(page.url()).searchParams.get('date') === shiftDay(civilDay(), 1))
+  await page.goBack()
+  await panel.getByText('20:00').waitFor()
+  check('broadcast-back-keeps-day', await panel.getByText('明天').getAttribute('aria-pressed') === 'true')
   const ticket = page.locator('.public-home-personal')
   const journal = ticket.locator('.public-home-action')
   check('ticket-offers-public-pick-without-loading-results',

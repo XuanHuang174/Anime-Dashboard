@@ -10,6 +10,7 @@ import usePublicHomeSection from '../hooks/usePublicHomeSection.js'
 import { HomeFeatured, HomeRecords, HomeSearch, HomeSelection } from '../components/HomePublicContent.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import {HomeAiring} from '../components/AiringSchedule.jsx'
+import HomeBroadcast from '../components/HomeBroadcast.jsx'
 
 gsap.registerPlugin(useGSAP)
 let hasPlayedEntrance = false
@@ -99,6 +100,7 @@ export default function HomePage() {
         </div>
       </aside>
     </div>
+    {!preview && <HomeBroadcast />}
     <HomeSelection resource={selection} />
     <section className="public-home-section" id="explore" aria-labelledby="home-explore-title">
       <div className="public-home-section-title"><h2 id="home-explore-title">从你的喜欢出发</h2></div>
