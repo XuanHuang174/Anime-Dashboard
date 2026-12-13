@@ -47,16 +47,15 @@ async function status(root=page,owned=false){
 }
 try{
   await page.goto(base+'/discover?q=1902700001');await page.locator('.discovery-entry-trigger.is-owned').waitFor()
-  const nav=page.getByRole('navigation',{name:'动画探索入口'}),labels=await nav.getByRole('link').allTextContents()
-  assert.deepEqual(labels,['动画目录','本季与放送','榜单与数据','帮我选番剧'])
+  const nav=page.getByRole('navigation',{name:'网站导航'})
+  assert.deepEqual(await nav.locator('a').evaluateAll(nodes=>nodes.map(a=>a.pathname)),['/discover','/season','/rankings','/universe','/dashboard'])
   const navY=(await nav.boundingBox()).y
-  const ranking=nav.getByRole('link',{name:'榜单与数据',exact:true}),pick=nav.getByRole('link',{name:'帮我选番剧',exact:true})
-  const rb=await ranking.boundingBox(),pb=await pick.boundingBox();assert.ok(Math.abs(rb.y-pb.y)<1&&pb.x-rb.x-rb.width<14)
-  const hover=async link=>{await link.hover();return link.evaluate(el=>{const s=getComputedStyle(el);return {bg:s.backgroundColor,shadow:s.boxShadow,transform:s.transform,color:s.color,padding:s.padding}})}
-  assert.deepEqual(await hover(pick),await hover(ranking));assert.equal(await pick.locator('i,svg').count(),0)
+  const pick=page.getByRole('link',{name:'帮我选三部',exact:true})
+  assert.equal(await pick.getAttribute('href'),'/pick')
   await status(page,true);await menu('catalog')
-  await page.goto(base+'/pick');await page.getByRole('heading',{name:'帮我选番剧',exact:true}).waitFor()
-  assert.ok(Math.abs((await page.locator('.public-explore-nav').boundingBox()).y-navY)<=1,'initial pick top matches catalog')
+  await pick.click()
+  await page.getByRole('heading',{name:'帮我选番剧',exact:true}).waitFor()
+  assert.ok(Math.abs((await nav.boundingBox()).y-navY)<=1,'initial pick top matches catalog')
   await options('选片题材')
   assert.equal(await page.getByRole('button',{name:'帮我选三部',exact:true}).evaluate(el=>getComputedStyle(el).fontWeight),'800')
   await page.getByRole('button',{name:'帮我选三部',exact:true}).click();await page.locator('.pick-card').first().waitFor()

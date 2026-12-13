@@ -9,7 +9,7 @@ import { civilDay, shiftDay } from '../src/utils/airing.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/home-3-polish-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-a1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -249,6 +249,47 @@ try {
   await page.waitForURL(origin + '/discover')
   await page.locator('#discovery-title').waitFor()
   check('discovery-navigation-points-to-public-directory', await page.locator('#discovery-title').isVisible())
+  const current = navigation.locator('[aria-current]')
+  const navColor = link => link.evaluate(el => getComputedStyle(el).backgroundColor)
+  const pickTool = page.locator('.discovery-opening a[href="/pick"]')
+  for (const width of [1440, 801, 800, 768, 701, 700, 621, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await current.hover()
+    if ([1440, 621, 320].includes(width)) await page.screenshot({
+      path: fileURLToPath(new URL(`directory-${width}.png`, output)), clip: { x: 0, y: 0, width, height: 350 }
+    })
+    check('plus-directory-' + width, await navColor(current) === 'rgb(255, 253, 250)'
+      && await navigation.getByRole('link').count() === 5 && await pickTool.isVisible()
+      && await page.evaluate(() => {
+        const box = sel => document.querySelector(sel).getBoundingClientRect()
+        const nav = box('.public-site-nav'), search = box('.discovery-search'), pick = box('.public-pick-tool')
+        return document.documentElement.scrollWidth <= innerWidth && pick.right <= innerWidth
+          && (innerWidth > 800 ? pick.left >= search.right : pick.bottom <= search.top)
+          && parseFloat(getComputedStyle(document.querySelector('.discovery-filter-top')).scrollMarginTop) >= nav.height
+      }))
+  }
+  const journalLink = navigation.locator('a[href="/dashboard"]')
+  const seasonsLink = navigation.locator('a[href="/season"]')
+  await journalLink.hover()
+  check('plus-journal-stays-pink', await navColor(journalLink) === 'rgb(255, 143, 171)')
+  await seasonsLink.hover()
+  check('plus-inactive-hover-mint', await navColor(seasonsLink) === 'rgb(228, 243, 236)')
+  await pickTool.click()
+  await page.locator('.quick-pick-page').waitFor()
+  check('plus-picker-under-directory', await current.getAttribute('href') === '/discover')
+  await navigation.getByText('本季新番').click()
+  await page.locator('.season-page').waitFor()
+  check('plus-season', await current.getAttribute('href') === '/season')
+  await navigation.getByText('榜单').click()
+  await page.locator('.rankings-page').waitFor()
+  check('plus-rankings', await current.getAttribute('href') === '/rankings')
+  for (const [path, section] of [['/season?view=week', '/season'], ['/rankings?view=data', '/rankings'], ['/discover/71', '/discover']]) {
+    await page.goto(origin + path)
+    await page.locator('#public-content main:not(.workspace-route-loading)').first().waitFor()
+    check('plus-subview-' + path, await current.getAttribute('href') === section
+      && await page.getByRole('navigation', { name: '动画探索入口' }).count() === 0)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(origin + '/')
 
   for (const width of [1440, 1024, 768, 760, 701, 700, 390, 320]) {

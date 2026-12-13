@@ -99,7 +99,7 @@ try{
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});check(`homepage-entry-responsive-${width}`,await home.evaluate(n=>n.scrollWidth<=n.clientWidth+1))}
  await home.getByRole('link',{name:'探索作品数据 ↗',exact:true}).click();await ready()
  check('homepage-opens-exploration-without-authentication',new URL(page.url()).searchParams.get('view')==='data')
- await page.getByRole('link',{name:'本季与放送',exact:true}).click();await page.locator('.season-page').waitFor();await page.getByRole('link',{name:'榜单与数据',exact:true}).click();await ready()
+ await page.getByRole('navigation',{name:'网站导航'}).getByRole('link',{name:'本季新番',exact:true}).click();await page.locator('.season-page').waitFor();await page.getByRole('navigation',{name:'网站导航'}).getByRole('link',{name:'榜单',exact:true}).click();await ready()
  check('season-and-rankings-navigation-connects',new URL(page.url()).pathname==='/rankings')
  check('no-page-errors',errors.length===0)
  await writeFile(new URL('report.json',out),JSON.stringify({checks,errors,calls},null,2));console.log(JSON.stringify({checks:checks.length,errors}))

@@ -1,8 +1,10 @@
 /* Shared public content edges: 1328 outer, 1280 content, same as the navigation. */
-.public-site-layout .public-explore-nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}.public-site-layout .public-explore-tabs{display:flex;flex-wrap:wrap;gap:8px}
 .public-site-layout .public-pick-tool{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:9px 14px;background:#ffe66d;color:#111;border:2px solid #111;box-shadow:3px 3px #111;font-size:14px;font-weight:900;text-decoration:none;white-space:nowrap;transition:transform .15s,box-shadow .15s}
-.public-site-layout .public-pick-tool:hover{background:#fff0a2;color:#111;transform:translate(2px,2px);box-shadow:1px 1px #111;text-decoration:none}.public-site-layout .public-pick-tool:focus-visible{outline:3px solid #087c72;outline-offset:4px}
-@media(max-width:540px){.public-site-layout .public-explore-nav{align-items:flex-start;gap:14px}.public-site-layout .public-explore-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.public-site-layout .public-explore-tabs a{padding-inline:5px;font-size:12px;justify-content:center;white-space:nowrap}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .public-site-layout .public-pick-tool:hover{transform:translate(-2px,-2px);box-shadow:5px 5px #111}
+ .public-site-layout .public-pick-tool:active{transform:translate(2px,2px);box-shadow:1px 1px #111}
+}
+.public-site-layout .public-pick-tool:focus-visible{outline:3px solid #087c72;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.public-site-layout .public-pick-tool{transition:none;transform:none}}
 .public-site-layout .workspace-disclosure{display:contents}
 .public-site-layout .workspace-disclosure-trigger{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;align-self:center;width:max-content;max-width:100%;border:0;background:none;box-shadow:none;padding:4px 0;min-height:32px;font:inherit;color:inherit;order:0;text-align:left;cursor:pointer}
@@ -59,7 +61,7 @@
 .public-site-layout :is(.public-home-feature,.public-home-explore,.public-home-pick,.public-home-preview,.discovery-card,.season-card,.ranking-row){transition:box-shadow .2s ease,border-color .2s ease}
 @media(hover:hover){
  .public-site-layout :is(select,input):hover:not(:disabled){border-color:#168b85}
- .public-site-layout :is(.public-site-nav nav a,.public-explore-nav a,.public-site-footer a):hover{background:#e4f3ec;color:#111}
+ .public-site-layout :is(.public-site-nav nav a,.public-site-footer a):hover{background:#e4f3ec;color:#111}
  .public-site-layout :is(.public-home-explore,.season-card,.ranking-row):hover{border-color:#168b85;box-shadow:4px 4px #168b85}
  .public-site-layout :is(.public-home-section-title,.public-home-search,.workspace-title,.ranking-copy,.ranking-mini-row,.discovery-card-copy,.season-card-copy,.discovery-detail-continue) a:hover{text-decoration:underline;text-underline-offset:4px}
  .public-site-layout :is(.discovery-quick-tags,.workspace-chart-tabs,.workspace-data-modes) button:hover:not(:disabled){background:#e4f3ec;color:#111}
@@ -69,6 +71,11 @@
 @media(prefers-reduced-motion:reduce){.public-site-layout .workspace-loading *{animation:none!important}.public-site-layout :is(button,summary,select,input,a,.discovery-card,.season-card,.ranking-row,.public-home-feature,.public-home-explore){transition:none!important}.public-site-layout .workspace-score-chart i{transition:none}}
 .public-site-layout :is(.discovery-page,.season-page,.rankings-page){width:100%;max-width:1328px;padding-left:24px;padding-right:24px;box-sizing:border-box}
 .public-site-layout .public-site-nav__inner{max-width:1328px;padding-inline:24px}
+.public-site-layout .public-home-nav nav a[aria-current]{background:#fffdfa;color:#111;border-color:#111}
+.public-site-layout .public-home-nav nav .public-site-journal-link:hover{background:#ff8fab;color:#111}
+@media(max-width:700px){
+ .public-site-layout :is(.discovery-page,.season-page,.rankings-page) :is(.discovery-filter-top,.discovery-result-bar,.season-controls,.season-results-heading,.rankings-controls,.rankings-results-heading,section[id],h1[id],h2[id]){scroll-margin-top:118px}
+}
 .public-site-layout .public-home-page{padding-inline:max(24px,calc((100% - 1280px)/2))}
 .public-site-layout .public-site-footer{padding-inline:max(24px,calc((100% - 1280px)/2))}
 .public-site-layout :is(.season-results-heading,.rankings-results-heading){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
@@ -83,8 +90,8 @@
 .public-site-layout .workspace-title h1{font-size:30px;line-height:1.3;font-weight:900;margin:0;border-left:6px solid #f2676d;padding-left:12px}
 .public-site-layout .workspace-title>a{font-size:13px;font-weight:700;text-underline-offset:4px}
 .public-site-layout .discovery-opening{background:none;border:0;box-shadow:none;padding:0;margin-bottom:18px}
-.public-site-layout .discovery-opening{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center}
-.public-site-layout .discovery-opening .workspace-title{margin:0}.public-site-layout .discovery-opening .workspace-title>a,.public-site-layout .discovery-search-foot{display:none}
+.public-site-layout .discovery-opening{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:24px;align-items:center}
+.public-site-layout .discovery-opening .workspace-title{margin:0}.public-site-layout .discovery-search{margin:0}.public-site-layout .discovery-search-foot{display:none}
 .public-site-layout .workspace-catalog-controls{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .public-site-layout .workspace-catalog-controls .discovery-scope{margin:0;flex-shrink:0}
 .public-site-layout .workspace-catalog-controls .discovery-filter-top{flex:1;min-width:0}
@@ -204,6 +211,11 @@
 @media(max-width:1100px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:800px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(3,minmax(0,1fr))}.public-site-layout .workspace-catalog-controls{gap:10px}.public-site-layout .workspace-catalog-controls .discovery-filter-top{flex-basis:100%}}
 @media(max-width:850px){.public-site-layout .workspace-overview-grid{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(max-width:800px){
+ .public-site-layout .discovery-opening{grid-template-columns:1fr auto;gap:12px}
+ .public-site-layout .discovery-opening .public-pick-tool{grid-column:2;grid-row:1;padding-inline:9px;font-size:12px}
+ .public-site-layout .discovery-opening .discovery-search{grid-column:1/-1}
+}
 @media(max-width:620px){
  .public-site-layout :is(.discovery-page,.season-page,.rankings-page){padding-inline:16px}
  .public-site-layout .public-site-nav__inner{padding-inline:16px}
@@ -213,7 +225,7 @@
  .public-site-layout :is(.season-results-heading,.rankings-results-heading)>span{grid-column:1/-1;grid-row:2}
  .public-site-layout :is(.season-pagination,.ranking-pagination){gap:10px}
  .public-site-layout .workspace-title h1{font-size:25px}.public-site-layout .workspace-title>a{font-size:12px}
- .public-site-layout .discovery-opening{grid-template-columns:1fr;gap:12px}.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+ .public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
  .public-site-layout .rankings-controls>label{max-width:none;flex:1 1 110px}.public-site-layout .rankings-controls{gap:10px;padding:12px}
  .public-site-layout .season-control-row{gap:12px}.public-site-layout .season-quarter-controls{gap:6px}.public-site-layout .season-quarter-controls input{width:80px}
  .public-site-layout .ranking-row{grid-template-columns:28px 72px minmax(0,1fr);min-height:204px}

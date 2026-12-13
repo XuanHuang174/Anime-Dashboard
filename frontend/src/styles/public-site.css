@@ -7,10 +7,6 @@
 
 .public-site-nav { position:sticky; top:0; z-index:100; background: #fff5ee; border-bottom: 3px solid #111; box-shadow:0 3px 0 #1111; }
 .public-site-nav { transition:opacity .18s ease; }
-.public-explore-nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;font-size:13px;font-weight:800}
-.public-explore-nav a{padding:9px 15px;min-height:44px;display:inline-flex;align-items:center;border:2px solid #111;background:#fffdfa;color:#111;text-decoration:none}
-.public-explore-nav a[aria-current="page"]{background:#111;color:#fffdfa;box-shadow:3px 3px #4ecdc4}
-@media(max-width:620px){.public-explore-nav{margin-bottom:16px}.public-explore-nav a{padding-inline:12px}}
 .public-site-nav[data-detail-concealed="true"] { opacity:0; z-index:0; pointer-events:none; }
 @media(prefers-reduced-motion:reduce) { .public-site-nav { transition:none; } }
 .public-site-layout { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: #fff5ee; }
@@ -301,7 +297,7 @@ body:has(.public-home-page) { margin: 0; }
   .public-home-action:active { translate: none; }
 }
 
-/* Only the homepage has the expanded navigation and cover search. */
+/* Shared homepage and exploration navigation. */
 .public-home-nav .public-site-brand > i { background: #ffe66d; }
 .public-home-nav nav { flex: 1; }
 .public-home-nav nav .public-site-journal-link { background: #ff8fab; margin-left: auto; }

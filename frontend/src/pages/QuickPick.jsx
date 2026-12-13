@@ -5,7 +5,6 @@ import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import {usePublicSession} from '../hooks/usePublicReturn.js'
 import {createPickController,pickIntent} from '../utils/quickPick.js'
 import SearchableSelect from '../components/SearchableSelect.jsx'
-import PublicExploreNav from '../components/PublicExploreNav.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import DiscoveryJournalProvider,{DiscoveryJournalAction} from '../components/DiscoveryJournal.jsx'
 import {DiscoveryPoster,DiscoveryRating} from './Discover.jsx'
@@ -49,7 +48,6 @@ function PickWorkspace({session}){
   const mineAllowed=login.authenticated&&!login.checking&&session!=='anonymous'
   const origin={pathname:'/pick',search:'',key:location.key,index:window.history.state?.idx}
   return <main ref={root} className="discovery-page quick-pick-page">
-    <PublicExploreNav/>
     <div className="pick-breadcrumb"><Link to="/discover">← 动画目录</Link><Link to="/recommendations">为我推荐 ↗</Link></div>
     <header className="workspace-title"><h1>帮我选番剧</h1><span>少量条件 · 三部候选</span></header>
     <form className="pick-controls" aria-label="轻量选片条件" onSubmit={e=>{e.preventDefault();choose()}}>
