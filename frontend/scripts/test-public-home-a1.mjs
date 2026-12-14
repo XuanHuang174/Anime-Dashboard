@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e5-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e6-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -81,6 +81,15 @@ function broadcastFixture(url) {
     key: 'airing:' + (71+i) + ':4', episode: 4, channels: [], changed: false, state: stale ? 'reference' : 'scheduled',
     start: date + 'T2' + i + ':00:00+08:00', end: date + 'T2' + i + ':30:00+08:00'
   }))
+  if (broadcastMode === 'timeline') {
+    for (const [i,row] of results.entries()) {
+      row.channel='TOKYO MX'
+      row.changed=i===1
+      row.channels=[{name:row.channel,start:row.start,source_url:'https://cal.syoboi.jp/tid/10/time'}]
+      row.item.cover=origin + artworkManifest.home.variants[0].fallback
+    }
+    results[1].item.title='星轨列车与夜空下的约定 第二季'
+  }
   const week = url.searchParams.get('span') === 'week'
   const start = week ? airingWeek(date)[0] : date
   if (week && date==='2026-12-31' && results.length) {
@@ -88,7 +97,7 @@ function broadcastFixture(url) {
   }
   return { ...common, version: 'public-airing.f2.v1', today: civilDay(), period_start: start, period_end: shiftDay(start, week?7:1),
     options: { tz: 'Asia/Shanghai' }, references: [], reference_page: 1, reference_pages: 1, results, count: results.length,
-    source: { status: stale ? 'stale' : 'fresh', precise_ready: !stale, observed_at } }
+    source: { status: stale ? 'stale' : 'fresh', precise_ready: !stale, observed_at:broadcastMode==='timeline'?'2026-12-15T19:00:00+08:00':observed_at } }
 }
 
 let releaseBoards
@@ -651,6 +660,31 @@ try {
   await page.locator('.broadcast-now').click()
   await page.locator('.broadcast-dates [role=status]').waitFor()
   check('e5-stale',await page.locator('.airing-row:focus').count()===0 && await dates.count()===7)
+  check('e6-stale',await page.locator('.timeline-now').count()===0 && await page.locator('.state-reference').count()===3)
+  broadcastMode='timeline'
+  const agenda=await context.newPage()
+  await agenda.clock.setFixedTime(new Date('2026-12-15T20:15:00+08:00'))
+  await agenda.goto(origin+'/season?view=week&span=day&date=2026-12-15')
+  const next=agenda.locator('.airing-row[data-next]')
+  await next.waitFor()
+  check('e6-marker',await agenda.locator('.timeline-now + .airing-row[data-next]').count()===1 &&
+    (await next.innerText()).includes('21:00') && await agenda.locator('.state-elapsed').count()===1)
+  await agenda.locator('.broadcast-now').click()
+  await agenda.locator('.airing-row[data-next]:focus').waitFor()
+  for (const width of [1440,1051,801,768,390,320]) {
+    await agenda.setViewportSize({width,height:900})
+    await agenda.locator('.broadcast-timeline').evaluate(el=>el.scrollIntoView({block:'center'}))
+    check('e6-fit-'+width,await agenda.locator('.airing-row').evaluateAll(nodes=>
+      document.documentElement.scrollWidth<=innerWidth && nodes.every(n=>n.scrollWidth<=n.clientWidth)))
+    if ([1440,390,320].includes(width)) await agenda.screenshot({path:fileURLToPath(new URL('timeline-'+width+'.png',output))})
+  }
+  await next.locator('.workspace-disclosure-trigger').click()
+  check('e6-source',(await next.locator('.workspace-disclosure-body').innerText()).includes('TOKYO MX'))
+  await agenda.clock.setFixedTime(new Date('2026-12-15T21:05:00+08:00'))
+  await agenda.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+  await agenda.locator('.airing-row[data-next] .airing-clock strong').getByText('22:00').waitFor()
+  check('e6-advance',await agenda.locator('.state-elapsed').count()===2)
+  await agenda.close()
   broadcastMode='fresh'
   for (const [path, section] of [['/season?view=week', '/season'], ['/rankings?view=data', '/rankings'], ['/discover/71', '/discover']]) {
     await page.goto(origin + path)
@@ -948,6 +982,26 @@ try {
   await seasonCards.first().locator('.season-cover:focus').waitFor()
   check('e4-back',journalPage.url()===seasonUrl && await layouts.getByText('海报').getAttribute('aria-pressed')==='true')
   await setSeasonLayout('横卡')
+  broadcastMode='timeline'
+  await journalPage.clock.setFixedTime(new Date('2026-12-15T20:15:00+08:00'))
+  await journalPage.goto(origin+'/season?view=week&date=2026-12-15')
+  const signedEpisode=journalPage.locator('.airing-row[data-next]')
+  await signedEpisode.locator('.discovery-entry-trigger').waitFor()
+  check('e6-signed', (await signedEpisode.innerText()).includes('看过'))
+  for (const width of [1440,390,320]) {
+    await journalPage.setViewportSize({width,height:900})
+    await signedEpisode.evaluate(el=>el.scrollIntoView({block:'center'}))
+    check('e6-signed-width-'+width,await signedEpisode.evaluate(el=>el.scrollWidth<=el.clientWidth && document.documentElement.scrollWidth<=innerWidth))
+    if (width<600) check('e6-pager-'+width,await journalPage.locator('.airing-pagination').first().evaluate(el=>
+      el.lastElementChild.getBoundingClientRect().right<=innerWidth-70 && el.offsetHeight<=46))
+    await journalPage.screenshot({path:fileURLToPath(new URL('signed-timeline-'+width+'.png',output))})
+  }
+  await signedEpisode.locator('.discovery-action-menu summary').click()
+  check('e6-more',(await signedEpisode.innerText()).includes('资料纠错'))
+  await journalPage.keyboard.press('Escape')
+  await signedEpisode.locator('.discovery-entry-trigger').click()
+  check('e6-status',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
+  broadcastMode='fresh'
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))

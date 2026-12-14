@@ -1,12 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { AIRING_ZONES, airingTime, airingWeek, civilDay } from '../utils/airing.js'
 import './BroadcastDates.css'
 
 const weekdays = ['周一','周二','周三','周四','周五','周六','周日']
 
-export default function BroadcastDates({ opts, data, root, selected, jump, update }) {
-  const [clock, setClock] = useState(Date.now)
+export default function BroadcastDates({ opts, data, root, selected, jump, update, clock }) {
   const [notice, setNotice] = useState('')
   const pending = useRef(null)
   const location = useLocation()
@@ -14,15 +13,6 @@ export default function BroadcastDates({ opts, data, root, selected, jump, updat
   const today = civilDay(new Date(clock), opts.tz)
   const month = date => Number(date.slice(5,7))
   const cross = month(days[0]) !== month(days[6])
-  useEffect(() => {
-    const tick = () => setClock(Date.now())
-    const timer = setInterval(tick, 30000)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [])
 
   useLayoutEffect(() => {
     setNotice('')
@@ -34,11 +24,8 @@ export default function BroadcastDates({ opts, data, root, selected, jump, updat
     const section = opts.span === 'week' && root.current.querySelector(`[data-airing-day="${selected}"]`)
     let target = section || root.current.querySelector('.airing-result-heading')
     if (request.now) {
-      const now = Date.now()
-      const next = data.source.precise_ready && data.results.find(row =>
-        row.date === selected && row.state === 'scheduled' && Date.parse(row.start) >= now)
-      const index = next ? data.results.indexOf(next) : -1
-      if (index >= 0) target = root.current.querySelectorAll('.airing-row')[index]
+      const next = root.current.querySelector('.airing-row[data-next]')
+      if (next) target = next
       else {
         setNotice(data.pages > 1 ? '本页暂无可定位的后续排程，请查看下一页。' : '今天暂无可定位的后续排程。')
         target = root.current.querySelector('.broadcast-now')

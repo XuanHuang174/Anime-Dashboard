@@ -1,6 +1,29 @@
 import {validateDiscovery} from './discovery.js'
 export const AIRING_STATES={scheduled:'预计放送',elapsed:'已到预计放送时间',reference:'上次排程参考',cancelled:'来源已撤销',conflict:'排程待核对'}
 export const AIRING_ZONES={'Asia/Shanghai':'北京时间','Asia/Tokyo':'日本时间'}
+// Time can advance while a schedule is open. Only downgrade the server's
+// confidence, never promote a reference, cancellation or conflict.
+export function broadcastTimeline(data, now) {
+  if (!data) return null
+  const {source, results} = data
+  const age = now - Date.parse(source.observed_at)
+  const inWindow = !source.window ||
+    (Date.parse(source.window[0]) <= now && now < Date.parse(source.window[1]))
+  const precise = source.precise_ready && source.status === 'fresh' &&
+    age >= -300000 && age <= 86400000 && inWindow
+  const today = civilDay(new Date(now), data.options.tz)
+  const stateFor = row => {
+    if (!['scheduled','elapsed'].includes(row.state)) return row.state
+    if (!precise) return 'reference'
+    return Date.parse(row.start) <= now ? 'elapsed' : row.state
+  }
+  const next = results.find(row => row.date === today && stateFor(row) === 'scheduled')
+  return {
+    today, stateFor, nextKey:next?.key,
+    source: !precise && source.status === 'fresh'
+      ? {...source, status:'stale', precise_ready:false} : source
+  }
+}
 export function civilDay(value=new Date(),tz='Asia/Shanghai'){
   const p=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value)
   return ['year','month','day'].map(k=>p.find(v=>v.type===k).value).join('-')

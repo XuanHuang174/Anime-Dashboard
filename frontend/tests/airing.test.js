@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {airingWeek,airingOptions,airingTime,civilDay,shiftDay,validDay,validateAiring} from '../src/utils/airing.js'
+import {broadcastTimeline,airingWeek,airingOptions,airingTime,civilDay,shiftDay,validDay,validateAiring} from '../src/utils/airing.js'
 
 test('放送索引按所选时区的自然周跨年和跨月',()=>{
   assert.deepEqual(airingWeek('2027-01-03'),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])
@@ -15,6 +15,34 @@ const response=()=>({version:'public-airing.f2.v1',options:{tz:'Asia/Shanghai'},
   source:{status:'fresh',precise_ready:true},count:1,page:1,pages:1,reference_count:0,reference_page:1,reference_pages:1,snapshot:'token',filters:{tags:[]},references:[],
   results:[{kind:'broadcast',key:'airing:100:8',date:'2026-12-07',episode:8,state:'scheduled',start:'2026-12-06T16:25:00Z',end:'2026-12-06T16:55:00Z',changed:true,item,
     channels:[{name:'TOKYO MX',start:'2026-12-06T16:25:00Z',source_url:'https://cal.syoboi.jp/tid/10/time?Filter=1#1'}]}]})
+
+test('时间线只定位今天首条未来确认排程，同刻条目同时转为已到预计时间',()=>{
+  const data=response(), start=Date.parse(data.results[0].start)
+  data.source.observed_at=new Date(start-60000).toISOString()
+  const first=data.results[0]
+  data.results=['conflict','cancelled','reference','scheduled','scheduled'].map((state,i)=>({...first,key:String(i),state}))
+  assert.equal(broadcastTimeline(data,start-1).nextKey,'3')
+  const at=broadcastTimeline(data,start)
+  assert.equal(at.nextKey,undefined)
+  assert.deepEqual(data.results.map(at.stateFor),['conflict','cancelled','reference','elapsed','elapsed'])
+  assert.equal(data.results[3].state,'scheduled')
+})
+
+test('时间线跨时区、来源过期和采集窗口结束时不误标下一集',()=>{
+  const data=response(), now=Date.parse('2026-12-06T15:55:00Z')
+  data.source.observed_at=new Date(now).toISOString()
+  assert.equal(broadcastTimeline(data,now).nextKey,undefined)
+  data.options.tz='Asia/Tokyo'
+  assert.equal(broadcastTimeline(data,now).nextKey,'airing:100:8')
+  data.source.window=['2026-12-05T00:00:00Z',new Date(now).toISOString()]
+  assert.equal(broadcastTimeline(data,now).nextKey,undefined)
+  delete data.source.window
+  data.source.observed_at=new Date(now-86400001).toISOString()
+  const stale=broadcastTimeline(data,now)
+  assert.equal(stale.source.status,'stale')
+  assert.equal(stale.stateFor(data.results[0]),'reference')
+  assert.equal(stale.nextKey,undefined)
+})
 
 test('civil days convert timestamps but never shift all-day plan dates',()=>{
   const at=new Date('2026-12-06T15:25:00Z')
