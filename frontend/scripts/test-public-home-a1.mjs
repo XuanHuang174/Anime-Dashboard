@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-d2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-d3-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -139,6 +139,10 @@ await context.route('**/*', async route => {
     data = { version: 'public-discovery.v1', results, filters: { tags: ['日常','音乐','校园','科幻','冒险'], types: ['TV','WEB'] }, next: 'fixture-next', previous: null,
       policy: query ? { release: 'all', min_votes: '0' } : { region: '日本', ranking_released_only: true, min_votes: '100' } }
   }
+  else if (path === 'discovery/81/') data = { version: 'public-discovery.v1', item: {
+    bangumi_id: 81, title: '合成作品 1', original: '', season: '', type: 'TV', cover: '', tags: ['校园'], score: 8.7,
+    href: '/discover/81', synopsis: '', source_url: 'https://bgm.tv/subject/81'
+  } }
   else if (path === 'discovery/93/') data = { version: 'public-discovery.v1', item: {
     bangumi_id: 93, title: '合成作品 13 · 夏日列车与星空下的约定', original: '夜空を越える列車と夏の日の約束',
     cover: '', tags: ['校园', '日常'], type: 'TV', season: '', score: 8.7, rating_count: 41,
@@ -733,8 +737,24 @@ try {
     && await overview.locator('#work-story').evaluate(n => n.scrollHeight <= n.clientHeight + 1))
   await storyButton.click()
   check('d1-collapsed', await storyButton.getAttribute('aria-expanded') === 'false')
+  const related = journalPage.locator('.related-works a')
+  for (const width of [1440,961,768,390,320]) {
+    await journalPage.setViewportSize({width,height:940})
+    await journalPage.locator('.discovery-continue').evaluate(el => el.scrollIntoView({block:'center'}))
+    await related.first().waitFor()
+    check('d3-cards-' + width, await related.count() === 3 && await related.evaluateAll(links =>
+      document.documentElement.scrollWidth <= innerWidth && links.every(link => link.innerText.includes('同为校园') && link.pathname !== '/discover/93')))
+    if ([1440,390].includes(width)) await journalPage.screenshot({path:fileURLToPath(new URL('related-' + width + '.png', output))})
+  }
+  await related.first().click()
+  await journalPage.waitForURL('**/discover/81')
+  await journalPage.locator('.discovery-breadcrumb a').first().click()
+  await journalPage.locator('[data-related="81"]:focus').waitFor()
+  check('d3-back', journalPage.url().endsWith('/discover/93'))
+  await related.first().click()
+  await journalPage.waitForURL('**/discover/81')
   await journalPage.setViewportSize({width:1440, height:940})
-  await journalPage.goBack()
+  await journalPage.getByRole('link', {name:'← 返回动画目录', exact:true}).click()
   await refCard.locator('.discovery-cover-link:focus').waitFor()
   check('c2-resized-back', Math.abs(await offset() - startOffset) < 2 && await switchView('海报').isVisible()
     && new URL(journalPage.url()).searchParams.get('sort') === 'popular')

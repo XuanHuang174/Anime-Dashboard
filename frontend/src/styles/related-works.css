@@ -1,0 +1,59 @@
+.related-works {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 22px;
+}
+.related-works:empty { display: none; }
+.related-works > a, .related-placeholder {
+  display: grid;
+  grid-template-columns: 76px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 2px solid #111;
+  background: #fffdf9;
+  box-shadow: 3px 3px #111;
+  color: #111;
+  text-decoration: none;
+}
+.related-works > a > span:last-child { align-self: start; font-weight: 900; }
+.related-copy { display: grid; gap: 7px; overflow-wrap: anywhere; }
+.related-copy small {
+  justify-self: start;
+  padding: 2px 6px;
+  font-size: 12px;
+  background: #dff6f1;
+  font-weight: 700;
+}
+.related-copy strong {
+  font-size: 16px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.related-copy > span { font-size: 12px; color: #685d53; }
+.related-works .discovery-poster-fallback { padding: 4px; }
+.related-works .discovery-poster-fallback > span { display: none; }
+.related-placeholder { border-color: #dfd5ce; box-shadow: none; }
+.related-placeholder::before, .related-placeholder::after { content: ''; background: #efe7df; aspect-ratio: 2/3; }
+.related-placeholder::after { aspect-ratio: auto; height: 48px; }
+.related-works > button { min-height: 44px; grid-column: 1/-1; justify-self: start; text-decoration: underline; }
+.public-site-layout .discovery-continue .discovery-section-heading { flex-wrap: wrap; gap: 6px 12px; }
+.public-site-layout .discovery-continue .is-similar a { font-weight: 850; border-bottom: 3px solid #4ecdc4; }
+@media (hover:hover) {
+  .related-works > a:hover { box-shadow: 4px 4px #4ecdc4; }
+  .related-works > a:hover small { background: #ffe66d; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .related-works > a { transition: transform .16s ease, box-shadow .16s ease; }
+  .related-works > a:hover { transform: translate(-2px,-2px); }
+}
+@media (max-width: 960px) {
+  .related-works { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .related-works > a, .related-placeholder { grid-template-columns: 60px minmax(0,1fr) auto; gap: 10px; padding: 10px; }
+  .related-copy strong { font-size: 15px; }
+  .related-works .discovery-poster-fallback small { display: none; }
+}

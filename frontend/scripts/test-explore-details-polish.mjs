@@ -78,7 +78,7 @@ try{
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});await overflow(`detail ${width}`)
     assert.equal(await page.locator('.discovery-detail-end').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px')
-    for(const link of await page.locator('.discovery-continue a').all())assert.ok(await link.evaluate(el=>{const s=getComputedStyle(el);return parseFloat(s.paddingBottom)<=2&&parseFloat(s.minHeight)===0}))
+    for(const link of await page.locator('.discovery-continue .discovery-thread a').all())assert.ok(await link.evaluate(el=>{const s=getComputedStyle(el);return parseFloat(s.paddingBottom)<=2&&parseFloat(s.minHeight)===0}))
   }
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[])
   console.log('Explore polish passed: adjacent four-tab nav, hover parity, stable initial spacing, result focus/scroll/return, borderless searchable options, shared menus across six views and overview status weights, compact detail links; four widths; no writes.')

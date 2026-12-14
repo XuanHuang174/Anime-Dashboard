@@ -14,6 +14,9 @@ import { distinctOriginalTitle, discoveryReturn, validateDiscovery } from '../ut
 import { workRelease } from '../utils/workRelease.js'
 import '../styles/discovery.css'
 import '../styles/work-overview.css'
+import RelatedWorks from '../components/RelatedWorks.jsx'
+
+const emptyTrail = []
 
 export default function DiscoverDetail() {
   const root = useRef(null), location = useLocation(), navigate = useNavigate(), { bangumiId } = useParams()
@@ -27,6 +30,13 @@ export default function DiscoverDetail() {
   const origin = useRef({ id: bangumiId, value: location.state?.discoveryReturn })
   if (origin.current.id !== bangumiId || location.state?.discoveryReturn) origin.current = { id: bangumiId, value: location.state?.discoveryReturn }
   const returnTo = discoveryReturn(origin.current.value)
+  const trail = Array.isArray(location.state?.workTrail) ? location.state.workTrail : emptyTrail
+  const previous = trail.at(-1)
+  const backOne = Number.isInteger(previous) && previous > 0 && <Link to={`/discover/${previous}`} onClick={event => {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !window.history.state?.idx) return
+    event.preventDefault()
+    navigate(-1)
+  }}>← 上一部</Link>
   const returnLabel = returnTo==='/'||returnTo.startsWith('/?') ? '首页' : returnTo.startsWith('/dashboard') ? '我的日历' : returnTo.startsWith('/pick') ? '帮我选番剧' : returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
@@ -66,7 +76,7 @@ export default function DiscoverDetail() {
     return ()=>observer.disconnect()
   }, [state.status,bangumiId,expanded])
   return <main className="discovery-page discovery-detail-page" ref={root}>
-    <div className="discovery-breadcrumb"><Link to={returnTo} onClick={goBack}>← 返回{returnLabel}</Link><span>发现动画 / 作品资料</span></div>
+    <div className="discovery-breadcrumb">{backOne}<Link to={returnTo} onClick={goBack}>← 返回{returnLabel}</Link>{!backOne && <span>发现动画 / 作品资料</span>}</div>
     {state.status === 'loading' && <PublicLoading variant="detail" label="正在读取作品资料" onRetry={() => setAttempt(value => value+1)}/>}
     {state.status === 'error' && <><h1>这一页暂时无法读取</h1><DiscoveryFailure error={state.error} retry={() => setAttempt(value => value+1)} /><Link to={returnTo} onClick={goBack}>继续浏览{returnLabel} →</Link></>}
     {state.status === 'ready' && <DiscoveryJournalProvider items={[item]}>
@@ -112,11 +122,19 @@ export default function DiscoverDetail() {
         </div>
       </section>
       <WorkPanels {...{ item, airing, authenticated, checking, active, select, controls }} />
-      <section className="discovery-continue" aria-labelledby="discovery-continue-title"><div className="discovery-section-heading"><h2 id="discovery-continue-title">继续探索</h2></div><div className="discovery-continue-grid">
+      <section className="discovery-continue" aria-labelledby="discovery-continue-title">
+        <div className="discovery-section-heading">
+          <h2 id="discovery-continue-title">继续探索</h2>
+          <article className="discovery-thread is-similar">{item.can_explore !== false && <>
+            {!authenticated && <small>登录后继续探索</small>}
+            <Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link>
+          </>}</article>
+        </div>
+        {item.tags.length > 0 && <RelatedWorks key={bangumiId} item={item} origin={origin.current.value} trail={trail} />}
+        <div className="discovery-continue-grid">
         <article className="discovery-thread"><h3>按题材查找</h3><div>{item.tags.slice(0, 6).map(tag => <Link key={tag} to={`/discover?${new URLSearchParams({ tag })}`}>{tag} ↗</Link>)}{!item.tags.length && <Link to="/discover">翻翻番剧精选 ↗</Link>}</div></article>
-        <article className="discovery-thread is-similar">{item.can_explore === false ? <><p>推荐题材待补充</p><Link to="/discover">继续翻目录 ↗</Link></> : <>{!authenticated && <small>登录后继续探索</small>}<Link to={`/recommendations/similar?seed=${item.bangumi_id}`}>以这部找相似 ↗</Link></>}</article>
       </div></section>
-      <div className="discovery-detail-end"><Link to={returnTo} onClick={goBack}>← 回到刚才那一页</Link><span></span></div>
+      <div className="discovery-detail-end">{backOne}<Link to={returnTo} onClick={goBack}>{backOne ? '回到' + returnLabel + ' ↗' : '← 回到刚才那一页'}</Link></div>
     </DiscoveryJournalProvider>}
     <BackToTop theme="memphis" />
   </main>
