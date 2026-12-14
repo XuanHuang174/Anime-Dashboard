@@ -51,7 +51,7 @@ try{
   await page.goto(origin+`/season?view=${view}${view==='week'?'&day=5':''}`);await ready();await page.locator('.season-card .rec-plan-entry').first().waitFor()
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:1000});await page.locator('.season-card img.is-loaded').first().waitFor();await page.locator('.season-results-heading').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
-   check(`filled-posters-${view}-${width}`,await page.locator('.season-card').evaluateAll(nodes=>nodes.every(n=>{const a=n.querySelector('.season-cover'),p=a.querySelector('.discovery-poster'),img=p.querySelector('img'),ar=a.getBoundingClientRect(),pr=p.getBoundingClientRect(),nr=n.getBoundingClientRect();return Math.abs(ar.height-pr.height)<1&&Math.abs(ar.height-(nr.height-4))<1&&(!img||getComputedStyle(img).objectFit==='cover')})))
+   check(`filled-posters-${view}-${width}`,await page.locator('.season-card').evaluateAll(nodes=>nodes.every(n=>{const a=n.querySelector('.season-cover'),p=a.querySelector('.discovery-poster'),img=p.querySelector('img'),ar=a.getBoundingClientRect(),pr=p.getBoundingClientRect();return Math.abs(ar.height-pr.height)<1&&Math.abs(ar.height-ar.width*1.5)<1&&(!img||getComputedStyle(img).objectFit==='cover')})))
    check(`no-horizontal-overflow-${view}-${width}`,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    if(view==='week'&&width===1440)check('weekly-poster-share-increased',await page.locator('.season-card').first().evaluate(n=>n.querySelector('.season-cover').getBoundingClientRect().width/n.getBoundingClientRect().width>.32))
    await page.screenshot({path:fileURLToPath(new URL(`${view}-${width}.png`,out))})

@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e3-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -131,7 +131,17 @@ await context.route('**/*', async route => {
     data.options.view = 'season'
     data.filters.tags = ['日常','治愈','校园','音乐']
     data.airing = { status:'fresh', timezone:'Asia/Shanghai', max_age_hours:24, revision:1, observed_at:new Date().toISOString() }
-    data.results[0].airing = {status:'missing',event:null,href:data.results[0].href}
+    const event = { episode:11, start:new Date(Date.now()+86400000).toISOString(), channel_name:'AT-X' }
+    data.results = ['scheduled','missing','stale','conflict','cancelled','no_upcoming'].map((status,i) => ({
+      ...data.results[0], bangumi_id:81+i, href:'/discover/'+(81+i),
+      title:i === 1 ? '夏日列车与星空下的约定 · 一段很长很长的旅途' : '合成作品 '+(i+1),
+      original:i === 2 ? '合成作品 3' : '夜空を越える列車と夏の日の約束',
+      release:i === 1 ? '2026-10' : '2026-10-01', tags:['日常','校园','治愈'],
+      cover:i === 0 ? origin + artworkManifest.home.variants[0].fallback : '',
+      score:i === 1 ? null : 8.7, rating_count:[23818,null,41,1200,800,200][i],
+      airing:{ status, event:['scheduled','stale'].includes(status) ? event : null, href:'/discover/'+(81+i) }
+    }))
+    data.count = data.results.length
   }
   else if (path === 'discovery/') {
     if (heldCatalog) await heldCatalog
@@ -834,6 +844,34 @@ try {
   await refCard.locator('.discovery-cover-link:focus').waitFor()
   check('c2-resized-back', Math.abs(await offset() - startOffset) < 2 && await switchView('海报').isVisible()
     && new URL(journalPage.url()).searchParams.get('sort') === 'popular')
+  await journalPage.goto(origin+'/season')
+  const seasonCards = journalPage.locator('.season-card')
+  await seasonCards.nth(5).waitFor()
+  check('e3-dates', (await seasonCards.first().innerText()).includes('2026-10-01') &&
+    (await seasonCards.nth(1).innerText()).includes('2026-10 ·'))
+  check('e3-original', await seasonCards.locator('.season-original').count() === 5)
+  check('e3-availability', (await seasonCards.nth(2).innerText()).includes('样本较少') &&
+    await seasonCards.locator('.is-stale').count() === 3 && (await seasonCards.first().innerText()).includes('下集 第 11 集'))
+  for (const width of [1440,1051,768,621,390,320]) {
+    await journalPage.setViewportSize({width,height:940})
+    await seasonCards.first().evaluate(el=>el.scrollIntoView({block:'start'}))
+    check('e3-posters-'+width,await seasonCards.evaluateAll(cards=>document.documentElement.scrollWidth <= innerWidth && cards.every(card=>{
+      const poster=card.querySelector('.discovery-poster').getBoundingClientRect()
+      const badge=card.querySelector('.catalog-score').getBoundingClientRect()
+      return Math.abs(poster.height-poster.width*1.5)<1 && badge.right<=poster.right && badge.left>=poster.left && card.scrollWidth<=card.clientWidth
+    })))
+    await journalPage.screenshot({path:fileURLToPath(new URL('cards-season-'+width+'.png',output))})
+  }
+  await seasonCards.nth(1).locator('.discovery-entry-trigger').click()
+  check('e3-journal',await journalPage.locator('.discovery-status-popover:popover-open button').count() === 4)
+  await journalPage.keyboard.press('Escape')
+  const seasonMenu = seasonCards.first().locator('.discovery-action-menu')
+  await seasonMenu.locator('summary').click()
+  check('e3-actions',(await seasonMenu.innerText()).includes('资料纠错'))
+  await journalPage.keyboard.press('Escape')
+  await seasonCards.first().getByText('查看放送 ↗').click()
+  await journalPage.locator('#show-airing[aria-expanded=true]').waitFor()
+  check('e3-direct',await journalPage.locator('#show-airing').evaluate(el=>el === document.activeElement))
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))

@@ -40,7 +40,7 @@ export default function DiscoverDetail() {
   const returnLabel = returnTo==='/'||returnTo.startsWith('/?') ? '首页' : returnTo.startsWith('/dashboard') ? '我的日历' : returnTo.startsWith('/pick') ? '帮我选番剧' : returnTo.startsWith('/rankings') ? '榜单与数据' : returnTo.startsWith('/season') ? '本季与放送' : '动画目录'
   useEffect(() => {
     const controller = new AbortController()
-    select(null)
+    select(location.state?.openAiring ? 'airing' : null)
     setExpanded(false); setState({ status: 'loading', identity: bangumiId }); window.scrollTo({ top: 0, behavior: 'instant' })
     if (!/^[1-9]\d{0,9}$/.test(bangumiId) || Number(bangumiId) > 2147483647) {
       setState({ status: 'error', identity: bangumiId, error: { response: { status: 400, data: { detail: '作品链接不完整，请从公开目录重新选择。' } } } })
@@ -50,7 +50,12 @@ export default function DiscoverDetail() {
       if (!controller.signal.aborted) setState({ status: 'ready', identity: bangumiId, item: validateDiscovery(response.data, Number(bangumiId)).item })
     }).catch(error => { if (!controller.signal.aborted) setState({ status: 'error', identity: bangumiId, error }) })
     return () => controller.abort()
-  }, [bangumiId, attempt])
+  }, [bangumiId, attempt, location.state?.openAiring])
+  useLayoutEffect(() => {
+    if (!location.state?.openAiring || state.status !== 'ready' || state.identity !== bangumiId) return
+    controls.current.querySelector('#show-airing').focus({ preventScroll: true })
+    controls.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [state.status, state.identity, bangumiId, location.state?.openAiring])
   useGSAP(() => {
     if (state.status !== 'ready' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     gsap.from('.discovery-detail-art', { y: 10, scale: .985, opacity: .4, duration: .26, clearProps: 'transform,opacity', ease: 'power2.out' })

@@ -37,6 +37,15 @@ export function DiscoveryRating({ item }) {
   return <span className="discovery-rating"><span>Bangumi {item.score ? item.score.toFixed(1) : '暂无评分'}</span><small>{item.rating_count == null ? '评分人数待补' : `${item.rating_count.toLocaleString()} 人评分`}{item.rating_count != null && item.rating_count < 100 && item.score ? ' · 样本较少' : ''}</small></span>
 }
 
+export function RatedPoster({ item, rating }) {
+  return <>
+    <DiscoveryPoster item={item} />
+    <span className="catalog-score" title={`Bangumi · ${rating}`} data-unrated={item.score ? undefined : true}>
+      {item.score > 0 && <span aria-hidden="true">★</span>}{rating}
+    </span>
+  </>
+}
+
 function CatalogCard({ item, returnState }) {
   const original = distinctOriginalTitle(item)
   const date = item.release || item.season || item.year || '日期待补'
@@ -48,10 +57,7 @@ function CatalogCard({ item, returnState }) {
 
   return <article className="discovery-card" data-work-id={item.bangumi_id}>
     <Link {...link} className="discovery-cover-link" aria-label={`查看${item.title}的详情，Bangumi ${rating}`}>
-      <DiscoveryPoster item={item} />
-      <span className="catalog-score" title={`Bangumi · ${rating}`} data-unrated={item.score ? undefined : true}>
-        {item.score > 0 && <span aria-hidden="true">★</span>}{rating}
-      </span>
+      <RatedPoster item={item} rating={rating} />
     </Link>
     <div className="discovery-card-meta">
       <span>{date} · {item.type || '类型待补'}{stateLabel && ` · ${stateLabel}`}</span>

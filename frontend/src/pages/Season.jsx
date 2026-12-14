@@ -3,12 +3,12 @@ import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
-import { DiscoveryFailure,DiscoveryPoster,DiscoveryRating } from './Discover.jsx'
+import { DiscoveryFailure,RatedPoster } from './Discover.jsx'
 import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import Broadcast from './Broadcast.jsx'
 import SeasonHeader from '../components/SeasonHeader.jsx'
-import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
+import { distinctOriginalTitle,discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
 import { currentSeason,SEASON_NAMES,seasonOptions,validateSeason,WEEKDAYS,seasonAiringSummary } from '../utils/season.js'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
@@ -19,14 +19,29 @@ import '../styles/season.css'
 function SeasonCard({item,origin,source,now,reference=false}) {
   const linkState={discoveryReturn:origin}
   const schedule=seasonAiringSummary(item,source,now)
+  const rating = item.score ? item.score.toFixed(1) : '暂无评分'
+  const sample = item.rating_count == null ? '评分人数待补' : `${item.rating_count.toLocaleString('zh-CN')} 人评分`
+  const smallSample = item.rating_count != null && item.rating_count < 100 && Boolean(item.score)
   return <article className={`season-card${reference?' is-reference':''}`} data-work-id={item.bangumi_id}>
-    <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料`}><DiscoveryPoster item={item}/></Link>
-    <div className="season-card-copy"><span className="season-card-period">{item.release||item.season||'开播日期待补'} · {item.type||'类型待补'}</span>
-      <h3><Link to={item.href} state={linkState}>{item.title}</Link></h3>
+    <div className="season-art">
+      <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料，Bangumi ${rating}`}>
+        <RatedPoster item={item} rating={rating} />
+      </Link>
+      <p>Bangumi <span style={{display:'inline-block'}}>{sample}</span>{smallSample && <strong>样本较少</strong>}</p>
+    </div>
+    <div className="season-card-copy"><span className="season-card-period">{item.release||item.season||item.year||'开播日期待补'} · {item.type||'类型待补'}</span>
+      <h3 title={item.title}><Link to={item.href} state={linkState}>{item.title}</Link></h3>
+      {distinctOriginalTitle(item) && <p className="season-original" title={item.original}>{item.original}</p>}
       <p className="season-card-tags">{item.tags.slice(0,3).join(' / ')||'题材待补充'}</p>
-      <div className={`season-card-weekday${schedule.stale?' is-stale':''}`}><p>{schedule.label}</p>{schedule.detail&&<small>{schedule.detail}</small>}{schedule.href&&<Link to={schedule.href} state={linkState}>查看放送 ↗</Link>}</div>
-      <DiscoveryRating item={item}/>
-      <div className="season-card-actions"><Link to={item.href} state={linkState}>查看资料 ↗</Link><DiscoveryJournalAction item={item} secondary compact/></div>
+      <div className={`season-card-weekday${schedule.stale ? ' is-stale' : schedule.detail ? ' has-event' : ''}`}>
+        <p>{schedule.label}</p>
+        {schedule.detail && <small>{schedule.detail}</small>}
+        {schedule.href && <Link to={schedule.href} state={{...linkState, openAiring:true}}>查看放送 ↗</Link>}
+      </div>
+    </div>
+    <div className="season-card-actions">
+      <Link to={item.href} state={linkState}>查看资料 ↗</Link>
+      <DiscoveryJournalAction item={item} secondary compact/>
     </div>
   </article>
 }
