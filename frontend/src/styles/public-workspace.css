@@ -380,12 +380,42 @@
 .public-site-layout .discovery-continue .discovery-thread p,.public-site-layout .discovery-continue .discovery-thread small{margin:0;font-size:12px;color:#685d53}
 .public-site-layout .discovery-continue .discovery-thread a{margin:0;padding:2px 0;min-height:0;line-height:1.6;font-size:13px}
 .public-site-layout .discovery-detail-end{border-top:0;margin-top:24px;padding-top:0}
-.public-site-layout .broadcast-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0 6px}
-.public-site-layout .broadcast-heading .workspace-title{margin:0;flex:1;min-width:0}
-.public-site-layout .broadcast-heading .workspace-title>a{display:none}
-.public-site-layout .broadcast-heading .season-tabs{margin:0}
+.public-site-layout .season-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.public-site-layout .season-heading .workspace-title { margin: 0; }
+.public-site-layout .season-heading .workspace-title > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: var(--explore-mint);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+.public-site-layout .season-heading .season-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 190px;
+}
+.public-site-layout .season-heading .season-tabs > * { height: auto; padding: 8px; }
+.public-site-layout .season-heading [aria-pressed=true] { cursor: default; }
+.public-site-layout .season-control-row { align-items: flex-end; }
+.public-site-layout .season-control-row .season-journal-filter { padding: 0; flex: 1 1 180px; justify-content: flex-end; }
+.public-site-layout .season-control-row .season-journal-filter p { flex-basis: 100%; }
+.public-site-layout .season-controls.is-expanded .season-journal-filter { flex-basis: 100%; justify-content: flex-start; }
+@media (max-width: 620px) {
+  .public-site-layout .season-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+  .public-site-layout .season-heading .season-tabs { width: 100%; }
+  .public-site-layout .season-control-row .season-journal-filter > label { width: 100%; max-width: none; }
+}
 @media(max-width:1000px){.public-site-layout .discovery-detail-body{grid-template-columns:minmax(0,1fr);gap:20px}}
-@media(max-width:600px){.public-site-layout .discovery-detail-body .discovery-synopsis{padding:16px}.public-site-layout .discovery-continue-grid{padding:14px}.public-site-layout .discovery-continue .discovery-thread.is-similar{justify-content:flex-start}.public-site-layout .broadcast-heading .workspace-title{flex:1 1 100%}}
+@media(max-width:600px){.public-site-layout .discovery-detail-body .discovery-synopsis{padding:16px}.public-site-layout .discovery-continue-grid{padding:14px}.public-site-layout .discovery-continue .discovery-thread.is-similar{justify-content:flex-start}}
 .public-site-layout .workspace-source-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:9px 0;border:0;border-bottom:1px solid #d9cec3;background:transparent;margin-bottom:14px;font-size:12px}
 .public-site-layout .workspace-source-line .rankings-source-reload{float:none;margin-left:auto;padding:3px 0;display:inline-flex}
 .public-site-layout .workspace-data-modes{display:flex;gap:8px;margin:12px 0}

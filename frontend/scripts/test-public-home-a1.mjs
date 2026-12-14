@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-d3-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -124,6 +124,12 @@ await context.route('**/*', async route => {
     data.next_episode = row
   }
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
+  else if (path === 'season/') {
+    const fixture = new URL(url)
+    fixture.searchParams.set('day', '1')
+    data = broadcastFixture(fixture)
+    data.options.view = 'season'
+  }
   else if (path === 'discovery/') {
     if (heldCatalog) await heldCatalog
     const query = url.searchParams.get('q')
@@ -518,6 +524,34 @@ try {
   check('a2-season-selected', await navColor(seasonTab) === 'rgb(17, 17, 17)'
     && (await controlStyle(seasonTab)).boxShadow.includes('rgb(78, 205, 196)'))
   await page.screenshot({ path: fileURLToPath(new URL('season-320.png', output)) })
+  const heading = page.locator('.season-heading')
+  const selectedVisible = () => heading.locator('[aria-current=page]').evaluate(el => {
+    const style = getComputedStyle(el)
+    return style.opacity === '1' && style.backgroundColor === 'rgb(17, 17, 17)' && style.color === 'rgb(255, 255, 255)'
+  })
+  const measureHeading = () => heading.evaluate(node => [...node.querySelectorAll('h1,.workspace-title a,.season-tabs > *')].map(el => {
+    const {x,y,width,height} = el.getBoundingClientRect()
+    return [x,y,width,height]
+  }))
+  await page.locator('.season-card').first().waitFor()
+  for (const width of [1440, 768, 621, 620, 390, 320]) {
+    await page.setViewportSize({ width, height: 920 })
+    await page.mouse.move(0,0)
+    const before = await measureHeading()
+    check('e1-heading-' + width, await selectedVisible() && before.length === 4 && before.every(([x,y,w,h]) => x>=0 && x+w<=width && w>0 && h>0)
+      && before.slice(2).every(([, , ,h]) => h>=44))
+    await heading.getByText('本周放送').click()
+    await page.locator('.broadcast-page').waitFor()
+    const after = await measureHeading()
+    check('e1-steady-' + width, await selectedVisible() && JSON.stringify(before) === JSON.stringify(after)
+      && await heading.locator('[aria-pressed=true]').innerText() === '本周放送'
+      && await heading.locator('.workspace-title a').getAttribute('href') === '/discover?scope=all')
+    await heading.getByText('本季选片').click()
+    await page.locator('.season-card').first().waitFor()
+    check('e1-return-' + width, JSON.stringify(before) === JSON.stringify(await measureHeading())
+      && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if ([390,1440].includes(width)) await page.screenshot({path:fileURLToPath(new URL('season-'+width+'.png',output))})
+  }
   await navigation.getByText('榜单').click()
   await page.locator('.rankings-page').waitFor()
   check('plus-rankings', await current.getAttribute('href') === '/rankings')
