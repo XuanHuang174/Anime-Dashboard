@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e1-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -129,6 +129,9 @@ await context.route('**/*', async route => {
     fixture.searchParams.set('day', '1')
     data = broadcastFixture(fixture)
     data.options.view = 'season'
+    data.filters.tags = ['日常','治愈','校园','音乐']
+    data.airing = { status:'fresh', timezone:'Asia/Shanghai', max_age_hours:24, revision:1, observed_at:new Date().toISOString() }
+    data.results[0].airing = {status:'missing',event:null,href:data.results[0].href}
   }
   else if (path === 'discovery/') {
     if (heldCatalog) await heldCatalog
@@ -550,8 +553,47 @@ try {
     await page.locator('.season-card').first().waitFor()
     check('e1-return-' + width, JSON.stringify(before) === JSON.stringify(await measureHeading())
       && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    check('e2-first-card-' + width, await page.locator('.season-card').first().evaluate(el => el.getBoundingClientRect().top < 560))
     if ([390,1440].includes(width)) await page.screenshot({path:fileURLToPath(new URL('season-'+width+'.png',output))})
   }
+  const seasonMore = page.locator('.season-more')
+  const sheet = page.locator('#season-panel')
+  const seasonLoads = () => calls.filter(c => c.path === 'season/').length
+  const initialSeasonLoads = seasonLoads()
+  await seasonMore.click()
+  await sheet.locator('#season-topic').click()
+  await sheet.getByPlaceholder('搜索题材').fill('音乐')
+  await sheet.getByRole('option',{ name:'音乐' }).click()
+  await page.setViewportSize({width:700,height:360})
+  check('e2-landscape', await sheet.evaluate(el => el.matches(':modal') && el.getBoundingClientRect().bottom <= innerHeight + 1))
+  await page.setViewportSize({width:701,height:800})
+  await page.waitForFunction(() => document.querySelector('#season-panel')?.matches('[open]:not(:modal)'))
+  check('e2-inline', (await sheet.locator('#season-topic').innerText()).includes('音乐'))
+  await page.setViewportSize({width:320,height:920})
+  await page.waitForFunction(() => document.querySelector('#season-panel')?.matches(':modal'))
+  await sheet.getByLabel('作品类型').selectOption('WEB')
+  check('e2-draft', await sheet.evaluate(el => el.matches(':modal')) && seasonLoads() === initialSeasonLoads)
+  await page.keyboard.press('Escape')
+  check('e2-cancel', await seasonMore.evaluate(el => el === document.activeElement))
+  await seasonMore.click()
+  await sheet.getByLabel('作品类型').selectOption('TV')
+  await sheet.locator('button[type=submit]').click()
+  await page.locator('.season-card').first().waitFor()
+  check('e2-apply', new URL(page.url()).searchParams.get('type') === 'TV' && seasonLoads() === initialSeasonLoads + 1)
+  await page.locator('.season-topics').getByText('日常').click()
+  await page.locator('.season-card').first().waitFor()
+  await page.locator('.season-quarters button').last().click()
+  await page.getByLabel('下一季度').click()
+  await page.locator('.season-card').first().waitFor()
+  const selectedSeason = new URL(page.url()).searchParams
+  check('e2-cross-year', selectedSeason.get('quarter') === '1' && selectedSeason.get('tag') === '日常' && selectedSeason.get('type') === 'TV')
+  await page.locator('.season-checks button').click()
+  check('e2-sources', await page.locator('.season-checks a').count() === 2)
+  await page.getByLabel('私人观看范围').selectOption('plan')
+  await page.locator('.season-empty a[href="/login"]').waitFor()
+  check('e2-private', !calls.some(c => c.path === 'season/mine/'))
+  await page.locator('.season-empty button').click()
+  await page.locator('.season-card').first().waitFor()
   await navigation.getByText('榜单').click()
   await page.locator('.rankings-page').waitFor()
   check('plus-rankings', await current.getAttribute('href') === '/rankings')
