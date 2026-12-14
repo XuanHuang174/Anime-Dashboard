@@ -2,7 +2,7 @@ import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Link,useLocation,useSearchParams} from 'react-router-dom'
 import useAiring from '../hooks/useAiring.js'
 import {usePublicSession} from '../hooks/usePublicReturn.js'
-import {airingOptions,airingTime,AIRING_STATES,AIRING_ZONES,civilDay,shiftDay} from '../utils/airing.js'
+import {airingOptions,focusedAiringDate,airingTime,AIRING_STATES,AIRING_ZONES,civilDay,shiftDay} from '../utils/airing.js'
 import {JOURNAL_SCOPES} from '../utils/season.js'
 import {rememberDiscovery,discoveryPosition} from '../utils/discovery.js'
 import DiscoveryJournalProvider,{DiscoveryJournalAction,DiscoveryDayPlanAction} from './DiscoveryJournal.jsx'
@@ -12,6 +12,7 @@ import DisclosureSummary from './DisclosureSummary.jsx'
 import PublicLoading from './PublicLoading.jsx'
 import {AiringCalendarButton} from './AiringCalendarDialog.jsx'
 import './AiringSchedule.css'
+import BroadcastDates from './BroadcastDates.jsx'
 
 const SOURCE_LABELS={fresh:'分集排程',stale:'来源较旧 · 仅作参考',missing:'分集来源尚未发布'}
 const referenceLabel=row=>row.precision==='unobserved'?'原排程未再次观察 · 待核对':row.precision==='conflict'?'来源排程有冲突 · 待核对':row.precision==='cycle'?'常规周期参考 · 分集时刻未确认':row.precision==='weekday'?`来源星期${['','一','二','三','四','五','六','日'][row.weekday]} · 时刻待确认`:'暂未收录可用排程'
@@ -21,7 +22,7 @@ const uniqueItems=rows=>[...new Map(rows.filter(r=>r.item).map(r=>[r.item.bangum
 function Episode({row,tz,origin,privateView,onOpenRecord,editable}){
   const location=useLocation(),remember=()=>rememberDiscovery(location.key,{y:window.scrollY,item:row.item.bangumi_id})
   const canArrange=['scheduled','elapsed'].includes(row.state)&&Boolean(row.start)
-  return <article className={`airing-row state-${row.state}`} data-work-id={row.item.bangumi_id}>
+  return <article className={`airing-row state-${row.state}`} tabIndex={-1} data-work-id={row.item.bangumi_id}>
     <div className="airing-clock"><strong>{airingTime(row.start,tz)}</strong><small>{AIRING_STATES[row.state]}</small>{row.changed&&<span>时刻有调整</span>}</div>
     <Link className="airing-poster" to={row.item.href} state={{discoveryReturn:origin}} onClick={remember}>{row.item.cover?<img src={row.item.cover} alt="" loading="lazy"/>:<span>▤</span>}</Link>
     <div className="airing-copy"><Link to={row.item.href} state={{discoveryReturn:origin}} onClick={remember}><h3>{row.item.title}</h3></Link><p>第 {row.episode} 集 · {row.channel}</p><div className="airing-row-meta"><small>日本电视排程 · {AIRING_ZONES[tz]}</small>
@@ -41,15 +42,30 @@ export default function AiringWorkspace({privateView=false,active=true,onOpenRec
   const enabled=active&&(!ownerView||login.authenticated&&!login.checking)
   const state=useAiring(query.toString(),{privateView:ownerView,enabled,refreshKey}),data=state.data
   const origin={pathname:location.pathname,search:location.search,key:location.key,index:window.history.state?.idx}
-  const update=patch=>{const next=new URLSearchParams(params);for(const key of ['page','reference_page','snapshot'])next.delete(key);Object.entries(patch).forEach(([key,value])=>value===''?next.delete(key):next.set(key,String(value)));setParams(next)}
-  const page=(key,n)=>{const next=new URLSearchParams(params);next.set(key,String(n));next.set('snapshot',data.snapshot);setParams(next)}
+  // Keep the signed week query intact when jumping inside the current page.
+  const selected = privateView ? opts.date : focusedAiringDate(opts,params)
+  const jump = date => {
+    const next = new URLSearchParams(params)
+    next.set('focusDay',date)
+    setParams(next)
+  }
+  const update = patch => {
+    const next = new URLSearchParams(params)
+    for (const key of ['page','reference_page','snapshot','focusDay']) next.delete(key)
+    if (selected!==opts.date) next.set('date',selected)
+    Object.entries(patch).forEach(([key,value])=>value===''?next.delete(key):next.set(key,String(value)))
+    setParams(next)
+  }
+  const page=(key,n)=>{const next=new URLSearchParams(params);next.delete('focusDay');next.set(key,String(n));next.set('snapshot',data.snapshot);setParams(next)}
   const rows=data?.results||[],items=useMemo(()=>uniqueItems(rows),[rows])
   const groups=[...new Set(rows.map(row=>row.date))]
   useLayoutEffect(()=>{if(!data||restored.current===location.key)return;restored.current=location.key;const saved=discoveryPosition(location.key);if(saved){const anchor=root.current?.querySelector(`[data-work-id="${saved.item}"]`);if(anchor)anchor.scrollIntoView({block:'center',behavior:'instant'});else window.scrollTo({top:saved.y,behavior:'instant'})}},[data,location.key])
   return <section ref={root} className="airing-workspace" data-span={opts.span} aria-label={privateView?'我的站内日历':'新集放送日程'}>
+    {!privateView && <BroadcastDates {...{opts,data,root,selected,jump,update}}/>}
+    <div className="airing-main">
     <div className="airing-toolbar">
       <div className="airing-view-tabs"><button type="button" aria-pressed={opts.span==='day'} onClick={()=>update({span:'day'})}>按日</button><button type="button" aria-pressed={opts.span==='week'} onClick={()=>update({span:'week'})}>按周</button></div>
-      <div className="airing-date-controls"><button type="button" aria-label="上一段日程" onClick={()=>update({date:shiftDay(opts.date,opts.span==='day'?-1:-7)})}>←</button><label><span className="airing-date-label">查看日期</span><input aria-label="日程日期" type="date" value={opts.date} onChange={e=>e.target.value&&update({date:e.target.value})}/></label><button type="button" aria-label="下一段日程" onClick={()=>update({date:shiftDay(opts.date,opts.span==='day'?1:7)})}>→</button><button type="button" onClick={()=>update({date:civilDay(new Date(),opts.tz)})}>回到今天</button></div>
+      <div className="airing-date-controls"><button type="button" aria-label="上一段日程" onClick={()=>update({date:shiftDay(selected,opts.span==='day'?-1:-7)})}>←</button><label><span className="airing-date-label">查看日期</span><input aria-label="日程日期" type="date" value={selected} onChange={e=>e.target.value&&update({date:e.target.value})}/></label><button type="button" aria-label="下一段日程" onClick={()=>update({date:shiftDay(selected,opts.span==='day'?1:7)})}>→</button><button type="button" onClick={()=>update({date:civilDay(new Date(),opts.tz)})}>回到今天</button></div>
       <label className="airing-zone"><span>显示时区</span><select aria-label="日程时区" value={opts.tz} onChange={e=>update({tz:e.target.value})}>{Object.entries(AIRING_ZONES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       {!privateView&&<div className="airing-toolbar-links"><Link to="/dashboard?calendar=1">我的日历 ↗</Link><AiringCalendarButton/></div>}
     </div>
@@ -69,14 +85,15 @@ export default function AiringWorkspace({privateView=false,active=true,onOpenRec
     {ownerView&&!login.authenticated?<div className="airing-empty"><h3>登录后查看自己的日程</h3><Link to="/login" state={{from:location}}>登录并返回 ↗</Link></div>:<>
     {state.status==='loading'&&<PublicLoading label="正在核对放送与日历" onRetry={state.reload}/>}
     {state.status==='error'&&<div role="alert" className="airing-empty"><p>{state.error?.response?.data?.detail||'日程暂未读取，请重试。'}</p><button type="button" onClick={()=>{if(params.has('snapshot'))update({});else state.reload()}}>重新读取日程</button></div>}
-    {data&&<><header className="airing-result-heading"><h2>{data.period_start}{opts.span==='week'?` — ${shiftDay(data.period_end,-1)}`:''}</h2><span>{data.count} 项 · 第 {data.page} / {data.pages} 页</span><button type="button" onClick={()=>{if(params.has('snapshot'))update({});else state.reload()}}>刷新日程</button></header>
+    {data&&<><header className="airing-result-heading" tabIndex={-1}><h2>{data.period_start}{opts.span==='week'?` — ${shiftDay(data.period_end,-1)}`:''}</h2><span>{data.count} 项 · 第 {data.page} / {data.pages} 页</span><button type="button" onClick={()=>{if(params.has('snapshot'))update({});else state.reload()}}>刷新日程</button></header>
       {privateView&&opts.layers!=='broadcast'&&data.plan_coverage?.without_exact_date>0&&<p className="airing-muted">{data.plan_coverage.without_exact_date} 个当前计划尚无具体日期，仍可在计划列表管理。</p>}
-      <DiscoveryJournalProvider items={items}>{groups.map(day=><section className="airing-day" key={day}><h3>{day} <small>周{['日','一','二','三','四','五','六'][new Date(day+'T00:00:00Z').getUTCDay()]}</small></h3>{rows.filter(r=>r.date===day).map(row=>row.kind==='plan'?<article className="airing-row airing-plan" key={row.key}><div className="airing-clock"><strong>全天</strong><small>我的观看安排</small></div><div className="airing-copy"><h3>{row.title}</h3><p>优先级 {row.priority} · 私人计划</p></div><div className="airing-actions"><button type="button" onClick={()=>onOpenRecord(row.record_id)}>查看安排</button>{editable&&<button type="button" onClick={()=>onOpenRecord(row.record_id,{edit:true,plan:true})}>调整安排</button>}</div></article>:<Episode key={row.key} {...{row,tz:opts.tz,origin,privateView,onOpenRecord,editable}}/>)}</section>)}</DiscoveryJournalProvider>
+      <DiscoveryJournalProvider items={items}>{groups.map(day=><section className="airing-day" tabIndex={-1} data-airing-day={day} key={day}><h3>{day} <small>周{['日','一','二','三','四','五','六'][new Date(day+'T00:00:00Z').getUTCDay()]}</small></h3>{rows.filter(r=>r.date===day).map(row=>row.kind==='plan'?<article className="airing-row airing-plan" key={row.key}><div className="airing-clock"><strong>全天</strong><small>我的观看安排</small></div><div className="airing-copy"><h3>{row.title}</h3><p>优先级 {row.priority} · 私人计划</p></div><div className="airing-actions"><button type="button" onClick={()=>onOpenRecord(row.record_id)}>查看安排</button>{editable&&<button type="button" onClick={()=>onOpenRecord(row.record_id,{edit:true,plan:true})}>调整安排</button>}</div></article>:<Episode key={row.key} {...{row,tz:opts.tz,origin,privateView,onOpenRecord,editable}}/>)}</section>)}</DiscoveryJournalProvider>
       {!rows.length&&<div className="airing-empty"><h3>这段日期暂没有匹配的日程。</h3><p>不代表当天一定没有放送；未公布分集时刻的作品保留在下方参考区。</p></div>}
       <div className="airing-pagination"><button type="button" disabled={data.page<=1} onClick={()=>page('page',data.page-1)}>上一页日程</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>page('page',data.page+1)}>下一页日程</button></div>
       {data.reference_count>0&&<details className="airing-reference-section" open={!rows.length||undefined}><DisclosureSummary>未确定分集时刻的作品 · {data.reference_count} 部</DisclosureSummary><p>星期、周期仅供参考，不对应某个已确认日期，也不会生成零点事件。</p><References rows={data.references} origin={origin}/><div className="airing-pagination"><button type="button" disabled={data.reference_page<=1} onClick={()=>page('reference_page',data.reference_page-1)}>上一页参考</button><span>{data.reference_page} / {data.reference_pages}</span><button type="button" disabled={data.reference_page>=data.reference_pages} onClick={()=>page('reference_page',data.reference_page+1)}>下一页参考</button></div></details>}
     </>}
     </>}
+    </div>
   </section>
 }
 

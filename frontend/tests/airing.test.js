@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {airingOptions,airingTime,civilDay,shiftDay,validDay,validateAiring} from '../src/utils/airing.js'
+import {airingWeek,airingOptions,airingTime,civilDay,shiftDay,validDay,validateAiring} from '../src/utils/airing.js'
+
+test('放送索引按所选时区的自然周跨年和跨月',()=>{
+  assert.deepEqual(airingWeek('2027-01-03'),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])
+  const instant = new Date('2026-12-13T15:30:00Z')
+  assert.equal(airingWeek(civilDay(instant,'Asia/Tokyo'))[0],'2026-12-14')
+  assert.equal(airingWeek(civilDay(instant,'Asia/Shanghai'))[0],'2026-12-07')
+})
 import {discoveryReturn} from '../src/utils/discovery.js'
 
 const item={bangumi_id:100,title:'测试作品',original:'テスト',season:'2026-10',type:'TV',cover:'',href:'/discover/100',tags:[],score:null}

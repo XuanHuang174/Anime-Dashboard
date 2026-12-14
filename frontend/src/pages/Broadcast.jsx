@@ -2,12 +2,12 @@ import { useSearchParams } from 'react-router-dom'
 import SeasonHeader from '../components/SeasonHeader.jsx'
 import AiringWorkspace from '../components/AiringSchedule.jsx'
 import BackToTop from '../components/BackToTop.jsx'
-import {airingOptions} from '../utils/airing.js'
+import {airingOptions,focusedAiringDate} from '../utils/airing.js'
 import '../styles/season.css'
 
 export default function Broadcast() {
   const [params] = useSearchParams()
-  const date = airingOptions(params).date
+  const date = focusedAiringDate(airingOptions(params),params)
   const season = new URLSearchParams({
     year: date.slice(0, 4),
     quarter: String(Math.floor((Number(date.slice(5, 7)) - 1) / 3) * 3 + 1),

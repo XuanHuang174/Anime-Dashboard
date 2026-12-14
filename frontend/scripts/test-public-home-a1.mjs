@@ -4,14 +4,14 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { civilDay, shiftDay } from '../src/utils/airing.js'
+import { airingWeek, civilDay, shiftDay } from '../src/utils/airing.js'
 import { seriesPage } from '../tests/fixtures/seriesContract.js'
 import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsContract.js'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e4-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e5-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -81,7 +81,12 @@ function broadcastFixture(url) {
     key: 'airing:' + (71+i) + ':4', episode: 4, channels: [], changed: false, state: stale ? 'reference' : 'scheduled',
     start: date + 'T2' + i + ':00:00+08:00', end: date + 'T2' + i + ':30:00+08:00'
   }))
-  return { ...common, version: 'public-airing.f2.v1', today: civilDay(), period_start: date, period_end: shiftDay(date, 1),
+  const week = url.searchParams.get('span') === 'week'
+  const start = week ? airingWeek(date)[0] : date
+  if (week && date==='2026-12-31' && results.length) {
+    Object.assign(results[2],{date:'2027-01-01',start:'2027-01-01T20:00:00+08:00',end:'2027-01-01T20:30:00+08:00'})
+  }
+  return { ...common, version: 'public-airing.f2.v1', today: civilDay(), period_start: start, period_end: shiftDay(start, week?7:1),
     options: { tz: 'Asia/Shanghai' }, references: [], reference_page: 1, reference_pages: 1, results, count: results.length,
     source: { status: stale ? 'stale' : 'fresh', precise_ready: !stale, observed_at } }
 }
@@ -613,6 +618,40 @@ try {
   check('a2-rankings-selected', await navColor(rankingsTab) === 'rgb(17, 17, 17)'
     && (await controlStyle(rankingsTab)).boxShadow.includes('rgb(78, 205, 196)'))
   await page.screenshot({ path: fileURLToPath(new URL('rankings-320.png', output)) })
+  await page.goto(origin+'/season?view=week&date=2026-12-31&span=week&type=TV')
+  const dates = page.locator('.broadcast-week button')
+  const scheduleReady = () => page.locator('.airing-result-heading').waitFor()
+  await scheduleReady()
+  for (const width of [1440,1051,1024,768,620,390,320]) {
+    await page.setViewportSize({width,height:900})
+    check('e5-week-'+width,await dates.evaluateAll(nodes=>nodes.length===7 &&
+      nodes.every(n=>n.offsetHeight>=44 && n.scrollWidth<=n.clientWidth+1) && document.documentElement.scrollWidth<=innerWidth))
+    if ([1440,390,320].includes(width)) await page.screenshot({path:fileURLToPath(new URL('dates-'+width+'.png',output))})
+  }
+  check('e5-new-year',(await dates.last().getAttribute('aria-label')).includes('2027-01-03'))
+  const scheduleCalls = () => calls.filter(c=>c.path==='airing/').length
+  const initialCalls = scheduleCalls()
+  await dates.nth(4).click()
+  await page.locator('.airing-day:focus').waitFor()
+  check('e5-local',scheduleCalls()===initialCalls && new URL(page.url()).searchParams.get('span')==='week')
+  check('e5-quarter',(await page.locator('.airing-season-link').getAttribute('href')).includes('year=2027&quarter=1'))
+  await dates.nth(5).click()
+  await page.waitForURL(u=>u.searchParams.get('date')==='2027-01-02')
+  await scheduleReady()
+  check('e5-day',new URL(page.url()).searchParams.get('type')==='TV' && await page.locator('.airing-workspace').getAttribute('data-span')==='day')
+  await page.getByLabel('日程时区').selectOption('Asia/Tokyo')
+  await scheduleReady()
+  await page.getByRole('button',{name:'按周',exact:true}).click()
+  await scheduleReady()
+  await page.getByLabel('下一段日程').click()
+  await page.waitForURL(u=>u.searchParams.get('date')==='2027-01-09')
+  await scheduleReady()
+  check('e5-zone',new URL(page.url()).searchParams.get('tz')==='Asia/Tokyo')
+  broadcastMode='stale'
+  await page.locator('.broadcast-now').click()
+  await page.locator('.broadcast-dates [role=status]').waitFor()
+  check('e5-stale',await page.locator('.airing-row:focus').count()===0 && await dates.count()===7)
+  broadcastMode='fresh'
   for (const [path, section] of [['/season?view=week', '/season'], ['/rankings?view=data', '/rankings'], ['/discover/71', '/discover']]) {
     await page.goto(origin + path)
     await page.locator('#public-content main:not(.workspace-route-loading)').first().waitFor()

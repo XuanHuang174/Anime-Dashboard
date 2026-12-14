@@ -7,6 +7,14 @@ export function civilDay(value=new Date(),tz='Asia/Shanghai'){
 }
 export function validDay(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value}
 export function shiftDay(value,n){if(!validDay(value))return civilDay();const d=new Date(value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+export function airingWeek(date) {
+  const offset = (new Date(date+'T00:00:00Z').getUTCDay()+6)%7
+  return Array.from({length:7},(_,i)=>shiftDay(date,i-offset))
+}
+export function focusedAiringDate(opts,params) {
+  const focus = params.get('focusDay')
+  return focus && opts.span==='week' && airingWeek(opts.date).includes(focus) ? focus : opts.date
+}
 export const airingTime=(value,tz)=>value?new Intl.DateTimeFormat('zh-CN',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'—'
 export function airingOptions(params,privateView=false){
   const tz=Object.hasOwn(AIRING_ZONES,params.get('tz'))?params.get('tz'):'Asia/Shanghai'
