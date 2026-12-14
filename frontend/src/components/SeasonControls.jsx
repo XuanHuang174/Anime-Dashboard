@@ -51,7 +51,7 @@ function FilterPanel({ opts, tags, close, update }) {
   </dialog>
 }
 
-export default function SeasonControls({ opts, mine, tags, update, reset }) {
+export default function SeasonControls({ opts, mine, tags, update, reset, layout, setLayout }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef(null)
   const close = () => { setOpen(false); trigger.current?.focus({ preventScroll:true }) }
@@ -93,9 +93,17 @@ export default function SeasonControls({ opts, mine, tags, update, reset }) {
       <select aria-label="排序" value={opts.sort} onChange={e=>update({sort:e.target.value})}>
         <option value="release">开播时间</option><option value="popular">来源关注人数</option>
       </select>
-      <button type="button" className="season-text" onClick={reset}>恢复默认</button>
+      <button type="button" className="season-text" onClick={reset} aria-label="恢复默认" title="恢复默认"><i className="fa-solid fa-rotate-left" aria-hidden="true"/><span>恢复默认</span></button>
       {['tag','type'].map(key=>opts[key]&&<button type="button" className="season-chip" key={key}
         onClick={()=>update({[key]:''})}>{opts[key]} ×</button>)}
+      <div className="season-layout" role="group" aria-label="选片视图">
+        <button type="button" aria-pressed={layout==='cards'} aria-label="横卡" title="横卡" onClick={()=>setLayout('cards')}>
+          <i aria-hidden="true" className="fa-solid fa-list"/> 横卡
+        </button>
+        <button type="button" aria-pressed={layout==='posters'} aria-label="海报" title="海报" onClick={()=>setLayout('posters')}>
+          <i aria-hidden="true" className="fa-solid fa-table-cells-large"/> 海报
+        </button>
+      </div>
     </div>
   </section>
 }
@@ -112,6 +120,7 @@ export function SeasonSources({ data, now }) {
   return <div className="season-checks">
     {source('星期表', calendar)}
     {airing && source('分集排程',airing,now-Date.parse(airing.observed_at)>86400000)}
+    <span>日本电视排程 · 北京时间</span>
     <WorkspaceDisclosure label="来源说明">
       <p>核对时间均为北京时间。<a href={calendar.source_url} target="_blank" rel="noopener noreferrer">Bangumi 星期表 ↗</a> 仅作星期参考，不推算分集时刻。</p>
       <p>分集时间来自日本电视排程，不代表平台上线或本集已经更新。<Link to="/season?view=week">完整放送日程 ↗</Link></p>

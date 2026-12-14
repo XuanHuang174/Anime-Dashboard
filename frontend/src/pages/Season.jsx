@@ -3,7 +3,7 @@ import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
-import { DiscoveryFailure,RatedPoster } from './Discover.jsx'
+import { DiscoveryFailure,RatedPoster,catalogPosition,restoreCatalog } from './Discover.jsx'
 import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import Broadcast from './Broadcast.jsx'
@@ -16,17 +16,40 @@ import '../styles/discovery.css'
 import '../styles/discovery-b2.css'
 import '../styles/season.css'
 
+const layoutKey = 'season.layout'
+function preferredLayout() {
+  try { return localStorage.getItem(layoutKey) === 'posters' ? 'posters' : 'cards' }
+  catch { return 'cards' }
+}
+
+function SeasonSkeletons() {
+  return <div className="season-grid" aria-hidden="true">
+    {Array.from({length: 10}, (_, i) => <div className="season-placeholder" key={i}>
+      <div className="season-art"><i/><b/></div>
+      <div className="season-card-copy"><b/><b/><b/><b/></div>
+      <div className="season-card-actions"><b/><b/></div>
+    </div>)}
+  </div>
+}
+
 function SeasonCard({item,origin,source,now,reference=false}) {
   const linkState={discoveryReturn:origin}
   const schedule=seasonAiringSummary(item,source,now)
+  const summary = schedule.time ? <>
+    <span>{schedule.episode}</span>
+    <small>{schedule.time}{schedule.channel && <span className="season-channel"> · {schedule.channel}</span>}</small>
+  </> : schedule.label
   const rating = item.score ? item.score.toFixed(1) : '暂无评分'
   const sample = item.rating_count == null ? '评分人数待补' : `${item.rating_count.toLocaleString('zh-CN')} 人评分`
   const smallSample = item.rating_count != null && item.rating_count < 100 && Boolean(item.score)
   return <article className={`season-card${reference?' is-reference':''}`} data-work-id={item.bangumi_id}>
     <div className="season-art">
-      <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料，Bangumi ${rating}`}>
-        <RatedPoster item={item} rating={rating} />
-      </Link>
+      <div className="season-picture">
+        <Link className="season-cover" to={item.href} state={linkState} aria-label={`查看${item.title}的作品资料，Bangumi ${rating}`}>
+          <RatedPoster item={item} rating={rating} />
+        </Link>
+        <Link className="season-info" to={item.href} state={linkState} title="查看资料" aria-label={`查看资料 · ${item.title}`}>↗</Link>
+      </div>
       <p>Bangumi <span style={{display:'inline-block'}}>{sample}</span>{smallSample && <strong>样本较少</strong>}</p>
     </div>
     <div className="season-card-copy"><span className="season-card-period">{item.release||item.season||item.year||'开播日期待补'} · {item.type||'类型待补'}</span>
@@ -34,13 +57,13 @@ function SeasonCard({item,origin,source,now,reference=false}) {
       {distinctOriginalTitle(item) && <p className="season-original" title={item.original}>{item.original}</p>}
       <p className="season-card-tags">{item.tags.slice(0,3).join(' / ')||'题材待补充'}</p>
       <div className={`season-card-weekday${schedule.stale ? ' is-stale' : schedule.detail ? ' has-event' : ''}`}>
-        <p>{schedule.label}</p>
-        {schedule.detail && <small>{schedule.detail}</small>}
-        {schedule.href && <Link to={schedule.href} state={{...linkState, openAiring:true}}>查看放送 ↗</Link>}
+        {schedule.href ? <Link to={schedule.href} state={{...linkState, openAiring:true}}
+          title={schedule.detail || schedule.label} aria-label={`查看放送 ↗，${schedule.label} ${schedule.detail}`}>
+          {summary}<span aria-hidden="true">↗</span>
+        </Link> : summary}
       </div>
     </div>
     <div className="season-card-actions">
-      <Link to={item.href} state={linkState}>查看资料 ↗</Link>
       <DiscoveryJournalAction item={item} secondary compact/>
     </div>
   </article>
@@ -59,6 +82,12 @@ function SeasonWorkspace({session,authenticated}) {
   const root=useRef(null),target=useRef(null),pending=useRef(null),restoring=useRef(false),keyboard=useRef(false)
   const [attempt,retry]=useState(0),[resource,setResource]=useState({status:'loading',query:location.search})
   const [now,setNow]=useState(Date.now)
+  const [layout,setLayout]=useState(preferredLayout)
+  const switchLayout=next=>{
+    if(next===layout)return
+    try { localStorage.setItem(layoutKey,next) } catch { /* Preferences are optional. */ }
+    setLayout(next)
+  }
   const state=mine&&!authenticated?{status:'login'}:resource.query===location.search?resource:{status:'loading'}
   const data=state.data,ready=state.status==='ready',selection=data?.options||opts
   useEffect(()=>{
@@ -113,7 +142,7 @@ function SeasonWorkspace({session,authenticated}) {
     if(state.status==='loading')return
     const frame=requestAnimationFrame(()=>{
       const saved=discoveryPosition(location.key)
-      if(restoring.current&&saved){window.scrollTo({top:saved.y,behavior:'instant'});if(saved.item)root.current.querySelector(`[data-work-id="${saved.item}"] a`)?.focus({preventScroll:true})}
+      if(restoring.current&&saved)restoreCatalog(root.current,saved,true)
       restoring.current=false
       if(pending.current?.query===location.search){const focus=pending.current.focus;pending.current=null;target.current?.scrollIntoView({block:'start',behavior:'instant'});if(focus)target.current?.focus({preventScroll:true})}
     })
@@ -140,14 +169,19 @@ function SeasonWorkspace({session,authenticated}) {
     }else{pending.current={query:location.search,focus:keyboard.current};retry(n=>n+1)}
   }
   const origin={pathname:'/season',search:location.search,key:location.key,index:window.history.state?.idx}
-  const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{y:window.scrollY,item:Number(work.dataset.workId)})}
-  return <main className="season-page" ref={root} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
+  const remember=e=>{
+    const work=e.target.closest('[data-work-id]')
+    if(work&&e.target.closest('a'))rememberDiscovery(location.key,catalogPosition(layout,work))
+  }
+  return <main className="season-page" ref={root} data-season-layout={layout} onClickCapture={remember} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
     <SeasonHeader onWeek={()=>changeView('week')} />
-    <SeasonControls key={location.key} opts={opts} mine={mine} tags={data?.filters.tags || (opts.tag?[opts.tag]:[])} update={update} reset={reset} />
+    <SeasonControls key={location.key} layout={layout} setLayout={switchLayout} opts={opts} mine={mine} tags={data?.filters.tags || (opts.tag?[opts.tag]:[])} update={update} reset={reset} />
     {opts.view==='week'&&<div className="season-weekdays" aria-label="来源放送星期">{WEEKDAYS.map((day,i)=><button type="button" key={day} aria-pressed={opts.day===i+1} onClick={()=>update({day:i+1})}>{day.replace('星期','周')}{ready&&data.calendar.available_for_selection&&<small>{data.days[i].count} 部</small>}</button>)}</div>}
     <div className="season-results-heading" ref={target} tabIndex={-1} aria-label="本季查找结果"><h2>{opts.view==='season'?`${selection.year} ${SEASON_NAMES[selection.quarter]}选片`:`来源${WEEKDAYS[opts.day-1]}`}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?`${data.count} 部 · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button className="season-back-controls" type="button" onClick={()=>{root.current.querySelector('.season-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.season-year input')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
     <section className="season-results-panel" aria-label="选片与放送作品">
-    {state.status==='loading'&&<PublicLoading label="正在核对选片与放送资料" onRetry={()=>retry(n=>n+1)}/>}
+    {state.status==='loading'&&<PublicLoading variant="season" label="正在核对选片与放送资料" onRetry={()=>retry(n=>n+1)}>
+      <SeasonSkeletons/>
+    </PublicLoading>}
     {state.status==='error'&&<DiscoveryFailure error={state.error} retry={reload} reset={reset}/>}
     {state.status==='login'&&<div className="season-empty"><h3>登录后，翻翻自己的这一季。</h3><p>登录会返回当前季度与浏览条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览全部作品</button></div>}
     {ready&&<>

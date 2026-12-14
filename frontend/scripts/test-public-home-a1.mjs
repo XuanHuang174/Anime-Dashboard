@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e3-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-e4-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -27,7 +27,7 @@ const check = (name, value) => {
 const browser = await chromium.launch({ headless: true, channel: 'msedge' })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 const calls = []
-let heldCatalog
+let heldCatalog, heldSeason
 let profileUnauthorized = false
 let failArtwork = false
 let failLocalArtwork = false
@@ -125,6 +125,7 @@ await context.route('**/*', async route => {
   }
   else if (path === 'airing/' || path === 'season/' && url.searchParams.has('day')) data = broadcastFixture(url)
   else if (path === 'season/') {
+    if (heldSeason) await heldSeason
     const fixture = new URL(url)
     fixture.searchParams.set('day', '1')
     data = broadcastFixture(fixture)
@@ -844,7 +845,19 @@ try {
   await refCard.locator('.discovery-cover-link:focus').waitFor()
   check('c2-resized-back', Math.abs(await offset() - startOffset) < 2 && await switchView('海报').isVisible()
     && new URL(journalPage.url()).searchParams.get('sort') === 'popular')
-  await journalPage.goto(origin+'/season')
+  let releaseSeason
+  heldSeason = new Promise(resolve => { releaseSeason = resolve })
+  await journalPage.goto(origin+'/season?sort=popular&tag=日常')
+  const layouts = journalPage.locator('.season-layout')
+  const setSeasonLayout = name => layouts.getByText(name).click()
+  await journalPage.locator('.season-placeholder').first().waitFor()
+  for (const [name, count] of [['横卡',3],['海报',5],['横卡',3]]) {
+    await setSeasonLayout(name)
+    check('e4-loading-'+name,await journalPage.locator('.workspace-loading--season .season-grid').evaluate(el =>
+      el.getAttribute('aria-hidden')==='true' && getComputedStyle(el).gridTemplateColumns.split(' ').length) === count)
+  }
+  heldSeason = null
+  releaseSeason()
   const seasonCards = journalPage.locator('.season-card')
   await seasonCards.nth(5).waitFor()
   check('e3-dates', (await seasonCards.first().innerText()).includes('2026-10-01') &&
@@ -869,9 +882,33 @@ try {
   await seasonMenu.locator('summary').click()
   check('e3-actions',(await seasonMenu.innerText()).includes('资料纠错'))
   await journalPage.keyboard.press('Escape')
-  await seasonCards.first().getByText('查看放送 ↗').click()
+  const beforeLayout = seasonLoads(), seasonUrl = journalPage.url()
+  await setSeasonLayout('海报')
+  for (const [width,cols] of [[1440,5],[1000,4],[768,3],[390,2],[320,2]]) {
+    await journalPage.setViewportSize({width,height:940})
+    await seasonCards.first().evaluate(el=>el.scrollIntoView({block:'center'}))
+    check('e4-grid-'+width,await seasonCards.evaluateAll((cards,n) =>
+      getComputedStyle(cards[0].parentElement).gridTemplateColumns.split(' ').length===n &&
+      document.documentElement.scrollWidth<=innerWidth && cards.every(c=>c.scrollWidth<=c.clientWidth),cols))
+    check('e4-arrow-'+width, await seasonCards.evaluateAll(cards=>cards.every(card=>{
+      const poster=card.querySelector('.season-cover').getBoundingClientRect()
+      const arrow=card.querySelector('.season-info').getBoundingClientRect()
+      return arrow.bottom<=poster.bottom && arrow.top>=poster.top && arrow.right<=poster.right && arrow.left>=poster.left
+    })))
+    check('e4-select-'+width,await journalPage.locator('.season-options select').evaluateAll(nodes=>nodes.every(el=>el.offsetWidth>=104)))
+    await journalPage.screenshot({path:fileURLToPath(new URL('posters-season-'+width+'.png',output))})
+  }
+  check('e4-no-refetch',beforeLayout===seasonLoads() && journalPage.url()===seasonUrl)
+  await journalPage.reload()
+  await seasonCards.first().waitFor()
+  check('e4-remember',await layouts.getByText('海报').getAttribute('aria-pressed')==='true')
+  await seasonCards.first().getByRole('link',{name:/^查看放送/}).click()
   await journalPage.locator('#show-airing[aria-expanded=true]').waitFor()
   check('e3-direct',await journalPage.locator('#show-airing').evaluate(el=>el === document.activeElement))
+  await journalPage.goBack()
+  await seasonCards.first().locator('.season-cover:focus').waitFor()
+  check('e4-back',journalPage.url()===seasonUrl && await layouts.getByText('海报').getAttribute('aria-pressed')==='true')
+  await setSeasonLayout('横卡')
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))

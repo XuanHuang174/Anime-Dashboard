@@ -86,7 +86,7 @@ function navigationBottom() {
   return document.querySelector('.public-site-nav')?.getBoundingClientRect().bottom || 0
 }
 
-function catalogPosition(layout, work) {
+export function catalogPosition(layout, work) {
   const position = { layout, y: window.scrollY }
   if (work) {
     position.item = Number(work.dataset.workId)
@@ -95,7 +95,7 @@ function catalogPosition(layout, work) {
   return position
 }
 
-function restoreCatalog(root, position, focus) {
+export function restoreCatalog(root, position, focus) {
   const work = position.item && root.querySelector(`[data-work-id="${position.item}"]`)
   let top = position.y
   if (work && Number.isFinite(position.offset)) {
@@ -103,7 +103,7 @@ function restoreCatalog(root, position, focus) {
     top = window.scrollY + work.getBoundingClientRect().top - navigationBottom() - offset
   }
   window.scrollTo({ top, behavior: 'instant' })
-  if (work && focus) work.querySelector('.discovery-cover-link')?.focus({ preventScroll: true })
+  if (work && focus) work.querySelector('.discovery-cover-link, .season-cover')?.focus({ preventScroll: true })
 }
 
 function LayoutToggle({ layout, onClick }) {

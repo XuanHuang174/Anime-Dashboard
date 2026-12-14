@@ -62,7 +62,8 @@ export function seasonAiringSummary(item,source,now=Date.now()) {
   if(e) {
     const stale=a.status==='stale'||source?.status!=='fresh'||now-Date.parse(source.observed_at)>24*3600000
     const prefix=stale?'上次排程参考':Date.parse(e.start)>now?'下集':'已公布排程'
-    return {label:`${prefix} 第 ${e.episode} 集 · ${scheduleFormatter.format(new Date(e.start))}`,
+    const episode=`${prefix} 第 ${e.episode} 集`, time=scheduleFormatter.format(new Date(e.start))
+    return {episode,time,channel:e.channel_name,label:`${episode} · ${time}`,
       detail:`日本电视排程 · 北京时间 · ${e.channel_name}`,stale,href:a.href}
   }
   const labels={conflict:'排程存在冲突，待核对',cancelled:'来源已撤销排程，查看调整',unobserved:'本次来源未再收录，待核对',no_upcoming:'近期暂无已公布的新集排程',weekday_only:fallback,missing:fallback}

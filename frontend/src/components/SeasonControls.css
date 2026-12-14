@@ -48,6 +48,18 @@
 }
 .season-topics .season-more { margin-left: auto; padding-inline: 4px; }
 .season-options { margin-top: 12px; font-size: 13px; }
+.season-text i { display:none; }
+@media(max-width:510px) {
+  .season-index .season-options .season-chip { order:1; }
+  .season-index .season-layout button { width:42px; font-size:0; padding:0; }
+  .season-index .season-layout i { font-size:15px; }
+  .season-index .season-options .season-text { width:38px; min-height:44px; }
+  .season-text span { display:none; }
+  .season-text i { display:inline; font-size:15px; }
+  .season-index .season-index-row.season-options select { min-width:70px; font-size:12px; padding:0; }
+  .season-index .season-options:has(.season-chip) select { min-width:104px; }
+  .season-index .season-options:has(.season-chip) .season-layout { order:2; }
+}
 .season-index .season-options select { font-size: 13px; font-weight: 700; }
 .season-index .season-text { background: transparent; border: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
 .season-index .season-chip { border: 1px solid; background: #def6ef; padding: 4px 10px; min-height: 34px; }
