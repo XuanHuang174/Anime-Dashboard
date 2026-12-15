@@ -5,11 +5,24 @@
   border: 0;
   box-shadow: none;
 }
-.rank-filter button { min-height: 44px; font-weight: 800; }
+.rankings-page .rank-filter button { min-height: 44px; font-weight: 800; }
+.rankings-page .rank-filter .season-topics button,
+.rankings-page .rank-tools button { font-size: 13px; }
+.rankings-page .rank-tools .rank-reset,
+.rankings-page .rankings-results-heading > button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 800;
+  min-height: 44px;
+}
+.rankings-page .rankings-results-heading > button { font-size: 12px; padding: 5px; }
+@media(max-width:620px) {
+  .rankings-page .rank-tools .rank-reset { font-size: 12px; }
+}
 .rank-filter .season-topics { margin: 0; }
 .rank-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
-.rank-filter .rank-tools select { width: auto; min-width: 112px; font-size: 13px; font-weight: 700; }
-.rank-tools button { font-size: 13px; border: 0; background: transparent; padding: 4px; }
+.rank-filter .rank-tools select { width: auto; min-width: 112px; height: 44px; font-size: 13px; font-weight: 700; }
+.rank-tools button { border: 0; background: transparent; padding: 4px; }
 .rank-tools .rank-chip {
   min-height: 34px;
   max-width: 100%;
@@ -22,8 +35,16 @@
 .rank-fields label { min-width: 0; }
 .public-site-layout .rankings-page .rankings-results-heading {
   border-top: none;
-  margin: 14px 0 0;
-  padding: 4px 0;
+  margin: 10px 0 0;
+  padding: 0;
+}
+@media(min-width:621px) {
+  .public-site-layout .rankings-page .rankings-results-heading {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-start;
+  }
+  .rankings-results-heading > button { margin-left: auto; }
 }
 .public-site-layout .rankings-page .rankings-source {
   border: 0;

@@ -4,8 +4,8 @@ import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
-import { DiscoveryPoster,DiscoveryRating } from './Discover.jsx'
-import DiscoveryJournalProvider,{ DiscoveryJournalAction } from '../components/DiscoveryJournal.jsx'
+import RankingList from '../components/RankingList.jsx'
+import DiscoveryJournalProvider from '../components/DiscoveryJournal.jsx'
 import RankingOverview from '../components/RankingOverview.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
@@ -142,11 +142,7 @@ function RankingsWorkspace({session,authenticated}) {
         <p>归档 {data.source.archive_name} · 归档时间：{rankingTime(data.source.archive_at)}（北京时间）；计算：{rankingTime(data.source.computed_at)}；口径日期：{data.source.as_of}。</p><p>匹配 {data.matching_count.toLocaleString()} 部，{data.eligible_count.toLocaleString()} 部符合当前参考榜单条件。数据概览统计完整所选样本，代表作品另按至少 100 人有效评分筛选；完整浏览保留低样本、无评分及资料缺失条目。</p><p>全目录公开条目 {data.catalog_coverage.public_count.toLocaleString()} · 评分待补 {data.catalog_coverage.rating_missing||0} · 待核对 {data.catalog_coverage.rating_unverified||0}。</p><code>{data.source.snapshot}</code></WorkspaceDisclosure><button className="rankings-source-reload" type="button" onClick={reload}>核对最新来源 ↻</button></aside>
         {view==='data'&&<><div className="workspace-data-modes" aria-label="数据探索视图"><button type="button" aria-pressed={mode==='overview'} onClick={()=>update({data_mode:'overview'})}>数据概览</button><button type="button" aria-pressed={mode==='works'} onClick={()=>drill({})}>浏览作品</button></div><div className="workspace-active-conditions">{selection.year&&<span>{selection.year} 年{selection.quarter?` · ${selection.quarter}月起`:''}</span>}{selection.tag&&<span>{selection.tag}</span>}{selection.score_band&&<span>{SCORE_LABELS[selection.score_band]||`${selection.score_band} 分`}</span>}{(selection.year||selection.tag||selection.score_band)&&<button type="button" onClick={()=>update({year:'',quarter:'',tag:'',score_band:''})}>清除图表条件 ×</button>}</div></>}
         {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart}/></DiscoveryJournalProvider>:<>
-        {data.results.length?<DiscoveryJournalProvider items={data.results}><div className="ranking-list">{data.results.map(item=><article className="ranking-row" key={item.bangumi_id} data-work-id={item.bangumi_id}>
-          {item.rank!==null&&<div className="ranking-ordinal" aria-label={`当前范围第 ${item.rank} 名`}>{String(item.rank).padStart(2,'0')}</div>}
-          <Link className="ranking-cover" to={item.href} state={{discoveryReturn:origin}} aria-label={`查看${item.title}的作品资料`}><DiscoveryPoster item={item}/></Link>
-          <div className="ranking-copy"><span>{item.release||item.season||'首播日期待补'} · {item.type||'类型待补'}</span><h3><Link to={item.href} state={{discoveryReturn:origin}}>{item.title}</Link></h3><p>{item.tags.slice(0,4).join(' / ')||'题材待补'}</p><DiscoveryRating item={item}/>{item.metric_status.rating!=='verified'&&<p>{item.metric_status.rating==='unverified'?'评分资料待核对':'评分资料缺失'}</p>}{(selection.board==='follow'||view==='data')&&<p className="ranking-interest">累计收藏状态总量 <strong>{item.collection_count===null?'待补':item.collection_count.toLocaleString()}</strong>{item.metric_status.collection==='unverified'?' · 待核对':''}</p>}<div className="ranking-actions"><Link to={item.href} state={{discoveryReturn:origin}}>查看资料 ↗</Link><DiscoveryJournalAction item={item} secondary compact/></div></div>
-        </article>)}</div></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3><p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
+        {data.results.length?<DiscoveryJournalProvider items={data.results}><RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3><p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
         <nav className="ranking-pagination" aria-label="榜单分页"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></nav>
         </>}
       </>}

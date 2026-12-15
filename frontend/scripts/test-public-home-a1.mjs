@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f3-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -120,6 +120,13 @@ await context.route('**/*', async route => {
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
   if (path === 'rankings/') data = rankingFixture(url)
+  else if (path === 'rankings/mine/') {
+    data = rankingFixture(url)
+    Object.assign(data, { journal_scope:'hide_completed', journal_version:'owner-rankings.d3.v1',
+      owner_id:41001, eligible_count:10, public_count:10 })
+    data.policy.private_data_used = true
+    data.results.forEach((item,i)=>{item.rank=[2,4,7,10][i]})
+  }
   else if (path === 'airing/' && broadcastMode === 'error') status = 503
   else if (path === 'recommendations/series/93/workspace/') data = seriesPage({source:93})
   else if (path === 'recommendations/capabilities/') data = {credits:creditsCapability}
@@ -631,7 +638,7 @@ try {
   const rankReady = () => page.locator('.rankings-page[data-ready=true] .ranking-row').first().waitFor()
   await rankReady()
   check('f1-directory', await rankHead.getByText('完整动画目录 ↗').getAttribute('href') === '/discover')
-  for (const width of [1440, 768, 741, 740, 620, 390, 320]) {
+  for (const width of [1440, 1101, 1100, 801, 800, 768, 741, 740, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     await page.mouse.move(0, 0)
     check('f1-layout-'+width, await rankHead.evaluate(head => {
@@ -641,6 +648,21 @@ try {
         && buttons.length === 4 && buttons.every(b => b.top === buttons[0].top && b.height === 44 && b.right <= innerWidth)
         && (innerWidth <= 740 ? buttons[0].top > link.bottom : Math.abs(mid(title)-mid(buttons[0])) < 1)
     }))
+    check('f3-entries-'+width, await page.evaluate(()=>{
+      const cards = [...document.querySelectorAll('.rank-feature')]
+      const line = document.querySelector('.rank-line')
+      const rect = node=>node.getBoundingClientRect()
+      return cards.length===3 && cards.map(el=>el.dataset.rank).join()==='1,2,3'
+        && line.dataset.rank==='4' && rect(line).top>rect(cards[2]).bottom
+        && (innerWidth>800 ? rect(cards[0]).top===rect(cards[2]).top : rect(cards[1]).top>rect(cards[0]).bottom)
+        && [...cards,line].every(el=>el.scrollWidth<=el.clientWidth+1 && rect(el).right<=innerWidth
+          && el.querySelector('.ranking-cover').pathname===el.querySelector('h3 a').pathname
+          && rect(el.querySelector('.ranking-actions')).bottom<=rect(el).bottom)
+    }))
+    check('f3-type-'+width, await page.evaluate(()=>['.season-topics button','.season-more','.rank-reset','.rankings-results-heading button'].every((selector,i)=>{
+      const style=getComputedStyle(document.querySelector(selector))
+      return style.fontSize===(i===3||i===2&&innerWidth<=620?'12px':'13px') && style.fontWeight==='800' && style.height==='44px'
+    })))
     await page.screenshot({ path: fileURLToPath(new URL('rankings-'+width+'.png', output)) })
   }
   const rankRequests = () => calls.filter(c => c.path === 'rankings/').length
@@ -1070,6 +1092,23 @@ try {
   await signedEpisode.locator('.discovery-entry-trigger').click()
   check('e6-status',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
   broadcastMode='fresh'
+  await journalPage.goto(origin+'/rankings?mine=hide_completed')
+  const signedRanks = journalPage.locator('.ranking-row')
+  await signedRanks.first().locator('.discovery-entry-trigger').waitFor()
+  check('f3-public-positions', await journalPage.locator('.rank-feature').count()===1 &&
+    (await signedRanks.locator('.ranking-ordinal').allTextContents()).join()==='02,04,07,10')
+  for (const width of [1440,1101,801,390,320]) {
+    await journalPage.setViewportSize({width,height:850})
+    check('f3-actions-'+width, await signedRanks.evaluateAll(rows=>rows.every(row=>{
+      const actions=row.querySelector('.discovery-member-actions')
+      return actions.scrollWidth<=actions.clientWidth+1 && row.scrollWidth<=row.clientWidth+1
+    })))
+  }
+  await signedRanks.nth(1).locator('.discovery-action-menu summary').click()
+  check('f3-more',(await signedRanks.nth(1).innerText()).includes('资料纠错'))
+  await journalPage.keyboard.press('Escape')
+  await signedRanks.nth(1).locator('.discovery-entry-trigger').click()
+  check('f3-status',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))

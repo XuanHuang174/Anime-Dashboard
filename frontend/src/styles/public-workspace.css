@@ -340,15 +340,6 @@
 .public-site-layout :is(.season-results-heading,.rankings-results-heading){margin:18px 0 12px;padding:12px 0}
 .public-site-layout :is(.season-results-heading,.rankings-results-heading) h2{font-size:22px}
 .public-site-layout .season-source{padding:10px 14px;margin-bottom:16px;background:#e5f6f1;font-size:12px}
-.public-site-layout .ranking-row{grid-template-columns:48px 92px minmax(0,1fr);min-height:166px;box-shadow:2px 2px #111;border-width:1px;gap:0}
-.public-site-layout .ranking-row:has(.ranking-cover:first-child){grid-template-columns:104px minmax(0,1fr)}
-.public-site-layout .ranking-ordinal{font-size:22px;border-right-width:1px}
-.public-site-layout .ranking-cover{border-right-width:1px}
-.public-site-layout .ranking-copy{padding:12px 18px;grid-template-columns:minmax(0,1fr) 170px;column-gap:16px}
-.public-site-layout .ranking-copy h3{font-size:19px;line-height:1.45;margin-bottom:6px}
-.public-site-layout .ranking-copy>span,.public-site-layout .ranking-copy>p{margin-bottom:5px}
-.public-site-layout .ranking-actions{min-height:44px;padding-top:5px;gap:10px}
-.public-site-layout .ranking-actions>a:first-child{font-size:12px}
 .public-site-layout .discovery-member-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-height:44px}
 .public-site-layout .discovery-action-menu{position:relative;min-width:0;font-size:12px}
 .public-site-layout .discovery-action-menu>summary{cursor:pointer;list-style:none;border:1px solid #111;padding:10px 11px;min-height:40px;display:flex;align-items:center;justify-content:center;background:#fffdf9;font-weight:800}
@@ -466,7 +457,6 @@
 .public-site-layout .ranking-mini-row>div>span{font-size:11px;color:#6b6055}.public-site-layout .ranking-mini-row .discovery-rating{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px}.public-site-layout .ranking-mini-row .discovery-rating small{font-size:11px}
 .public-site-layout .ranking-mini-row>:is(a:last-child,.discovery-member-actions){font-size:12px;max-width:120px}
 .public-site-layout .workspace-overview-empty{padding:28px 0;font-size:14px;line-height:1.8}.public-site-layout .workspace-overview-empty button{margin-top:15px;padding:9px 12px;background:#ffe66d;border:1px solid #111}
-@media(max-width:800px){.public-site-layout .ranking-copy{display:flex}.public-site-layout .ranking-actions{min-height:56px}.public-site-layout .ranking-copy .discovery-rating{font-size:13px}}
 @media(max-width:1100px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:800px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(3,minmax(0,1fr))}.public-site-layout .workspace-catalog-controls{gap:10px}.public-site-layout .workspace-catalog-controls .discovery-filter-top{flex-basis:100%}}
 @media(max-width:850px){.public-site-layout .workspace-overview-grid{grid-template-columns:minmax(0,1fr);gap:20px}}
@@ -487,10 +477,6 @@
  .public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
  .public-site-layout .rankings-controls>label{max-width:none;flex:1 1 110px}.public-site-layout .rankings-controls{gap:10px;padding:12px}
  .public-site-layout .season-control-row{gap:12px}.public-site-layout .season-quarter-controls{gap:6px}.public-site-layout .season-quarter-controls input{width:80px}
- .public-site-layout .ranking-row{grid-template-columns:28px 72px minmax(0,1fr);min-height:204px}
- .public-site-layout .ranking-row:has(.ranking-cover:first-child){grid-template-columns:80px minmax(0,1fr)}
- .public-site-layout .ranking-copy{padding:10px}.public-site-layout .ranking-copy h3{font-size:16px}.public-site-layout .ranking-actions{min-height:92px;align-content:end}
- .public-site-layout .ranking-actions>a:first-child{display:none}.public-site-layout .ranking-ordinal{font-size:17px}
  .public-site-layout .discovery-detail-hero{grid-template-columns:90px minmax(0,1fr);padding:16px;gap:14px}
  .public-site-layout .discovery-detail-copy{display:contents}.public-site-layout .discovery-detail-copy h1{font-size:23px;grid-column:2}
  .public-site-layout .discovery-detail-art{max-width:90px;grid-row:1/5}
