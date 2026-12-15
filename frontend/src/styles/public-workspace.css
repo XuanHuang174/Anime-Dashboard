@@ -121,7 +121,6 @@
 .public-site-layout .workspace-disclosure-trigger>.disclosure-marker{display:inline-block;width:1em;flex:none;text-align:center}
 .public-site-layout .workspace-disclosure-body{order:1;flex:1 0 100%;min-width:0;box-sizing:border-box;padding:12px 16px;border-left:3px solid #4ecdc4;background:#fffdf9;line-height:1.9}
 .public-site-layout .workspace-disclosure-body p+p{margin-top:8px}.public-site-layout .workspace-disclosure-body code{display:block;overflow-wrap:anywhere;margin-top:8px}
-.public-site-layout .ranking-sample .workspace-disclosure-trigger{margin-left:auto;font-size:12px}
 .public-site-layout summary{width:fit-content;max-width:100%;cursor:pointer}
 .public-site-layout .workspace-topic-field{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:13px;font-weight:800}
 .public-site-layout .discovery-filters .workspace-topic-field{font-size:12px}
@@ -427,10 +426,7 @@
 .public-site-layout .workspace-active-conditions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;margin-bottom:10px}
 .public-site-layout .workspace-active-conditions>span{background:#e5f3ed;padding:5px 9px}
 .public-site-layout .workspace-active-conditions>button{border:0;background:transparent;padding:5px 0;font-weight:700;text-decoration:underline}
-.public-site-layout .workspace-overview .ranking-sample{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;background:transparent;border:0;border-block:1px solid #d9cec3;padding:12px 0;margin:0 0 18px;font-size:13px}
-.public-site-layout .workspace-overview .ranking-sample h3{font-size:21px;font-weight:900;margin:0}
-.public-site-layout .workspace-overview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:28px;align-items:start}
-.public-site-layout .workspace-chart{min-width:0;padding:16px;background:#fffdf9;border:1px solid #ddd0c5}
+
 .public-site-layout .workspace-chart-tabs{display:flex;gap:5px;border-bottom:1px solid #d9cec3;padding-bottom:10px;margin-bottom:14px}
 .public-site-layout .workspace-chart-tabs button{border:0;background:transparent;min-height:38px;padding:7px 14px;font-weight:800;font-size:13px}
 .public-site-layout .workspace-chart-tabs button[aria-pressed=true]{background:#e2f2ec;border-bottom:2px solid #111}
@@ -449,17 +445,10 @@
 .public-site-layout .workspace-data-bars b{text-align:right;font-variant-numeric:tabular-nums}
 .public-site-layout .workspace-year-picker{display:flex;align-items:center;gap:10px;font-size:13px;margin:12px 0}
 .public-site-layout .workspace-year-picker select{min-width:0;max-width:100%;padding:8px;background:#fffdf9;border:1px solid #111}
-.public-site-layout .workspace-text-button,.public-site-layout .workspace-representative-heading button{border:0;background:transparent;text-decoration:underline;font-weight:800;font-size:12px;padding:6px 0;min-height:38px}
-.public-site-layout .workspace-representative-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.public-site-layout .workspace-representative-heading h3{font-size:18px;font-weight:900}
-.public-site-layout .ranking-mini-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ddd0c5;min-width:0}
-.public-site-layout .ranking-mini-cover{position:relative;aspect-ratio:2/3;overflow:hidden}.public-site-layout .ranking-mini-cover .discovery-poster{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-width:1px}
-.public-site-layout .ranking-mini-row>div{min-width:0}.public-site-layout .ranking-mini-row h4{font-size:15px;font-weight:800;margin:0 0 5px;line-height:1.5;overflow-wrap:anywhere}
-.public-site-layout .ranking-mini-row>div>span{font-size:11px;color:#6b6055}.public-site-layout .ranking-mini-row .discovery-rating{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px}.public-site-layout .ranking-mini-row .discovery-rating small{font-size:11px}
-.public-site-layout .ranking-mini-row>:is(a:last-child,.discovery-member-actions){font-size:12px;max-width:120px}
+.public-site-layout .workspace-text-button{border:0;background:transparent;text-decoration:underline;font-weight:800;font-size:12px;padding:6px 0;min-height:38px}
 .public-site-layout .workspace-overview-empty{padding:28px 0;font-size:14px;line-height:1.8}.public-site-layout .workspace-overview-empty button{margin-top:15px;padding:9px 12px;background:#ffe66d;border:1px solid #111}
 @media(max-width:1100px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:800px){.public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(3,minmax(0,1fr))}.public-site-layout .workspace-catalog-controls{gap:10px}.public-site-layout .workspace-catalog-controls .discovery-filter-top{flex-basis:100%}}
-@media(max-width:850px){.public-site-layout .workspace-overview-grid{grid-template-columns:minmax(0,1fr);gap:20px}}
 @media(max-width:800px){
  .public-site-layout .discovery-opening{grid-template-columns:1fr auto;gap:12px}
  .public-site-layout .discovery-opening .public-pick-tool{grid-column:2;grid-row:1;padding-inline:9px;font-size:12px}
@@ -482,12 +471,8 @@
  .public-site-layout .discovery-detail-art{max-width:90px;grid-row:1/5}
  .public-site-layout .discovery-detail-actions{grid-column:1/-1;margin:0}.public-site-layout .discovery-detail-actions .discovery-member-secondary{gap:8px}
  .public-site-layout .discovery-source,.public-site-layout .discovery-story-anchor{grid-column:1/-1}
- .public-site-layout .workspace-chart{padding:12px}.public-site-layout .workspace-score-chart{gap:4px}
+ .public-site-layout .workspace-score-chart{gap:4px}
  .public-site-layout .workspace-score-chart small{display:none}.public-site-layout .workspace-source-line{gap:8px 12px}
- .public-site-layout .workspace-overview .ranking-sample{gap:8px 16px}.public-site-layout .workspace-overview .ranking-sample h3{font-size:19px;width:100%}
- .public-site-layout .ranking-mini-row{grid-template-columns:42px minmax(0,1fr);gap:8px 10px}
- .public-site-layout .ranking-mini-row>:is(a:last-child,.discovery-member-actions){grid-column:2;max-width:100%;justify-self:start}
- .public-site-layout .ranking-mini-row .discovery-rating{flex-wrap:wrap;gap:3px 8px}
 }
 
 .public-site-layout :is(.public-home-action,.public-home-season a,.public-home-public-links>a,.public-home-pick-books>a){transition:box-shadow .18s ease,background-color .18s ease}

@@ -6,10 +6,10 @@ import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
 import RankingList, { RankingPagination, RankingSkeleton } from '../components/RankingList.jsx'
 import DiscoveryJournalProvider from '../components/DiscoveryJournal.jsx'
-import RankingOverview from '../components/RankingOverview.jsx'
+import RankingOverview, { ChartConditions, OverviewSkeleton, SampleCoverage } from '../components/RankingOverview.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { discoveryPosition,rememberDiscovery } from '../utils/discovery.js'
-import { rankingOptions,rankingQuery,rankingNavigation,validateRankings,rankingTime,RANKING_VIEWS,SCORE_LABELS } from '../utils/rankings.js'
+import { rankingOptions,rankingQuery,rankingNavigation,validateRankings,rankingTime,RANKING_VIEWS } from '../utils/rankings.js'
 import { usePublicSession } from '../hooks/usePublicReturn.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import '../styles/rankings.css'
@@ -134,7 +134,7 @@ function RankingsWorkspace({session,authenticated}) {
     <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
     <section className="rankings-results-panel" aria-label="榜单与样本作品">
       {state.status==='loading' && (view==='data' && mode==='overview'
-        ? <PublicLoading variant="overview" label="正在核对榜单来源" onRetry={reload}/>
+        ? <PublicLoading variant="overview" label="正在核对榜单来源" onRetry={reload}><OverviewSkeleton selection={selection}/></PublicLoading>
         : <PublicLoading variant="rankings" label="正在核对榜单来源" onRetry={reload}>
             <RankingSkeleton featured={view!=='data' && !mine && parsed?.page===1} unranked={view==='data'}/>
           </PublicLoading>)}
@@ -145,8 +145,10 @@ function RankingsWorkspace({session,authenticated}) {
         <p className="rankings-private-note workspace-note">{view==='data'?'统计始终使用公共样本；私人观看范围只筛选榜单。':'私人筛选仅采用已核对身份的手账记录；保留公共名次，不重排或从百名之外补位。'}</p>
         <p>口碑榜以 100 人、7 分为先验平滑排序；评分榜按来源原始评分排序，同分按评分人数、再按作品 ID。关注榜按想看、看过、在看、搁置、抛弃的累计收藏状态总量排序，同量按作品 ID，并非实时热度。卡片上的星标分数均为 Bangumi 原始评分。</p><p>榜单只列首播日期范围已到的正式作品，日期已到不代表完结。Top 100 是当前筛选范围内名次，并非 Bangumi 官方排名；系列中的不同条目分别计算。数据探索默认概览完整样本；浏览作品默认口碑优先，保留低样本、无评分和资料缺失条目。可另选首播新旧或累计收藏量排序，日期不明放在日期排序末尾。</p>
         <p>归档 {data.source.archive_name} · 归档时间：{rankingTime(data.source.archive_at)}（北京时间）；计算：{rankingTime(data.source.computed_at)}；口径日期：{data.source.as_of}。</p><p>匹配 {data.matching_count.toLocaleString()} 部，{data.eligible_count.toLocaleString()} 部符合当前参考榜单条件。数据概览统计完整所选样本，代表作品另按至少 100 人有效评分筛选；完整浏览保留低样本、无评分及资料缺失条目。</p><p>全目录公开条目 {data.catalog_coverage.public_count.toLocaleString()} · 评分待补 {data.catalog_coverage.rating_missing||0} · 待核对 {data.catalog_coverage.rating_unverified||0}。</p><code>{data.source.snapshot}</code></WorkspaceDisclosure><button className="rankings-source-reload" type="button" onClick={reload}>核对最新来源 ↻</button></aside>
-        {view==='data'&&<><div className="workspace-data-modes" aria-label="数据探索视图"><button type="button" aria-pressed={mode==='overview'} onClick={()=>update({data_mode:'overview'})}>数据概览</button><button type="button" aria-pressed={mode==='works'} onClick={()=>drill({})}>浏览作品</button></div><div className="workspace-active-conditions">{selection.year&&<span>{selection.year} 年{selection.quarter?` · ${selection.quarter}月起`:''}</span>}{selection.tag&&<span>{selection.tag}</span>}{selection.score_band&&<span>{SCORE_LABELS[selection.score_band]||`${selection.score_band} 分`}</span>}{(selection.year||selection.tag||selection.score_band)&&<button type="button" onClick={()=>update({year:'',quarter:'',tag:'',score_band:''})}>清除图表条件 ×</button>}</div></>}
-        {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart}/></DiscoveryJournalProvider>:<>
+        {view==='data'&&<><div className="workspace-data-modes" aria-label="数据探索视图"><button type="button" aria-pressed={mode==='overview'} onClick={()=>{if(mode!=='overview')update({data_mode:'overview'})}}>数据概览</button><button type="button" aria-pressed={mode==='works'} onClick={()=>{if(mode!=='works')drill({})}}>浏览作品</button>
+          {mode==='overview' && <SampleCoverage statistics={data.statistics}/>}
+        </div><ChartConditions {...{selection,update}}/></>}
+        {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart} onReset={reset}/></DiscoveryJournalProvider>:<>
         {data.results.length?<DiscoveryJournalProvider items={data.results}><RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3><p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
         <RankingPagination page={data.page} pages={data.pages} turn={turn}/>
         </>}

@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f4-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f5-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -131,6 +131,23 @@ await context.route('**/*', async route => {
       Object.assign(data,{page:pageNumber,pages:5,results,count:100,eligible_count:100,matching_count:100})
       data.catalog_coverage.public_count=100
     }
+  }
+  else if (path === 'rankings/overview/') {
+    if (rankingDelay) await rankingDelay
+    data = rankingFixture(url)
+    const n = rankingMode==='empty' ? 0 : data.options.sample==='eligible' ? 4 : 10
+    const rated = n===10 ? 7 : n
+    const missing = n-rated
+    const representatives = rankingMode==='no-rep' ? [] : data.results.map(row=>({...row,rank:null}))
+    Object.assign(data,{kind:'overview', matching_count:n===0?0:10, eligible_count:n===0?0:4,
+      results:representatives, representative_count:representatives.length,
+      representative_policy:{minimum_votes:100,order:'merit',released_only:true,limit:4},
+      statistics:{sample_count:n,rated_count:rated,topic_denominator:n,topics_overlap:true,
+        years:[{year:2025,count:n}],decades:[{from:2020,count:n}],topics:[{tag:'日常',count:n}],
+        year_unknown:0,topics_unknown:0,region_unknown:0,collection_unknown:0,rating_unverified:missing/3,
+        scores:[...Array.from({length:10},(_,i)=>({key:i+'-'+(i+1),count:i===8?rated:0})),
+          ...['unrated','missing','unverified'].map(key=>({key,count:missing/3}))],
+        rating_counts:[{key:'100-499',count:n}]}})
   }
   else if (path === 'rankings/mine/') {
     data = rankingFixture(url)
@@ -775,6 +792,54 @@ try {
   check('f4-follow',await page.locator('[data-board=follow]').first().evaluate(el=>el.firstElementChild.innerText.includes('12,345') && el.lastElementChild.innerText.includes('9.1')))
   rankingMode='ready'
   rankingDelay=null
+  const overviewReads=()=>calls.filter(c=>c.path==='rankings/overview/').length
+  const beforeOverview=overviewReads()
+  rankingDelay=new Promise(resolve=>{resumeRank=resolve})
+  await rankButtons.nth(3).click()
+  const overviewSkeleton=page.locator('.overview-placeholder')
+  await overviewSkeleton.waitFor()
+  const overviewTops=await rankTops(overviewSkeleton.locator('.ranking-sample'))
+  resumeRank()
+  rankingDelay=null
+  const summaryStrip=page.locator('.rankings-page[data-ready=true] .ranking-sample')
+  await summaryStrip.waitFor()
+  const summaryTops=await rankTops(summaryStrip)
+  if(process.env.HOME_QA_TRACE)console.log({overviewTops,summaryTops})
+  check('f5-position',summaryTops.every((top,i)=>Math.abs(top-overviewTops[i])<3))
+  check('f5-sample',(await summaryStrip.locator('b').allTextContents()).join()==='10,7,3')
+  check('f5-representatives',await page.locator('.ranking-mini-row').count()===4)
+  for(const width of [1440,960,851,850,620,390,320]){
+    await page.setViewportSize({width,height:900})
+    check('f5-layout-'+width,await summaryStrip.evaluate(strip=>{
+      const chart=document.querySelector('.workspace-chart').getBoundingClientRect()
+      const reps=document.querySelector('.ranking-representatives').getBoundingClientRect()
+      return document.documentElement.scrollWidth<=innerWidth && strip.firstElementChild.offsetTop===strip.lastElementChild.offsetTop
+        && (innerWidth>850?chart.right<reps.left:chart.bottom<reps.top)
+    }))
+    await page.screenshot({path:fileURLToPath(new URL('overview-'+width+'.png',output)),fullPage:true})
+  }
+  const coverage=page.getByRole('button',{name:'覆盖详情'})
+  await coverage.click()
+  check('f5-coverage',(await page.locator('.workspace-data-modes').innerText()).includes('评分资料缺失 1 部'))
+  await coverage.click()
+  for(const tab of ['题材','年份','人数','评分'])await page.locator('.workspace-chart-tabs').getByText(tab,{exact:true}).click()
+  await page.locator('.workspace-data-modes').getByText('数据概览').click()
+  check('f5-single-read',overviewReads()===beforeOverview+1)
+  await page.locator('.rank-tools [aria-label="统计样本"]').selectOption('eligible')
+  await summaryStrip.getByText(/达标样本/).waitFor()
+  check('f5-eligible',(await summaryStrip.locator('b').allTextContents()).join()==='4,4,0')
+  rankingMode='no-rep'
+  await page.goto(origin+'/rankings?view=data')
+  await page.locator('.ranking-representatives .workspace-overview-empty').waitFor()
+  check('f5-no-rep',await page.locator('.workspace-score-chart').count()===1)
+  rankingMode='empty'
+  await page.goto(origin+'/rankings?view=data&year=1200')
+  await summaryStrip.waitFor()
+  check('f5-empty',await page.locator('.workspace-chart').count()===0 && (await summaryStrip.locator('b').allTextContents()).join()==='0,0,0')
+  rankingMode='ready'
+  await page.getByText('恢复默认条件',{exact:true}).click()
+  await page.locator('.ranking-mini-row').first().waitFor()
+  check('f5-reset',!page.url().includes('year=') && page.url().includes('view=data'))
   await page.goto(origin+'/season?view=week&date=2026-12-31&span=week&type=TV')
   const dates = page.locator('.broadcast-week button')
   const scheduleReady = () => page.locator('.airing-result-heading').waitFor()
@@ -832,6 +897,8 @@ try {
   await agenda.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
   await agenda.locator('.airing-row[data-next] .airing-clock strong').getByText('22:00').waitFor()
   check('e6-advance',await agenda.locator('.state-elapsed').count()===2)
+  // Playwright's clock also affects later pages in the same browser context.
+  await agenda.clock.setFixedTime(new Date())
   await agenda.close()
   broadcastMode='fresh'
   for (const [path, section] of [['/season?view=week', '/season'], ['/rankings?view=data', '/rankings'], ['/discover/71', '/discover']]) {
@@ -1003,6 +1070,7 @@ try {
     check('d2-mobile-' + name, await panels.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }
   const preview = journalPage.locator('.work-upcoming')
+  if(process.env.HOME_QA_TRACE)console.log('f5-test-clock-skew',Date.now()-await journalPage.evaluate(()=>Date.now()))
   await preview.waitFor()
   check('d2-preview', (await preview.innerText()).includes('第 8 集') && !await panels.locator('#work-panel').isVisible()
     && !calls.some(c => c.path === 'recommendations/series/93/workspace/' || c.path === 'recommendations/credits/subjects/93/'))
@@ -1167,6 +1235,13 @@ try {
   await journalPage.keyboard.press('Escape')
   await signedRanks.nth(1).locator('.discovery-entry-trigger').click()
   check('f3-status',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
+  await journalPage.goto(origin+'/rankings?view=data')
+  const repAction=journalPage.locator('.ranking-mini-row').nth(1).locator('.discovery-entry-trigger')
+  await repAction.waitFor()
+  check('f5-signed', (await repAction.innerText()).includes('看过') &&
+    await journalPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await repAction.click()
+  check('f5-menu',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
   await journalPage.close()
 
   await page.evaluate(() => window.scrollTo({ top: 215, behavior: 'instant' }))
