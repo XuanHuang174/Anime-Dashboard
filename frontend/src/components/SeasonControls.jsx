@@ -1,31 +1,17 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DISCOVERY_QUICK_TAGS } from '../utils/discovery.js'
 import { adjacentSeason, currentSeason, JOURNAL_SCOPES, observedTime, SEASON_NAMES } from '../utils/season.js'
 import SearchableSelect from './SearchableSelect.jsx'
 import WorkspaceDisclosure from './WorkspaceDisclosure.jsx'
+import useCatalogPanel from './useCatalogPanel.js'
 import './CatalogFilters.css'
 import './SeasonControls.css'
 
 function FilterPanel({ opts, tags, close, update }) {
-  const panel = useRef(null)
+  const panel = useCatalogPanel()
   const [tag, setTag] = useState(opts.tag)
   const [type, setType] = useState(opts.type)
-  useLayoutEffect(() => {
-    const node = panel.current
-    const media = matchMedia('(max-width: 700px)')
-    const show = () => {
-      if (node.open) node.close()
-      if (media.matches) node.showModal()
-      else node.show()
-    }
-    show()
-    media.addEventListener('change', show)
-    return () => {
-      media.removeEventListener('change', show)
-      node.close()
-    }
-  }, [])
   return <dialog className="catalog-panel season-panel" ref={panel} id="season-panel" aria-labelledby="season-panel-title"
     onCancel={close} onKeyDown={e => {
       if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close() }

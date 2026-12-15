@@ -40,7 +40,7 @@ export function rankingNavigation(current,changes) {
     next.set('sample',changes.view==='data'?'all':'eligible');next.set('release','released');next.delete('score_band')
     if(changes.view==='data')next.delete('mine')
     else{next.delete('data_mode');next.delete('sort')}
-  }else if(changes.board)next.set('min_votes',changes.board==='follow'?'0':'100')
+  }else if(changes.board)next.set('min_votes',changes.board==='follow'?'0':String(changes.min_votes??100))
   if(changes.year==='')next.delete('quarter')
   return next
 }

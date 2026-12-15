@@ -31,6 +31,12 @@ test('ranking defaults and query replay preserve complete cohort intent',()=>{
   assert.equal(parse('view=data').options.sample,'all')
   assert.equal(parse('view=follow').options.min_votes,0)
 })
+test('applying a reference board and vote threshold together respects the draft',()=>{
+  const current=new URLSearchParams('view=data&board=follow&min_votes=0&sample=eligible')
+  const next=rankingNavigation(current,{board:'score',min_votes:1000})
+  assert.equal(rankingOptions(next).options.min_votes,1000)
+  assert.equal(rankingOptions(rankingNavigation(next,{board:'follow',min_votes:500})).options.min_votes,0)
+})
 test('board switches reset incompatible votes and data-only conditions',()=>{
   const current=new URLSearchParams('view=data&board=score&min_votes=1000&score_band=8-9&sample=all&release=all&page=2&context=old')
   const follow=rankingNavigation(current,{view:'follow'})

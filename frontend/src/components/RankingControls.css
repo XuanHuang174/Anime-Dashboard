@@ -1,0 +1,47 @@
+.public-site-layout .rankings-page .rank-filter {
+  display: block;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.rank-filter button { min-height: 44px; font-weight: 800; }
+.rank-filter .season-topics { margin: 0; }
+.rank-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.rank-filter .rank-tools select { width: auto; min-width: 112px; font-size: 13px; font-weight: 700; }
+.rank-tools button { font-size: 13px; border: 0; background: transparent; padding: 4px; }
+.rank-tools .rank-chip {
+  min-height: 34px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: #def6ef;
+  border: 1px solid;
+  padding-inline: 9px;
+}
+.rank-filter .rank-fields { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rank-fields label { min-width: 0; }
+.public-site-layout .rankings-page .rankings-results-heading {
+  border-top: none;
+  margin: 14px 0 0;
+  padding: 4px 0;
+}
+.public-site-layout .rankings-page .rankings-source {
+  border: 0;
+  padding: 3px 0;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.rankings-source strong { border-left: 4px solid var(--explore-mint); padding-left: 8px; }
+@media (hover:hover) {
+  .rank-reset:hover { text-decoration: underline 2px var(--explore-mint); text-underline-offset: 4px; }
+  .rank-tools .rank-chip:hover { background: #ffe0e3; }
+}
+@media(max-width:700px) {
+  .rank-filter .rank-fields { grid-template-columns: minmax(0,1fr); }
+  .rank-filter .rank-fields input { font-size: 16px; }
+  .rank-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-top: 10px; }
+  .rank-filter .rank-tools select { min-width: 0; width: 100%; padding-inline: 4px; }
+  .rank-tools .rank-reset { text-align: left; }
+  .public-site-layout .rankings-page .rankings-results-heading { margin-top: 6px; }
+  .public-site-layout .rankings-page .rankings-source { gap: 3px 8px; }
+}

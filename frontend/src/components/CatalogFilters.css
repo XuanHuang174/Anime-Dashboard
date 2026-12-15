@@ -1,5 +1,5 @@
 /* The same form is inline on desktop and a modal sheet on phones. */
-:is(.discovery-page, .season-page) .catalog-panel {
+:is(.discovery-page, .season-page, .rankings-page) .catalog-panel {
   position: static;
   width: 100%;
   max-width: none;
@@ -102,7 +102,7 @@
 }
 @media (max-width: 700px) {
   html:has(.catalog-panel:modal) { overflow: hidden; }
-  :is(.discovery-page, .season-page) .catalog-panel {
+  :is(.discovery-page, .season-page, .rankings-page) .catalog-panel {
     position: fixed;
     inset: auto 0 0;
     margin: 0 auto;
@@ -129,16 +129,16 @@
   .discovery-result-bar .catalog-chips button { min-height: 40px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.discovery-page, .season-page) .catalog-panel {
+  :is(.discovery-page, .season-page, .rankings-page) .catalog-panel {
     transition: opacity .15s ease, translate .18s ease-out;
   }
-  :is(.discovery-page, .season-page) .catalog-panel:not([open]) { opacity: 0; translate: 0 var(--panel-shift, -6px); pointer-events: none; }
+  :is(.discovery-page, .season-page, .rankings-page) .catalog-panel:not([open]) { opacity: 0; translate: 0 var(--panel-shift, -6px); pointer-events: none; }
   @starting-style {
-    :is(.discovery-page, .season-page) .catalog-panel[open] { opacity: 0; translate: 0 var(--panel-shift, -6px); }
+    :is(.discovery-page, .season-page, .rankings-page) .catalog-panel[open] { opacity: 0; translate: 0 var(--panel-shift, -6px); }
   }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
-  :is(.discovery-page, .season-page) .catalog-panel {
+  :is(.discovery-page, .season-page, .rankings-page) .catalog-panel {
     transition: opacity .15s ease, translate .18s ease-out, overlay .18s allow-discrete, display .18s allow-discrete;
   }
 }
