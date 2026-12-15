@@ -1,6 +1,6 @@
 import './RankingOverview.css'
 import WorkspaceDisclosure from './WorkspaceDisclosure.jsx'
-import { useState } from 'react'
+import RankingChart from './RankingChart.jsx'
 import { Link } from 'react-router-dom'
 import { DiscoveryPoster } from '../pages/Discover.jsx'
 import { DiscoveryJournalAction } from './DiscoveryJournal.jsx'
@@ -74,24 +74,14 @@ function Representatives({ data, origin, onDrill }) {
 }
 
 export default function RankingOverview({data,origin,onDrill,chart,onChart,onReset}) {
-  const s=data.statistics,[allTopics,setAllTopics]=useState(false)
-  const tabs={score:'评分',topic:'题材',year:'年份',votes:'人数'}
-  const scores=s.scores.filter(r=>/^\d+-\d+$/.test(r.key)),maximum=Math.max(1,...scores.map(r=>r.count))
-  const topics=allTopics?s.topics:s.topics.slice(0,8)
-  const years=s.years.slice(-12).reverse()
-  const bars=(rows,label,select)=>{const max=Math.max(1,...rows.map(r=>r.count));return <div className="workspace-data-bars">{rows.map((row,i)=>select?<button key={i} type="button" disabled={!row.count} onClick={()=>select(row)} aria-label={`${label(row)}：${row.count} 部，查看作品`}><span>{label(row)}</span><i aria-hidden="true" style={{'--bar':`${100*row.count/max}%`}}/><b>{row.count.toLocaleString()}</b></button>:<div key={i}><span>{label(row)}</span><i aria-hidden="true" style={{'--bar':`${100*row.count/max}%`}}/><b>{row.count.toLocaleString()}</b></div>)}</div>}
+  const s=data.statistics
   return <section className="workspace-overview" aria-label="完整样本概览">
     <Summary statistics={s} eligible={data.options.sample==='eligible'}/>
     {!s.sample_count ? <div className="workspace-overview-empty">
       <p>当前条件下没有匹配作品，试试放宽题材或年份。</p>
       <button type="button" onClick={onReset}>恢复默认条件</button>
-    </div> : <div className="workspace-overview-grid"><section className="workspace-chart" aria-label="样本分布">
-      <div className="workspace-chart-tabs" aria-label="分布维度">{Object.entries(tabs).map(([value,label])=><button type="button" key={value} aria-pressed={chart===value} onClick={()=>onChart(value)}>{label}</button>)}</div>
-      {chart==='score'&&<><div className="workspace-score-chart" aria-label="来源评分分布">{scores.map(row=><button type="button" key={row.key} disabled={!row.count} aria-label={`${row.key} 分：${row.count} 部，查看作品`} onClick={()=>onDrill({score_band:row.key})}><i style={{height:`${100*row.count/maximum}%`}} aria-hidden="true"/><span>{row.key}</span><small>{row.count.toLocaleString()} 部</small></button>)}</div><div className="workspace-score-other">{s.scores.filter(r=>!/^\d+-\d+$/.test(r.key)).map(row=><button type="button" key={row.key} disabled={!row.count} onClick={()=>onDrill({score_band:row.key})}>{SCORE_LABELS[row.key]} {row.count.toLocaleString()}</button>)}</div><p className="workspace-chart-note">分数含左端、不含右端，最后一档包含 10 分。点击分布查看对应作品。</p></>}
-      {chart==='topic'&&<>{bars(topics,r=>r.tag,r=>onDrill({tag:r.tag}))}<p className="workspace-chart-note">一部作品可有多个题材；分母为 {s.topic_denominator.toLocaleString()} 部。</p>{s.topics.length>8&&<button className="workspace-text-button" type="button" onClick={()=>setAllTopics(v=>!v)}>{allTopics?'收起题材':'查看全部题材'} {s.topics.length}</button>}</>}
-      {chart==='year'&&<><label className="workspace-year-picker">选择首播年份<select aria-label="分布年份" value="" onChange={e=>{if(e.target.value)onDrill({year:e.target.value,quarter:''})}}><option value="">全部 {s.years.length} 个年份</option>{[...s.years].reverse().map(r=><option key={r.year} value={r.year}>{r.year} · {r.count} 部</option>)}</select></label>{bars(years,r=>String(r.year),r=>onDrill({year:r.year,quarter:''}))}<p className="workspace-chart-note">图中展示最近 12 个有记录的年份；下拉可选所有年份。年份待补 {s.year_unknown} 部。</p></>}
-      {chart==='votes'&&<>{bars(s.rating_counts,r=>r.key==='unknown'?'人数待补':`${r.key} 人`)}<p className="workspace-chart-note">完整样本中的评分人数规模，不代表作品质量。</p></>}
-    </section>
+    </div> : <div className="workspace-overview-grid">
+      <RankingChart statistics={s} {...{chart,onChart,onDrill}}/>
       <Representatives {...{data,origin,onDrill}}/>
     </div>}
   </section>

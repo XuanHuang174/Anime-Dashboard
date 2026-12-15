@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f5-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f6-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -143,11 +143,19 @@ await context.route('**/*', async route => {
       results:representatives, representative_count:representatives.length,
       representative_policy:{minimum_votes:100,order:'merit',released_only:true,limit:4},
       statistics:{sample_count:n,rated_count:rated,topic_denominator:n,topics_overlap:true,
-        years:[{year:2025,count:n}],decades:[{from:2020,count:n}],topics:[{tag:'日常',count:n}],
+        years:[{year:2025,count:n}],decades:[{from:2020,count:n}],
+        topics:['日常','奇幻','治愈','校园','喜剧','恋爱','冒险','科幻','音乐'].map((tag,i)=>({tag,count:Math.max(0,n-i)})),
         year_unknown:0,topics_unknown:0,region_unknown:0,collection_unknown:0,rating_unverified:missing/3,
         scores:[...Array.from({length:10},(_,i)=>({key:i+'-'+(i+1),count:i===8?rated:0})),
           ...['unrated','missing','unverified'].map(key=>({key,count:missing/3}))],
         rating_counts:[{key:'100-499',count:n}]}})
+  }
+  else if (path === 'rankings/explore/') {
+    data=rankingFixture(url)
+    const count=data.options.tag==='音乐'?2:data.options.score_band==='8-9'?7:10
+    const results=Array.from({length:count},(_,i)=>({...data.results[i%4],rank:null,
+      bangumi_id:101+i,href:'/discover/'+(101+i)}))
+    Object.assign(data,{kind:'explore',results,count,matching_count:count,eligible_count:Math.min(4,count)})
   }
   else if (path === 'rankings/mine/') {
     data = rankingFixture(url)
@@ -593,10 +601,13 @@ try {
     const style = getComputedStyle(el)
     return style.opacity === '1' && style.backgroundColor === 'rgb(17, 17, 17)' && style.color === 'rgb(255, 255, 255)'
   })
-  const measureHeading = () => heading.evaluate(node => [...node.querySelectorAll('h1,.workspace-title a,.season-tabs > *')].map(el => {
-    const {x,y,width,height} = el.getBoundingClientRect()
-    return [x,y,width,height]
-  }))
+  const measureHeading = () => heading.evaluate(async node => {
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    return [...node.querySelectorAll('h1,.workspace-title a,.season-tabs > *')].map(el => {
+      const {x,y,width,height} = el.getBoundingClientRect()
+      return [x,y,width,height]
+    })
+  })
   await page.locator('.season-card').first().waitFor()
   for (const width of [1440, 768, 621, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 920 })
@@ -612,8 +623,11 @@ try {
       && await heading.locator('.workspace-title a').getAttribute('href') === '/discover?scope=all')
     await heading.getByText('本季选片').click()
     await page.locator('.season-card').first().waitFor()
-    check('e1-return-' + width, JSON.stringify(before) === JSON.stringify(await measureHeading())
-      && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const returned=await measureHeading()
+    const docWidth=await page.evaluate(() => document.documentElement.scrollWidth)
+    if(process.env.HOME_QA_TRACE && (JSON.stringify(before)!==JSON.stringify(returned)||docWidth>width))
+      console.log('f6-layout-diagnostic', {before,returned,docWidth,width})
+    check('e1-return-' + width, JSON.stringify(before) === JSON.stringify(returned) && docWidth<=width)
     check('e2-first-card-' + width, await page.locator('.season-card').first().evaluate(el => el.getBoundingClientRect().top < 560))
     if ([390,1440].includes(width)) await page.screenshot({path:fileURLToPath(new URL('season-'+width+'.png',output))})
   }
@@ -840,6 +854,47 @@ try {
   await page.getByText('恢复默认条件',{exact:true}).click()
   await page.locator('.ranking-mini-row').first().waitFor()
   check('f5-reset',!page.url().includes('year=') && page.url().includes('view=data'))
+  const chartBox=page.locator('.workspace-chart')
+  const dimension=name=>chartBox.locator('.workspace-chart-tabs').getByText(name,{exact:true}).click()
+  const chartRow=id=>chartBox.locator('[data-chart-key="'+id+'"]')
+  const fromChart=async (id,query,count)=>{
+    const row=chartRow(id)
+    await row.scrollIntoViewIfNeeded()
+    const before=await page.evaluate(()=>scrollY)
+    await row.press('Enter')
+    await rankReady()
+    check('f6-drill-'+id,await page.locator('.ranking-row').count()===count &&
+      Object.entries(query).every(([k,v])=>new URL(page.url()).searchParams.get(k)===v))
+    await page.locator('.chart-return').click()
+    await chartBox.locator('[data-chart-key="'+id+'"]:focus').waitFor()
+    check('f6-back-'+id,Math.abs(before-await page.evaluate(()=>scrollY))<4)
+  }
+  await page.setViewportSize({width:320,height:900})
+  check('f6-score',await chartRow('score-8-9').getByText('70.0%').isVisible() &&
+    await chartBox.locator('[data-other]').count()===3 && await chartRow('score-0-1').count()===0)
+  await fromChart('score-8-9',{score_band:'8-9'},7)
+  await dimension('题材')
+  await chartBox.locator('.distribution-toggle').click()
+  check('f6-overlap',await chartRow('topic-音乐').getByText('20.0%').isVisible())
+  await fromChart('topic-音乐',{tag:'音乐'},2)
+  await dimension('年份')
+  await fromChart('year-2025',{year:'2025'},10)
+  await dimension('人数')
+  check('f6-votes',await chartBox.locator('.workspace-data-bars button').count()===0 &&
+    await chartBox.locator('.distribution-open').count()===0 &&
+    await chartBox.locator('.workspace-data-bars').getByText('100%').isVisible())
+  for(const width of [320,390,851,1440]){
+    await page.setViewportSize({width,height:900})
+    for(const name of ['评分','题材','年份','人数']){
+      await dimension(name)
+      check('f6-fit-'+name+width,await chartBox.evaluate(el=>{
+        const rows=[...el.querySelectorAll('.distribution-row')]
+        const right=node=>node.getBoundingClientRect().right
+        return el.scrollWidth<=el.clientWidth && rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
+          Math.abs(right(row.querySelector('b'))-right(rows[0].querySelector('b')))<1)
+      }))
+    }
+  }
   await page.goto(origin+'/season?view=week&date=2026-12-31&span=week&type=TV')
   const dates = page.locator('.broadcast-week button')
   const scheduleReady = () => page.locator('.airing-result-heading').waitFor()
