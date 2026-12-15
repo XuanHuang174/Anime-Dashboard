@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-e6-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f1-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -626,7 +626,38 @@ try {
   await rankingsTab.hover()
   check('a2-rankings-selected', await navColor(rankingsTab) === 'rgb(17, 17, 17)'
     && (await controlStyle(rankingsTab)).boxShadow.includes('rgb(78, 205, 196)'))
-  await page.screenshot({ path: fileURLToPath(new URL('rankings-320.png', output)) })
+  const rankHead = page.locator('.rankings-heading')
+  const rankButtons = rankHead.locator('.rankings-tabs button')
+  const rankReady = () => page.locator('.rankings-page[data-ready=true] .ranking-row').first().waitFor()
+  await rankReady()
+  check('f1-directory', await rankHead.getByText('完整动画目录 ↗').getAttribute('href') === '/discover')
+  for (const width of [1440, 768, 741, 740, 620, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.mouse.move(0, 0)
+    check('f1-layout-'+width, await rankHead.evaluate(head => {
+      const [title, link, ...buttons] = [...head.querySelectorAll('h1,a,button')].map(el => el.getBoundingClientRect())
+      const mid = rect => rect.top + rect.height / 2
+      return title.height < 44 && Math.abs(mid(title)-mid(link)) < 1 && title.right < link.left
+        && buttons.length === 4 && buttons.every(b => b.top === buttons[0].top && b.height === 44 && b.right <= innerWidth)
+        && (innerWidth <= 740 ? buttons[0].top > link.bottom : Math.abs(mid(title)-mid(buttons[0])) < 1)
+    }))
+    await page.screenshot({ path: fileURLToPath(new URL('rankings-'+width+'.png', output)) })
+  }
+  const rankRequests = () => calls.filter(c => c.path === 'rankings/').length
+  const beforeRepeat = rankRequests()
+  await rankingsTab.click()
+  await rankButtons.nth(1).press('Enter')
+  await rankReady()
+  check('f1-keyboard', rankRequests() === beforeRepeat+1 && page.url().includes('view=score')
+    && await rankingsTab.evaluate(el => document.activeElement === el && scrollY === 0))
+  await rankButtons.nth(2).click()
+  await rankReady()
+  check('f1-follow', page.url().includes('min_votes=0') && await rankingsTab.innerText() === '关注榜')
+  await rankButtons.nth(3).click()
+  check('f1-data', page.url().includes('view=data') && await rankingsTab.innerText() === '数据探索')
+  await page.goBack()
+  await rankReady()
+  check('f1-back', await rankingsTab.innerText() === '关注榜')
   await page.goto(origin+'/season?view=week&date=2026-12-31&span=week&type=TV')
   const dates = page.locator('.broadcast-week button')
   const scheduleReady = () => page.locator('.airing-result-heading').waitFor()

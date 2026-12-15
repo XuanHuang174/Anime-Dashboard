@@ -75,6 +75,11 @@ function RankingsWorkspace({session,authenticated}) {
     if(query===location.search)retry(n=>n+1);else setParams(next)
   }
   const update=changes=>go(rankingNavigation(params,changes))
+  const switchView=key=>{
+    if(view===key&&!parseError)return
+    pending.current=null
+    setParams(rankingNavigation(params,{view:key}))
+  }
   const reload=()=>{const next=new URLSearchParams(params);next.delete('context');next.delete('page');go(next)}
   useEffect(()=>{
     if(!ready)return
@@ -118,8 +123,14 @@ function RankingsWorkspace({session,authenticated}) {
   const drill=changes=>update({...changes,data_mode:'works'})
   const selectChart=value=>{setChart(value);rememberDiscovery(location.key,{...discoveryPosition(location.key),chart:value})}
   return <main className="rankings-page" ref={root} data-query={location.search} data-ready={ready} onClickCapture={remember} onToggleCapture={e=>{const name=e.target.dataset.rankingSection;if(name){const saved=discoveryPosition(location.key)||{};rememberDiscovery(location.key,{...saved,expanded:[...(saved.expanded||[]).filter(n=>n!==name),...(e.target.open?[name]:[])]})}}} onPointerDownCapture={()=>{keyboard.current=false}} onKeyDownCapture={()=>{keyboard.current=true}}>
-    <header className="workspace-title"><h1>榜单与数据</h1><Link to="/discover">动画目录 ↗</Link></header>
-    <div className="rankings-tabs" aria-label="榜单视图">{Object.entries(RANKING_VIEWS).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>update({view:key})}>{label}</button>)}</div>
+    <header className="rankings-heading">
+      <div className="workspace-title"><h1>榜单与数据</h1><Link to="/discover">完整动画目录 ↗</Link></div>
+      <nav className="rankings-tabs" aria-label="榜单视图">
+        {Object.entries(RANKING_VIEWS).map(([key,label])=>(
+          <button type="button" key={key} aria-pressed={view===key} onClick={()=>switchView(key)}>{label}</button>
+        ))}
+      </nav>
+    </header>
     {selection&&<section className={`rankings-controls${filtersOpen?' is-expanded':''}`} aria-label="榜单筛选条件">
       <label>地区<select aria-label="地区" value={selection.region} onChange={e=>update({region:e.target.value})}>{(data?.filters.regions||[...new Set(['日本',selection.region,'any','unknown'])]).map(value=><option key={value} value={value}>{value==='any'?'不限地区':value==='unknown'?'地区待补':value}</option>)}</select></label>
       <label className="workspace-advanced-control">首播年份<input aria-label="首播年份" key={selection.year} type="number" placeholder="不限年份" min="1000" max="9999" defaultValue={selection.year} onBlur={e=>{if(e.target.value===''||e.target.validity.valid&&/^[1-9][0-9]{3}$/.test(e.target.value))update({year:e.target.value})}} onKeyDown={e=>{if(e.key==='Enter')e.target.blur()}}/></label>
