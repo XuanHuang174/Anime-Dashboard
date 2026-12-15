@@ -4,7 +4,7 @@ import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
 import { Link,useLocation,useSearchParams } from 'react-router-dom'
 import api from '../api/api.js'
-import RankingList from '../components/RankingList.jsx'
+import RankingList, { RankingPagination, RankingSkeleton } from '../components/RankingList.jsx'
 import DiscoveryJournalProvider from '../components/DiscoveryJournal.jsx'
 import RankingOverview from '../components/RankingOverview.jsx'
 import BackToTop from '../components/BackToTop.jsx'
@@ -47,6 +47,7 @@ function RankingsWorkspace({session,authenticated}) {
   },[location.search,attempt,session,authenticated,mine])
   useLayoutEffect(()=>{
     restoring.current=!pending.current&&!!discoveryPosition(location.key)
+    if(pending.current?.paging)target.current?.scrollIntoView({block:'start',behavior:'instant'})
     if(!pending.current&&!restoring.current)window.scrollTo({top:0,behavior:'instant'})
     const save=()=>{if(!restoring.current)rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY})}
     const cancel=()=>{pending.current=null;restoring.current=false}
@@ -66,9 +67,9 @@ function RankingsWorkspace({session,authenticated}) {
     })
     return()=>cancelAnimationFrame(frame)
   },[state.status,location.key,attempt])
-  const go=next=>{
+  const go=(next,paging=false)=>{
     const query=next.toString()?'?'+next.toString():''
-    pending.current={query,focus:keyboard.current}
+    pending.current={query,focus:keyboard.current,paging}
     if(query===location.search)retry(n=>n+1);else setParams(next)
   }
   const update=changes=>go(rankingNavigation(params,changes))
@@ -112,7 +113,7 @@ function RankingsWorkspace({session,authenticated}) {
     return()=>{dead=true;controller.abort();observer.disconnect();window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',visible);window.removeEventListener('recommendation-data-changed',changed);window.removeEventListener('storage',storage)}
   },[ready,location.search,attempt,session,mine])
   const reset=()=>go(new URLSearchParams(view==='merit'?{}:view==='data'?{view,data_mode:mode}:{view}))
-  const turn=page=>{const next=new URLSearchParams(params);next.set('page',String(page));next.set('context',data.context);go(next)}
+  const turn=page=>{const next=new URLSearchParams(params);next.set('page',String(page));next.set('context',data.context);go(next,true)}
   const origin={pathname:'/rankings',search:location.search,key:location.key,index:window.history.state?.idx}
   const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY,item:Number(work.dataset.workId)})}
   const error=state.error||parseError,status=error?.response?.status
@@ -132,18 +133,22 @@ function RankingsWorkspace({session,authenticated}) {
     {notice&&<p className="rankings-update-notice" role="status">{notice}</p>}
     <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
     <section className="rankings-results-panel" aria-label="榜单与样本作品">
-      {state.status==='loading'&&<PublicLoading variant={view==='data'&&mode==='overview'?'overview':'rows'} label="正在核对榜单来源" onRetry={reload}/>}
+      {state.status==='loading' && (view==='data' && mode==='overview'
+        ? <PublicLoading variant="overview" label="正在核对榜单来源" onRetry={reload}/>
+        : <PublicLoading variant="rankings" label="正在核对榜单来源" onRetry={reload}>
+            <RankingSkeleton featured={view!=='data' && !mine && parsed?.page===1} unranked={view==='data'}/>
+          </PublicLoading>)}
       {state.status==='login'&&<div className="rankings-message"><h3>登录后，按自己的手账筛选。</h3><p>登录会返回当前榜单条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览公共榜单</button></div>}
       {state.status==='error'&&<div className="rankings-message" role="alert"><h3>{status===401?'登录状态已失效，请重新登录。':failure}</h3>{status===401&&<Link to="/login" state={{from:location}}>重新登录 ↗</Link>}<p>重新读取会保留筛选条件；也可以恢复默认继续浏览。</p><button type="button" onClick={reload}>重新读取当前条件</button><button type="button" onClick={reset}>恢复默认</button></div>}
       {ready&&<>
-        <aside className="rankings-source workspace-source-line"><strong>{{merit:'综合评分与人数',score:'原始评分优先',follow:'累计收藏状态',data:'公共样本'}[view]} · 非实时</strong><WorkspaceDisclosure name="source" label="来源与规则">
+        <aside className="rankings-source workspace-source-line"><strong>{{merit:'评分与人数加权',score:'原始评分优先',follow:'累计收藏状态总量',data:'公共样本'}[view]} · 非实时</strong><WorkspaceDisclosure name="source" label="来源与规则">
         <p className="rankings-private-note workspace-note">{view==='data'?'统计始终使用公共样本；私人观看范围只筛选榜单。':'私人筛选仅采用已核对身份的手账记录；保留公共名次，不重排或从百名之外补位。'}</p>
-        <p>口碑榜以 100 人、7 分为先验平滑排序；评分榜按来源原始评分排序，同分按评分人数、再按作品 ID。关注榜按想看、看过、在看、搁置、抛弃的累计收藏状态总量排序，同量按作品 ID，并非实时热度。展示分数均为来源原始评分。</p><p>榜单只列首播日期范围已到的正式作品，日期已到不代表完结。Top 100 是当前筛选范围内名次，并非 Bangumi 官方排名；系列中的不同条目分别计算。数据探索默认概览完整样本；浏览作品默认口碑优先，保留低样本、无评分和资料缺失条目。可另选首播新旧或累计收藏量排序，日期不明放在日期排序末尾。</p>
+        <p>口碑榜以 100 人、7 分为先验平滑排序；评分榜按来源原始评分排序，同分按评分人数、再按作品 ID。关注榜按想看、看过、在看、搁置、抛弃的累计收藏状态总量排序，同量按作品 ID，并非实时热度。卡片上的星标分数均为 Bangumi 原始评分。</p><p>榜单只列首播日期范围已到的正式作品，日期已到不代表完结。Top 100 是当前筛选范围内名次，并非 Bangumi 官方排名；系列中的不同条目分别计算。数据探索默认概览完整样本；浏览作品默认口碑优先，保留低样本、无评分和资料缺失条目。可另选首播新旧或累计收藏量排序，日期不明放在日期排序末尾。</p>
         <p>归档 {data.source.archive_name} · 归档时间：{rankingTime(data.source.archive_at)}（北京时间）；计算：{rankingTime(data.source.computed_at)}；口径日期：{data.source.as_of}。</p><p>匹配 {data.matching_count.toLocaleString()} 部，{data.eligible_count.toLocaleString()} 部符合当前参考榜单条件。数据概览统计完整所选样本，代表作品另按至少 100 人有效评分筛选；完整浏览保留低样本、无评分及资料缺失条目。</p><p>全目录公开条目 {data.catalog_coverage.public_count.toLocaleString()} · 评分待补 {data.catalog_coverage.rating_missing||0} · 待核对 {data.catalog_coverage.rating_unverified||0}。</p><code>{data.source.snapshot}</code></WorkspaceDisclosure><button className="rankings-source-reload" type="button" onClick={reload}>核对最新来源 ↻</button></aside>
         {view==='data'&&<><div className="workspace-data-modes" aria-label="数据探索视图"><button type="button" aria-pressed={mode==='overview'} onClick={()=>update({data_mode:'overview'})}>数据概览</button><button type="button" aria-pressed={mode==='works'} onClick={()=>drill({})}>浏览作品</button></div><div className="workspace-active-conditions">{selection.year&&<span>{selection.year} 年{selection.quarter?` · ${selection.quarter}月起`:''}</span>}{selection.tag&&<span>{selection.tag}</span>}{selection.score_band&&<span>{SCORE_LABELS[selection.score_band]||`${selection.score_band} 分`}</span>}{(selection.year||selection.tag||selection.score_band)&&<button type="button" onClick={()=>update({year:'',quarter:'',tag:'',score_band:''})}>清除图表条件 ×</button>}</div></>}
         {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart}/></DiscoveryJournalProvider>:<>
         {data.results.length?<DiscoveryJournalProvider items={data.results}><RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3><p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
-        <nav className="ranking-pagination" aria-label="榜单分页"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></nav>
+        <RankingPagination page={data.page} pages={data.pages} turn={turn}/>
         </>}
       </>}
     </section><BackToTop theme="memphis"/>

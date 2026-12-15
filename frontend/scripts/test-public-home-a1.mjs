@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f3-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f4-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -45,7 +45,7 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
-let rankingMode = 'ready'
+let rankingMode = 'ready', rankingDelay
 function rankingFixture(url) {
   const options = Object.fromEntries(url.searchParams)
   options.min_votes = Number(options.min_votes)
@@ -119,7 +119,19 @@ await context.route('**/*', async route => {
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'rankings/') data = rankingFixture(url)
+  if (path === 'rankings/') {
+    if (rankingDelay) await rankingDelay
+    data = rankingFixture(url)
+    if (rankingMode === 'paged') {
+      const pageNumber = Number(url.searchParams.get('page') || 1)
+      const results = Array.from({length:20},(_,i)=>{
+        const rank=(pageNumber-1)*20+i+1
+        return {...data.results[i%4],rank,bangumi_id:100+rank,href:'/discover/'+(100+rank)}
+      })
+      Object.assign(data,{page:pageNumber,pages:5,results,count:100,eligible_count:100,matching_count:100})
+      data.catalog_coverage.public_count=100
+    }
+  }
   else if (path === 'rankings/mine/') {
     data = rankingFixture(url)
     Object.assign(data, { journal_scope:'hide_completed', journal_version:'owner-rankings.d3.v1',
@@ -717,6 +729,52 @@ try {
   check('f2-inline', await rankPanel.evaluate(el=>el.open&&!el.matches(':modal')))
   await page.keyboard.press('Escape')
   await rankPanel.waitFor({state:'detached'})
+  check('f4-single-page',await page.locator('.ranking-pagination').count()===0)
+  rankingMode='paged'
+  let resumeRank
+  rankingDelay=new Promise(resolve=>{resumeRank=resolve})
+  await page.goto(origin+'/rankings?tag=日常')
+  const skeleton=page.locator('.rank-skeleton')
+  await skeleton.waitFor()
+  check('f4-loading', await skeleton.locator('.rank-feature').count()===3 &&
+    await skeleton.locator('a,button').count()===0 && await skeleton.getAttribute('aria-hidden')==='true')
+  const rankTops=async locator=>{
+    const positions=[]
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:900})
+      positions.push((await locator.boundingBox()).y)
+    }
+    return positions
+  }
+  const loadingTops=await rankTops(skeleton)
+  resumeRank()
+  await rankReady()
+  const readyTops=await rankTops(page.locator('.ranking-list'))
+  if(process.env.HOME_QA_TRACE)console.log({loadingTops,readyTops})
+  check('f4-position', readyTops.every((top,i)=>Math.abs(top-loadingTops[i])<3))
+  const pager=page.locator('.ranking-pagination')
+  check('f4-merit', await page.locator('[data-board=merit] .rank-rating').first().evaluate(el=>el.innerText.includes('9.1') && el.innerText.includes('1,200')))
+  await page.setViewportSize({width:320,height:840})
+  check('f4-pages-fit',await pager.evaluate(el=>el.scrollWidth<=el.clientWidth && el.children[0].offsetTop===el.lastElementChild.offsetTop))
+  rankingDelay=new Promise(resolve=>{resumeRank=resolve})
+  await pager.getByRole('button',{name:'第 3 页'}).press('Enter')
+  await skeleton.waitFor()
+  check('f4-loading-anchor', (await skeleton.boundingBox()).y < 320)
+  check('f4-paging', await skeleton.locator('.rank-feature').count()===0 && await page.locator('.ranking-row').count()===0)
+  resumeRank()
+  await rankReady()
+  await page.locator('.rankings-results-heading:focus').waitFor()
+  const rankParams=new URL(page.url()).searchParams
+  check('f4-page3',await page.locator('.ranking-ordinal').first().innerText()==='41' &&
+    await pager.locator('[aria-current=page]').innerText()==='3' && rankParams.get('context')==='fixture' && rankParams.get('tag')==='日常')
+  await rankButtons.nth(1).click()
+  await rankReady()
+  check('f4-score',await page.locator('[data-board=score] .rank-rating').first().evaluate(el=>el.innerText.includes('9.5')))
+  await rankButtons.nth(2).click()
+  await rankReady()
+  check('f4-follow',await page.locator('[data-board=follow]').first().evaluate(el=>el.firstElementChild.innerText.includes('12,345') && el.lastElementChild.innerText.includes('9.1')))
+  rankingMode='ready'
+  rankingDelay=null
   await page.goto(origin+'/season?view=week&date=2026-12-31&span=week&type=TV')
   const dates = page.locator('.broadcast-week button')
   const scheduleReady = () => page.locator('.airing-result-heading').waitFor()

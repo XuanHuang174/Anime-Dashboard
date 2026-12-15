@@ -191,10 +191,10 @@
 .public-site-layout :is(.season-results-heading,.rankings-results-heading){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
 .public-site-layout :is(.season-results-heading,.rankings-results-heading)>span{text-align:center;font-variant-numeric:tabular-nums}
 .public-site-layout :is(.season-results-heading,.rankings-results-heading)>button{justify-self:end}
-.public-site-layout :is(.season-pagination,.ranking-pagination){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
-.public-site-layout :is(.season-pagination,.ranking-pagination)>button:first-child{justify-self:end}
-.public-site-layout :is(.season-pagination,.ranking-pagination)>button:last-child{justify-self:start}
-.public-site-layout :is(.season-pagination,.ranking-pagination)>span{text-align:center;font-variant-numeric:tabular-nums}
+.public-site-layout .season-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px}
+.public-site-layout .season-pagination>button:first-child{justify-self:end}
+.public-site-layout .season-pagination>button:last-child{justify-self:start}
+.public-site-layout .season-pagination>span{text-align:center;font-variant-numeric:tabular-nums}
 .public-site-layout :is(.discovery-page,.season-page,.rankings-page){padding-top:20px}
 .public-site-layout .workspace-title{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0;min-width:0}
 .public-site-layout .workspace-title h1{font-size:30px;line-height:1.3;font-weight:900;margin:0;border-left:6px solid var(--explore-coral, #f2676d);padding-left:12px}
@@ -472,7 +472,7 @@
  .public-site-layout .public-site-footer{padding-inline:16px}
  .public-site-layout :is(.season-results-heading,.rankings-results-heading){grid-template-columns:minmax(0,1fr) auto;gap:9px}
  .public-site-layout :is(.season-results-heading,.rankings-results-heading)>span{grid-column:1/-1;grid-row:2}
- .public-site-layout :is(.season-pagination,.ranking-pagination){gap:10px}
+ .public-site-layout .season-pagination{gap:10px}
  .public-site-layout .workspace-title h1{font-size:25px}.public-site-layout .workspace-title>a{font-size:12px}
  .public-site-layout .discovery-grid,.public-site-layout .discovery-skeletons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
  .public-site-layout .rankings-controls>label{max-width:none;flex:1 1 110px}.public-site-layout .rankings-controls{gap:10px;padding:12px}
