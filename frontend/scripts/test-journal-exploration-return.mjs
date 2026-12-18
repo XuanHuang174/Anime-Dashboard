@@ -88,7 +88,14 @@ try {
     await layer.getByRole('button', { name: /查看本作详情/ }).click()
     const detail = page.locator('.rec-dialog--detail').last(); await detail.locator('.rec-detail-footer').waitFor()
     check(`series-top-hidden-under-nested-detail-${width}`, await top.getAttribute('aria-hidden') === 'true')
-    check(`detail-footer-right-aligned-${width}`, await detail.locator('.series-detail-actions').evaluate(el => getComputedStyle(el).justifyContent === 'flex-end'))
+    check(`detail-footer-right-aligned-${width}`, await detail.locator('.rec-detail-footer .rec-detail-actions').evaluate(el => {
+      const bar = el.getBoundingClientRect()
+      const discovery = el.querySelector('.rec-detail-discovery-actions').getBoundingClientRect()
+      const journal = el.querySelector('.rec-detail-journal-actions')
+      const last = [...journal.querySelectorAll('button')].filter(button => button.offsetWidth).at(-1)
+      return Math.abs(discovery.left - bar.left) < 2 && Math.abs(journal.getBoundingClientRect().right - bar.right) < 2
+        && Math.abs(last.getBoundingClientRect().right - bar.right) < 2 && bar.right <= innerWidth
+    }))
     await page.keyboard.press('Escape')
   }
   await page.screenshot({ path: fileURLToPath(new URL('series-return.png', output)) })

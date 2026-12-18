@@ -36,6 +36,7 @@
 | 备份、海报与公开资料 | [资料往返和公开来源](journal-portability-and-public-sources.md) |
 | 首页与主理人展示 | [首页编排、草稿预览与发布](homepage-round2-a3.md)、[公开展示权限修复](showcase-visibility-publication-fix.md) |
 | 收录与使用反馈 | [手账状态收录、本人反馈与后台回复](workspace-round2-e3.md) |
+| 发现动画与私人手账 | [3.0 Plus-H 前端回归与验收范围](plus-h-regression.md) |
 
 ## 观看历程与计划
 

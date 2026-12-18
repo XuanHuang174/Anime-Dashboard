@@ -38,9 +38,9 @@ export default function CatalogFilters({ values, defaults, options, onApply, onC
       <div className="discovery-filters">
         <div className="workspace-topic-field">
           <label htmlFor="discovery-topic">全部题材</label>
-          {open && <SearchableSelect id="discovery-topic" label="全部题材" value={draft.tag}
+          <SearchableSelect id="discovery-topic" label="全部题材" value={draft.tag}
             onChange={tag => setDraft({ ...draft, tag })} options={options.tags}
-            allOption={{ value: '', label: '不限题材' }} searchPlaceholder="搜索题材" contained />}
+            allOption={{ value: '', label: '不限题材' }} searchPlaceholder="搜索题材" contained />
         </div>
         <label>放送年份<input type="text" inputMode="numeric" pattern="[1-9][0-9]{3}" title="请输入四位年份"
           placeholder="例如 2026" {...field('year')} /></label>

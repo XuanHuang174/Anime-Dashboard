@@ -69,9 +69,24 @@ try {
   await page.goto(origin + '/discover')
   const toggle = page.locator('.discovery-filter-toggle')
   assert.equal(await toggle.evaluate(el => getComputedStyle(el).fontWeight), '800')
+  // The catalog panel must not depend on the host providing window.open.
+  await page.evaluate(() => { window.open = undefined })
+  for (const width of [320, 700, 701, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await toggle.click()
+    const panel = page.locator('#discovery-filters')
+    assert.equal(await panel.evaluate(el => el.matches(':modal')), width <= 700)
+    await panel.locator('#discovery-topic').click()
+    await panel.getByPlaceholder('搜索题材').fill('测试')
+    await page.keyboard.press('Escape')
+    assert.ok(await panel.isVisible())
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    assert.ok(await toggle.evaluate(el => el === document.activeElement))
+  }
   assert.deepEqual(writes, [])
   assert.deepEqual(errors, [])
-  console.log('Feedback layout, draft, empty/results, preview and filter weight passed')
+  console.log('Feedback layout, draft, empty/results, preview and catalog keyboard navigation passed')
 } finally {
   await browser.close()
 }
