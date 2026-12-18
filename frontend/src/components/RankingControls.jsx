@@ -63,8 +63,8 @@ function FilterPanel({ options, regions, tags, close, update, isData }) {
       <footer>
         <button type="button" onClick={()=>set({tag:'',type:'',region:'日本',year:'',quarter:'',
           min_votes:!isData && draft.board==='follow'?0:100,...(isData && {board:'merit',sample:'all',release:'released'})})}>重置条件</button>
-        <button type="button" onClick={close}>取消</button>
         <button type="submit">应用筛选</button>
+        <button type="button" onClick={close}>取消</button>
       </footer>
     </form>
   </dialog>

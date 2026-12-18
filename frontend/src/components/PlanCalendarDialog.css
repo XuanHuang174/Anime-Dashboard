@@ -47,3 +47,11 @@
 .plan-calendar-dialog .airing-calendar-picker input { width:18px; height:18px; min-height:18px; margin:3px 0 0; padding:0; flex:0 0 18px; }
 .airing-calendar-picker label>span { min-width:0; }
 .airing-calendar-dialog select,.airing-calendar-dialog input[type=text] { max-width:100%; }
+
+.airing-calendar-dialog .calendar-consent + .airing-save-scope { background:#ffe66d; margin-bottom:20px }
+.airing-calendar-dialog .plan-actions.airing-manage { gap:10px; margin-bottom:12px }
+.airing-calendar-dialog .airing-manage button:nth-child(3) { background:#fff0d9 }
+.airing-calendar-dialog .airing-manage button:last-child { color:#a32431; border-color:#b63140 }
+@media(max-width:560px) {
+  .airing-calendar-dialog .plan-actions.airing-manage { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)) }
+}

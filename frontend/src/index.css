@@ -381,13 +381,6 @@ select {
   transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
-.dashboard-add-anime-cta:hover {
-  filter: none;
-  background: #70ddd3;
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 var(--memphis-ink) !important;
-}
-
 .dashboard-preview-actions {
   border: 4px solid var(--memphis-ink);
   background: rgba(255, 245, 238, 0.16);

@@ -1,33 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import SearchableSelect from './SearchableSelect.jsx'
 import { activeFilters, quarters, regions, releases } from '../utils/catalogFilters.js'
+import useCatalogPanel from './useCatalogPanel.js'
 import './CatalogFilters.css'
 
-export default function CatalogFilters({ open, values, defaults, options, onApply, onCancel }) {
-  const panel = useRef(null)
+export default function CatalogFilters({ values, defaults, options, onApply, onCancel }) {
+  const panel = useCatalogPanel()
   const [draft, setDraft] = useState(values)
   const upcoming = draft.release === 'upcoming'
   const effective = upcoming ? { ...draft, min_votes: '0' } : draft
   const count = activeFilters(effective, defaults).length
-
-  useLayoutEffect(() => {
-    const node = panel.current
-    if (!open) return
-    setDraft(values)
-    const media = window.matchMedia('(max-width: 700px)')
-    function present() {
-      if (node.open) node.close()
-      if (media.matches) node.showModal()
-      else node.show()
-    }
-    present()
-    media.addEventListener('change', present)
-    return () => {
-      media.removeEventListener('change', present)
-      node.close()
-    }
-    // Snapshot committed filters only on opening. Parent closes on navigation.
-  }, [open])
 
   const field = key => ({
     value: draft[key],
@@ -85,8 +67,8 @@ export default function CatalogFilters({ open, values, defaults, options, onAppl
       </div>
       <footer>
         <button type="button" onClick={() => setDraft(defaults)}>重置条件</button>
-        <button type="button" onClick={onCancel}>取消</button>
         <button type="submit">应用筛选{count > 0 && ' · ' + count + ' 项'}</button>
+        <button type="button" onClick={onCancel}>取消</button>
       </footer>
     </form>
   </dialog>

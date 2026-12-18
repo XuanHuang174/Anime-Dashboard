@@ -142,3 +142,13 @@
     transition: opacity .15s ease, translate .18s ease-out, overlay .18s allow-discrete, display .18s allow-discrete;
   }
 }
+
+/* The expanded toggle is the desktop heading; the modal keeps its own close control. */
+@media(min-width:701px) {
+  .catalog-panel>form>header { display:none }
+  .catalog-panel>form { padding-top:16px }
+}
+@media(max-width:370px) {
+  .catalog-panel footer { flex-wrap:wrap; justify-content:flex-end }
+  .catalog-panel footer button:first-child { flex-basis:100%; text-align:left }
+}

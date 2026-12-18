@@ -78,7 +78,7 @@ export default function MemphisDropdown({ label, children, open, onOpenChange, c
       aria-expanded={open} aria-controls={id} aria-haspopup="true"
       onClick={() => onOpenChange(!open)} onKeyDown={(event) => {
         if (event.key === 'ArrowDown') { event.preventDefault(); onOpenChange(true); focusFirst() }
-      }}>{label}<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
+      }}><span className="journal-dropdown-label">{label}</span><span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
     {inline ? panel : createPortal(panel, document.body)}
   </>
 }

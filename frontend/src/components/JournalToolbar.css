@@ -57,7 +57,7 @@
   letter-spacing: normal;
   transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
-.journal-toolbar .journal-mode-toggle:hover { filter: none; background: #ffd166; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--memphis-ink, #111) !important; }
+.journal-toolbar .journal-preview-edit-button:hover { filter: none; background: #ffd166; transform: translate(-1px, -1px); }
 .journal-toolbar .journal-mode-toggle:active { transform: translate(3px, 3px) !important; box-shadow: 1px 1px 0 var(--memphis-ink, #111) !important; }
 .journal-mode-toggle:focus-visible { outline: 3px solid #673ab7; outline-offset: 4px; }
 
@@ -128,4 +128,50 @@
 @media(max-width:767px){.journal-primary-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.journal-primary-actions .dashboard-add-anime-cta{white-space:normal}.journal-import-cta .journal-import-badge{display:none}}
 
 .journal-mode-toggle{transition:transform 140ms ease,box-shadow 140ms ease,background-color 140ms ease}
-.journal-primary-actions .journal-add-cta:hover{background:#ffe66d}
+
+.journal-toolbar__items--preview .journal-dropdown-trigger {
+  position:relative; justify-content:center; padding-inline:22px
+}
+.journal-toolbar__items--preview .journal-dropdown-trigger>span[aria-hidden] {
+  position:absolute; right:9px
+}
+.journal-primary-actions .dashboard-add-anime-cta {
+  container-type:inline-size; display:grid; grid-template-columns:min(48px,25%) minmax(0,1fr) min(48px,25%);
+  gap:6px; justify-items:center; white-space:normal
+}
+.journal-primary-actions .dashboard-add-anime-cta>span:nth-child(2) {
+  grid-column:2; text-align:center; text-wrap:balance
+}
+.journal-primary-actions .dashboard-add-anime-cta>span:first-child { justify-self:start }
+.journal-primary-actions .dashboard-add-anime-cta>span:last-child { justify-self:end }
+@container (max-width:265px) {
+  .journal-primary-actions .dashboard-add-anime-cta>span:nth-child(2) { grid-column:1/-1; grid-row:1; padding-inline:34px }
+  .journal-primary-actions .dashboard-add-anime-cta>span:first-child { grid-column:1; grid-row:1 }
+  .journal-primary-actions .dashboard-add-anime-cta>span:last-child { display:none }
+}
+@container (max-width:190px) {
+  .journal-primary-actions .journal-import-cta>span:first-child { display:none }
+  .journal-primary-actions .journal-import-cta>span:nth-child(2) { padding:0; overflow-wrap:anywhere }
+}
+@container (max-width:146px) {
+  .journal-primary-actions .dashboard-add-anime-cta>span:first-child { display:none }
+  .journal-primary-actions .dashboard-add-anime-cta>span:nth-child(2) { padding:0; overflow-wrap:anywhere }
+}
+@media(hover:hover) {
+  .journal-primary-actions .dashboard-add-anime-cta:hover,
+  .journal-toolbar .journal-mode-toggle:not(.journal-preview-edit-button):hover { filter:none }
+  .journal-primary-actions .journal-import-cta:hover { background:#ffda52 }
+  .journal-primary-actions .journal-add-cta:hover { background:#63dad0 }
+  .journal-toolbar .journal-mode-toggle:not(.journal-preview-edit-button):hover { background:#fff5ee }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .journal-primary-actions .dashboard-add-anime-cta:hover,
+  .journal-toolbar .journal-mode-toggle:not(.journal-preview-edit-button):hover { transform:translate(-2px,-2px) }
+  .journal-primary-actions i { transition:transform 160ms ease }
+  .journal-import-cta:hover i { transform:translateY(2px) }
+  .journal-add-cta:hover i { transform:rotate(12deg) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .journal-primary-actions .dashboard-add-anime-cta,
+  .journal-toolbar .journal-mode-toggle:not(.journal-preview-edit-button) { transition:none; transform:none!important }
+}

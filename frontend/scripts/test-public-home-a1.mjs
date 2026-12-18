@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-h12-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-h34-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -446,7 +446,7 @@ try {
   await searchButton.hover()
   check('a2-search-hover', await navColor(searchButton) === 'rgb(78, 205, 196)')
   await page.locator('#discovery-query').focus()
-  check('a2-focus-ring', await page.locator('.discovery-search').evaluate(el => getComputedStyle(el).outlineStyle === 'solid'))
+  check('a2-focus-ring', await page.locator('.discovery-search').evaluate(el => getComputedStyle(el).outlineStyle === 'solid' && parseFloat(getComputedStyle(el).outlineOffset)<0))
   await page.keyboard.press('Tab')
   check('a2-keyboard-search', await searchButton.evaluate(el => el.matches(':focus-visible')))
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -547,6 +547,10 @@ try {
   await page.waitForURL(url => url.searchParams.get('tag') === '日常')
   check('b1-quick-filter-keeps-pending-search', new URL(page.url()).searchParams.get('q') === '列车')
   await page.locator('.discovery-back-filters').click()
+  const ordered=panel=>panel.locator('footer').evaluate(el=>{
+    const [reset,apply,cancel]=el.querySelectorAll('button')
+    return reset.type==='button'&&apply.type==='submit'&&cancel.textContent==='取消'&&cancel.getBoundingClientRect().left>apply.getBoundingClientRect().left
+  })
   const filterPanel = page.locator('#discovery-filters')
   const toggleFilters = page.locator('.discovery-filter-toggle')
   const countQueries = () => calls.filter(c => c.path === 'discovery/').length
@@ -564,6 +568,7 @@ try {
   for (const [width, height] of [[320, 568], [390, 844], [700, 480], [701, 900], [1440, 900]]) {
     await page.setViewportSize({ width, height })
     await page.waitForFunction(phone => document.querySelector('#discovery-filters').matches(':modal') === phone, width <= 700)
+    check('h3-directory-order-'+width,await ordered(filterPanel))
     check('b2-panel-' + width, await filterPanel.evaluate(n => {
       const box = n.getBoundingClientRect(), submit = n.querySelector('button[type=submit]').getBoundingClientRect()
       return box.left >= 0 && box.right <= innerWidth && n.scrollWidth <= n.clientWidth
@@ -836,6 +841,7 @@ try {
   check('e2-landscape', await sheet.evaluate(el => el.matches(':modal') && el.getBoundingClientRect().bottom <= innerHeight + 1))
   await page.setViewportSize({width:701,height:800})
   await page.waitForFunction(() => document.querySelector('#season-panel')?.matches('[open]:not(:modal)'))
+  check('h3-season-order',await ordered(sheet))
   check('e2-inline', (await sheet.locator('#season-topic').innerText()).includes('音乐'))
   await page.setViewportSize({width:320,height:920})
   await page.waitForFunction(() => document.querySelector('#season-panel')?.matches(':modal'))
@@ -956,6 +962,7 @@ try {
   check('f2-tag', new URL(page.url()).searchParams.get('tag') === '日常')
   const beforeDraft = rankRequests()
   await rankMore.click()
+  check('h3-rank-order',await ordered(rankPanel))
   check('f2-mobile', await rankPanel.evaluate(el=>el.matches(':modal')))
   await rankPanel.locator('select[aria-label="作品类型"]').selectOption('TV')
   await rankPanel.getByText('取消',{exact:true}).click()
@@ -1276,7 +1283,7 @@ try {
   await page.reload()
   await page.locator('.memphis-anime-list').waitFor()
   check('showcase-deep-link-refresh-works', new URL(page.url()).pathname === '/showcase')
-  await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '首页', exact: true }).click()
+  await page.getByRole('link',{name:'番剧汇总首页',exact:true}).click()
   await page.goBack()
   await page.waitForURL(origin + '/showcase')
   await page.locator('.memphis-anime-list').getByText('A1 合成公开作品', { exact: false }).first().waitFor()
@@ -1643,17 +1650,17 @@ try {
   await page.locator('.memphis-anime-list').waitFor()
   await page.getByRole('link', { name: '精选专栏', exact: true }).last().click()
   await page.waitForURL(origin + '/featured')
-  check('featured-keeps-original-navigation', await navigation.getByRole('link').count() === 4
-    && await page.locator('.public-home-nav').count() === 0)
+  check('featured-uses-shared-navigation', await navigation.getByRole('link').count() === 5
+    && await page.locator('.public-home-nav').count() === 1)
   await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '手账广场', exact: true }).click()
   await page.waitForURL(origin + '/universe')
-  check('universe-keeps-original-navigation', await navigation.getByRole('link').count() === 4
-    && await page.locator('.public-home-nav').count() === 0)
+  check('universe-uses-shared-navigation', await navigation.getByRole('link').count() === 5
+    && await page.locator('.public-home-nav').count() === 1)
   await page.locator('.universe-pop-art img').evaluate(image => image.decode())
   check('universe-uses-distinct-new-r2-artwork', await page.locator('.universe-pop-art img').evaluate(image => image.currentSrc.includes('/site-artwork/iroha-kaguya/') && image.complete && image.naturalWidth > 0))
   await page.screenshot({ path: fileURLToPath(new URL('universe-new-artwork.png', output)), fullPage: true })
   check('public-pages-share-one-session-probe', profileReads() === before)
-  await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '首页', exact: true }).click()
+  await page.getByRole('link',{name:'番剧汇总首页',exact:true}).click()
   check('return-home-has-no-hidden-content-gate', await page.locator('#home-title').evaluate(element => getComputedStyle(element.closest('.public-home-hero')).opacity === '1'))
 
   await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '我的手账', exact: true }).click()
@@ -1684,7 +1691,7 @@ try {
   check('gsap-entrance-clears-temporary-styles', await page.locator('[data-home-motion]').evaluateAll(elements => elements.length > 10 && elements.every(element => !element.style.opacity && !element.style.transform)))
   await page.getByRole('link', { name: '翻看站长的手账', exact: true }).click()
   await page.waitForURL(origin + '/showcase')
-  await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '首页', exact: true }).click()
+  await page.getByRole('link',{name:'番剧汇总首页',exact:true}).click()
   check('route-return-does-not-replay-hero-entrance', await page.locator('.public-home-art-scene').evaluate(element => !element.style.transform && !element.style.opacity))
   await page.waitForTimeout(250)
   check('short-return-clears-ticket-inline-styles', await page.locator('.public-home-personal').evaluate(element => !element.style.opacity && !element.style.transform))
@@ -1769,8 +1776,8 @@ try {
     await reading.locator('a[href="' + path + '"]').click()
     await page.waitForURL(origin + path)
     await navigation.waitFor()
-    check('e-home-opens-original' + path, await navigation.getByRole('link').count() === 4
-      && await page.locator('.public-home-nav').count() === 0)
+    check('e-home-opens-original' + path, await navigation.getByRole('link').count() === 5
+      && await page.locator('.public-home-nav').count() === 1)
     await page.goBack()
     await page.waitForFunction(y => {
       const grid = document.querySelector('.public-home-reading-grid')

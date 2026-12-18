@@ -75,7 +75,7 @@
   color: white;
   transition: var(--explore-feedback);
 }
-.public-site-layout .discovery-search:focus-within { outline: 3px solid #087c72; outline-offset: 4px; }
+.public-site-layout .discovery-search:focus-within { outline: 2px solid #087c72; outline-offset: -4px; }
 .public-site-layout .discovery-search input:focus-visible { outline: none; }
 .public-site-layout .discovery-search button:focus-visible { outline: 2px solid white; outline-offset: -5px; }
 .public-site-layout .discovery-search input::placeholder { color: #726961; }

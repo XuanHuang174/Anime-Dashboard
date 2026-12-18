@@ -30,8 +30,8 @@ function FilterPanel({ opts, tags, close, update }) {
       </div>
       <footer>
         <button type="button" onClick={()=>{setTag('');setType('')}}>清空条件</button>
-        <button type="button" onClick={close}>取消</button>
         <button type="submit">应用筛选</button>
+        <button type="button" onClick={close}>取消</button>
       </footer>
     </form>
   </dialog>

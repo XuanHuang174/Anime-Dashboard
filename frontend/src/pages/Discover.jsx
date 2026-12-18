@@ -281,11 +281,11 @@ export default function Discover() {
       <h2 id="discovery-catalog-title" className="discovery-sr">作品筛选与结果</h2>
       <div className="workspace-catalog-controls"><div className="discovery-scope" aria-label="目录范围">{[['curated', '番剧精选'], ['all', '全部已收录']].map(([value, label]) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => update({ scope: value, region: '', min_votes: '', release: '', sort: value === 'all' ? 'newest' : 'merit' })}>{label}</button>)}</div>
       {toggle}
-      <div className="discovery-filter-top"><div className="discovery-tabs" aria-label="快捷题材">{DISCOVERY_QUICK_TAGS.map(tag => <button type="button" key={tag} aria-pressed={(params.get('tag') || '') === tag} onClick={() => update({ tag })}>{tag || '全部'}</button>)}</div><button type="button" className="discovery-filter-toggle" ref={filterToggle} aria-expanded={expanded} aria-controls="discovery-filters" onClick={() => setExpanded(value => !value)}><i className="fa-solid fa-sliders" aria-hidden="true" /> 更多筛选{filters.length > 0 ? ` ${filters.length}` : ''}</button></div>
+      <div className="discovery-filter-top"><div className="discovery-tabs" aria-label="快捷题材">{DISCOVERY_QUICK_TAGS.map(tag => <button type="button" key={tag} aria-pressed={(params.get('tag') || '') === tag} onClick={() => update({ tag })}>{tag || '全部'}</button>)}</div><button type="button" className="discovery-filter-toggle" ref={filterToggle} aria-expanded={expanded} aria-controls={expanded?'discovery-filters':undefined} onClick={() => setExpanded(value => !value)}>更多筛选{filters.length > 0 ? ` ${filters.length}` : ''} {expanded?'−':'＋'}</button></div>
       </div>
-      <CatalogFilters open={expanded} values={values} defaults={defaults} options={options}
+      {expanded && <CatalogFilters values={values} defaults={defaults} options={options}
         onCancel={() => { setExpanded(false); filterToggle.current?.focus({ preventScroll: true }) }}
-        onApply={applyFilters} />
+        onApply={applyFilters} />}
       <div className="discovery-result-bar" ref={resultTarget} tabIndex={-1} aria-label="动画查找结果">
         {filters.length > 0 && <div className="catalog-chips" aria-label="已选条件">
           {filters.map(({ key, label }) => <button key={key} type="button" aria-label={'移除' + label}
