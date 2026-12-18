@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f7-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f8-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -708,6 +708,37 @@ try {
     })))
     await page.screenshot({ path: fileURLToPath(new URL('rankings-'+width+'.png', output)) })
   }
+  for (const selector of ['h3 a','.ranking-cover']) {
+    const startLink=page.locator('.ranking-row').first().locator(selector)
+    await startLink.focus()
+    const startY=await page.evaluate(()=>scrollY)
+    await startLink.press('Enter')
+    await page.waitForURL('**/discover/81')
+    await page.locator('.discovery-breadcrumb').waitFor()
+    await page.goBack()
+    await rankReady()
+    await page.waitForFunction(sel=>document.activeElement.matches(sel),selector)
+    check('f8-return-'+selector,await startLink.evaluate((a,y)=>a===document.activeElement && Math.abs(scrollY-y)<3,startY))
+  }
+  const message=page.locator('.rankings-message')
+  await page.goto(origin+'/rankings?view=score&mine=plan&year=2025')
+  await message.getByText('浏览公共榜单').click()
+  await rankReady()
+  check('f8-login-exit',page.url().endsWith('view=score&year=2025') && !await page.locator('.ranking-footprint').count())
+  rankingMode='empty'
+  await page.goto(origin+'/rankings?view=score&year=1200')
+  await message.waitFor()
+  check('f8-empty',await message.evaluate(el=>el.scrollWidth<=el.clientWidth && document.documentElement.scrollWidth<=innerWidth))
+  rankingMode='ready'
+  await message.getByRole('button',{name:'恢复默认',exact:true}).click()
+  await rankReady()
+  check('f8-empty-reset',page.url().endsWith('view=score'))
+  await page.goto(origin+'/rankings?invalid=1')
+  await message.waitFor()
+  check('f8-invalid',await message.getAttribute('role')==='alert' && !await page.locator('.rankings-results-heading button').count())
+  await rankButtons.first().click()
+  await rankReady()
+  check('f8-recovery',!page.url().includes('invalid') && await rankingsTab.innerText()==='口碑榜')
   const rankRequests = () => calls.filter(c => c.path === 'rankings/').length
   const beforeRepeat = rankRequests()
   await rankingsTab.click()

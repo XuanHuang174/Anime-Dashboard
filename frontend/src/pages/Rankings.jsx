@@ -47,6 +47,7 @@ function RankingsWorkspace({session,authenticated}) {
     return()=>controller.abort()
   },[location.search,attempt,session,authenticated,mine])
   useLayoutEffect(()=>{
+    if(pending.current?.query!==location.search)pending.current=null
     restoring.current=!pending.current&&!!discoveryPosition(location.key)
     if(pending.current?.paging)target.current?.scrollIntoView({block:'start',behavior:'instant'})
     if(!pending.current&&!restoring.current)window.scrollTo({top:0,behavior:'instant'})
@@ -64,7 +65,15 @@ function RankingsWorkspace({session,authenticated}) {
       const saved=discoveryPosition(location.key)
       if(restoring.current&&saved){
         window.scrollTo({top:saved.y,behavior:'instant'})
-        if(saved.item)root.current.querySelector(`[data-work-id="${saved.item}"] a`)?.focus({preventScroll:true})
+        if(saved.item){
+          const row=root.current.querySelector(`[data-work-id="${saved.item}"]`)
+          const link=(saved.titleLink && row?.querySelector('h3 a,h4 a')) || row?.querySelector('a')
+          if(link){
+            link.focus({preventScroll:true})
+            const bounds=link.getBoundingClientRect()
+            if(bounds.bottom<=0 || bounds.top>=window.innerHeight)link.scrollIntoView({block:'center',behavior:'instant'})
+          }
+        }
         else if(saved.chartFocus)root.current.querySelector(`[data-chart-key="${CSS.escape(saved.chartFocus)}"]`)?.focus({preventScroll:true})
       }
       restoring.current=false
@@ -81,7 +90,7 @@ function RankingsWorkspace({session,authenticated}) {
   const switchView=key=>{
     if(view===key&&!parseError)return
     pending.current=null
-    setParams(rankingNavigation(params,{view:key}))
+    setParams(rankingNavigation(parseError ? new URLSearchParams() : params,{view:key}))
   }
   const reload=()=>{const next=new URLSearchParams(params);next.delete('context');next.delete('page');go(next)}
   useEffect(()=>{
@@ -120,7 +129,7 @@ function RankingsWorkspace({session,authenticated}) {
   const reset=()=>go(new URLSearchParams(view==='merit'?{}:view==='data'?{view,data_mode:mode}:{view}))
   const turn=page=>{const next=new URLSearchParams(params);next.set('page',String(page));next.set('context',data.context);go(next,true)}
   const origin={pathname:'/rankings',search:location.search,key:location.key,index:window.history.state?.idx}
-  const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY,item:Number(work.dataset.workId)})}
+  const remember=e=>{const work=e.target.closest('[data-work-id]');if(work&&e.target.closest('a'))rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY,item:Number(work.dataset.workId),titleLink:!!e.target.closest('h3 a,h4 a')})}
   const error=state.error||parseError,status=error?.response?.status
   const failure=status===409?'资料版本已变化，请重新读取当前条件。':status===503?'榜单来源暂未就绪或正在更新。':status===429?'读取较频繁，请稍后重试。':error?.message||'资料暂未能读取。'
   const drill=(changes,chartFocus)=>{
@@ -139,7 +148,7 @@ function RankingsWorkspace({session,authenticated}) {
     </header>
     {selection&&<RankingControls key={location.key} {...{view,mode,mine,update,reset}} options={selection} filters={data?.filters}/>}
     {notice&&<p className="rankings-update-notice" role="status">{notice}</p>}
-    <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':'资料未能读取'}</span><button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button></div>
+    <div className="rankings-results-heading" ref={target} tabIndex={-1} aria-label="榜单查找结果"><h2>{RANKING_VIEWS[view]}{view!=='data'&&' · TOP 100'}</h2><span role={state.status==='loading'?undefined:'status'} aria-live={state.status==='loading'?undefined:'polite'}>{ready?view==='data'&&mode==='overview'?`${data.statistics.sample_count.toLocaleString()} 部匹配样本`:`${data.count.toLocaleString()} 部${mine?` / 公共前 ${data.public_count} 名`:view==='data'?'匹配样本':''} · 第 ${data.page} / ${data.pages} 页`:state.status==='loading'?'—':state.status==='login'?'私人范围 · 需要登录':'资料未能读取'}</span>{selection&&<button type="button" onClick={()=>{root.current.querySelector('.rankings-controls')?.scrollIntoView({block:'start',behavior:'instant'});root.current.querySelector('.rankings-controls select')?.focus({preventScroll:true})}}>调整筛选 ↑</button>}</div>
     <section className="rankings-results-panel" aria-label="榜单与样本作品">
       {state.status==='loading' && (view==='data' && mode==='overview'
         ? <PublicLoading variant="overview" label="正在核对榜单来源" onRetry={reload}><OverviewSkeleton selection={selection}/></PublicLoading>
@@ -148,7 +157,11 @@ function RankingsWorkspace({session,authenticated}) {
             <RankingSkeleton featured={view!=='data' && !mine && parsed?.page===1} unranked={view==='data'}/>
           </PublicLoading>)}
       {state.status==='login'&&<div className="rankings-message"><h3>登录后，按自己的手账筛选。</h3><p>登录会返回当前榜单条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览公共榜单</button></div>}
-      {state.status==='error'&&<div className="rankings-message" role="alert"><h3>{status===401?'登录状态已失效，请重新登录。':failure}</h3>{status===401&&<Link to="/login" state={{from:location}}>重新登录 ↗</Link>}<p>重新读取会保留筛选条件；也可以恢复默认继续浏览。</p><button type="button" onClick={reload}>重新读取当前条件</button><button type="button" onClick={reset}>恢复默认</button></div>}
+      {state.status==='error'&&<div className="rankings-message" role="alert"><h3>{status===401?'登录状态已失效，请重新登录。':failure}</h3>{status===401&&<Link to="/login" state={{from:location}}>重新登录 ↗</Link>}{parseError ? <p>请切换到上方任一榜单，或恢复默认条件。</p> : <>
+        <p>重新读取会保留筛选条件，从第一页开始。</p>
+        <button type="button" onClick={reload}>重新读取当前条件</button>
+        {mine && <button type="button" onClick={()=>update({mine:''})}>浏览公共榜单</button>}
+      </>}<button type="button" onClick={reset}>恢复默认</button></div>}
       {ready&&<>
         <aside className="rankings-source workspace-source-line"><strong>{{merit:'评分与人数加权',score:'原始评分优先',follow:'累计收藏状态总量',data:'公共样本'}[view]} · 非实时</strong><WorkspaceDisclosure name="source" label="来源与规则">
         <p className="rankings-private-note workspace-note">{view==='data'?'统计始终使用公共样本；私人观看范围只筛选榜单。':'私人筛选仅采用已核对身份的手账记录；保留公共名次，不重排或从百名之外补位。'}</p>
@@ -162,7 +175,13 @@ function RankingsWorkspace({session,authenticated}) {
         {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart} onReset={reset}/></DiscoveryJournalProvider>:<>
         {data.results.length?<DiscoveryJournalProvider items={data.results}>
           {authenticated && view!=='data' && <RankingFootprint mine={mine} update={update}/>}
-          <RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3>{mine && <button type="button" onClick={()=>update({mine:''})}>返回公共榜单 ↗</button>}<p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
+          <RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message">
+            <h3>{mine?'当前手账范围内没有匹配作品。':'这些条件下暂没有匹配作品。'}</h3>
+            <p>{mine?'返回公共榜单会保留题材、年份等公共条件。':'试试放宽筛选条件，或恢复默认范围。'}</p>
+            {mine ? <button type="button" onClick={()=>update({mine:''})}>返回公共榜单 ↗</button>
+              : <button type="button" onClick={reset}>恢复默认</button>}
+            {view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}
+          </div>}
         <RankingPagination page={data.page} pages={data.pages} turn={turn}/>
         </>}
       </>}

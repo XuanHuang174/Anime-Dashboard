@@ -81,7 +81,7 @@
 | 推荐探索与偏好 | [单番相似和标签探索发布](recommendations-11f.md)、[个人偏好设置](recommendations-preferences-workbench.md)、[评分取样阈值](recommendations-profile-sampling-p3.md) |
 | 公共动画目录 | [目录接口与资料范围](discovery-round2-b1.md)、[私人状态和收录联动](discovery-round2-b2.md)、[来源刷新与发布核验](discovery-round2-b3.md) |
 | 本季选片 | [来源预检与目录准入](season-round2-c1.md)、[季度与星期表](season-round2-c2.md)、[私人范围及跨季联动](season-round2-c3.md) |
-| 榜单与数据 | [规则、来源快照与统计接口](rankings-round2-d1.md)、[榜单和分布页面](rankings-round2-d2.md)、[私人过滤与来源更新](rankings-round2-d3.md) |
+| 榜单与数据 | [3.0 Plus 页面与验收](rankings-plus-f.md)、[规则、来源快照与统计接口](rankings-round2-d1.md)、[榜单和分布页面](rankings-round2-d2.md)、[私人过滤与来源更新](rankings-round2-d3.md) |
 | 轻量选片 | [公共／我的想看与三部候选](quick-pick-round2-e2.md) |
 | 系列关系 | [资料导入流程](recommendations-12f-data-import.md)、[系列功能发布核查](recommendations-12f.md) |
 | 声优与制作 | [参与资料和浏览发布核查](recommendations-13f.md) |
