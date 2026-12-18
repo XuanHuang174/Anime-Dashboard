@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { useContext, useLayoutEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import gsap from 'gsap'
 import { DiscoveryPoster, RatedPoster } from '../pages/Discover.jsx'
 import { distinctOriginalTitle } from '../utils/discovery.js'
-import DiscoveryJournalProvider, { DiscoveryJournalAction } from './DiscoveryJournal.jsx'
+import DiscoveryJournalProvider, { DiscoveryJournalAction, useJournalPageState } from './DiscoveryJournal.jsx'
+import { RecommendationPlanContext } from './recommendations/RecommendationPlanEntry.jsx'
 import './PickDeck.css'
 
 const symbols = [
@@ -56,7 +57,7 @@ export function PickBacks({loading,choose}) {
   </div>
 }
 
-function Candidate({item,index,mine,origin,tag}) {
+function Candidate({item,index,mine,origin,tag,winner}) {
   const link={to:item.href,state:mine?undefined:{discoveryReturn:origin}}
   const tags=item.tags.slice(0,4)
   if(tag && item.tags.includes(tag) && !tags.includes(tag))tags[3]=tag
@@ -65,6 +66,7 @@ function Candidate({item,index,mine,origin,tag}) {
       {mine ? <DiscoveryPoster item={item}/> :
         <RatedPoster item={item} rating={item.score?item.score.toFixed(1):'暂无评分'}/>}
       <span className="pick-number">0{index+1}</span>
+      {winner && <span className="pick-stamp" aria-hidden="true">今晚就看这部！</span>}
     </Link>
     <div className="pick-card-copy">
       <p className="pick-meta">{item.release||item.season||item.year||'日期待补'} · {item.type||'形式待确认'}</p>
@@ -82,9 +84,47 @@ function Candidate({item,index,mine,origin,tag}) {
   </article>
 }
 
-export function PickResults({data,origin,reveal}) {
+function PlanAction({item,mine}) {
+  const location=useLocation()
+  const plans=useContext(RecommendationPlanContext)
+  const journal=useJournalPageState()
+  if(mine)return <Link to={`/dashboard?arrange=${item.record_id}`}>安排观看 ↗</Link>
+  if(!plans)return <Link to="/login" state={{from:location}}>登录安排 ↗</Link>
+  const row=journal?.rows?.[item.bangumi_id]
+  return <button type="button" disabled={!row} onClick={()=>plans.open({
+    bangumiId:item.bangumi_id,title:item.title,watchStatus:row.watch_status
+  })}>{journal?.status==='error'?'手账暂不可用':'安排观看'}</button>
+}
+
+export function PickResults({data,origin,reveal,round,move,decide,changed}) {
   const deck=useRef(null), animateOnMount=useRef(reveal)
   const mine=data.source==='mine'
+  const chosen=round.entries[round.index].chosen
+  const winner=data.results[chosen]
+  const forward=round.index<round.entries.length-1
+  const decisionFocus=useRef(false)
+  const actionBar=useRef(null)
+  function decideNow(cancel){
+    decisionFocus.current=true
+    decide(cancel)
+  }
+  useLayoutEffect(()=>{
+    if(!decisionFocus.current)return
+    decisionFocus.current=false
+    actionBar.current.querySelector('.pick-decide')?.focus({preventScroll:true})
+    if(!winner)return
+    const slot=deck.current.children[chosen]
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const box=slot.getBoundingClientRect()
+    if(box.top<100 || box.bottom>actionBar.current.getBoundingClientRect().top){
+      slot.scrollIntoView({block:'center',behavior:reduced?'instant':'smooth'})
+    }
+    if(reduced)return
+    const animation=gsap.from(slot.querySelector('.pick-stamp'),{
+      scale:1.65,opacity:0,rotation:-25,duration:.42,ease:'back.out(2)',clearProps:'transform,opacity'
+    })
+    return ()=>animation.kill()
+  },[chosen,winner])
   useLayoutEffect(()=>{
     if(!animateOnMount.current)return
     const motion=gsap.matchMedia()
@@ -101,11 +141,29 @@ export function PickResults({data,origin,reveal}) {
     })
     return ()=>motion.revert()
   },[])
-  const cards=<div className="pick-grid pick-cards" ref={deck}>
-    {data.results.map((item,index)=><div key={item.key} className="pick-slot">
+  const cards=<>
+    <div className="pick-grid pick-cards" ref={deck} data-decided={!!winner}>
+    {data.results.map((item,index)=><div key={item.key} className="pick-slot" data-winner={chosen===index}>
       <Back index={index}/>
-      <Candidate {...{item,index,mine,origin}} tag={data.conditions.tag}/>
+      <Candidate {...{item,index,mine,origin}} tag={data.conditions.tag} winner={chosen===index}/>
     </div>)}
-  </div>
+    </div>
+    <div className="pick-turn" ref={actionBar} role="group" aria-label="选片操作">
+      {winner ? <>
+        <div className="pick-verdict" role="status">今晚就看《{winner.title}》</div>
+        <button type="button" className={data.results.length===1?'pick-decide':''} onClick={()=>decideNow(true)}>返回候选</button>
+        <Link to={winner.href} state={mine?undefined:{discoveryReturn:origin}}>{mine?'查看手账':'查看资料'} ↗</Link>
+        <PlanAction item={winner} mine={mine}/>
+        {data.results.length>1 && <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>重新决定</button>}
+      </> : <>
+        <button type="button" disabled={changed||!round.index} onClick={()=>move(-1)}>← 上一组</button>
+        <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>
+          <i className="fa-solid fa-dice" aria-hidden="true"/>{data.results.length===1?'就看这部':'帮我定一部'}
+        </button>
+        <button type="button" disabled={changed||!data.next} onClick={()=>move(1)}>{forward?'下一组':data.next?'换一组':'已到末组'}{data.next && <span aria-hidden="true"> →</span>}</button>
+      </>}
+      {changed && <span className="pick-turn-hint">条件已改，请先应用或撤销</span>}
+    </div>
+  </>
   return mine?cards:<DiscoveryJournalProvider items={data.results}>{cards}</DiscoveryJournalProvider>
 }

@@ -82,7 +82,7 @@
 | 公共动画目录 | [目录接口与资料范围](discovery-round2-b1.md)、[私人状态和收录联动](discovery-round2-b2.md)、[来源刷新与发布核验](discovery-round2-b3.md) |
 | 本季选片 | [来源预检与目录准入](season-round2-c1.md)、[季度与星期表](season-round2-c2.md)、[私人范围及跨季联动](season-round2-c3.md) |
 | 榜单与数据 | [3.0 Plus 页面与验收](rankings-plus-f.md)、[规则、来源快照与统计接口](rankings-round2-d1.md)、[榜单和分布页面](rankings-round2-d2.md)、[私人过滤与来源更新](rankings-round2-d3.md) |
-| 轻量选片 | [公共／我的想看与三部候选](quick-pick-round2-e2.md) |
+| 轻量选片 | [幸运三选与组别回退](quick-pick-plus-g.md)、[公共／我的想看与选片接口](quick-pick-round2-e2.md) |
 | 系列关系 | [资料导入流程](recommendations-12f-data-import.md)、[系列功能发布核查](recommendations-12f.md) |
 | 声优与制作 | [参与资料和浏览发布核查](recommendations-13f.md) |
 | 创作者档案与关注 | [档案、关注与私人备注](creators-g1.md)、[档案与关注工作区](creators-g2.md)、[动态、未读与可选站内通知](creators-g3.md) |

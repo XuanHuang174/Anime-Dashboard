@@ -70,7 +70,8 @@ export default function QuickPickControls({
     {rules && <div className="pick-rules">
       <p><b>公共作品</b>　从已到首播日期、至少 100 人评分且通过准入的日本动画中随机挑选。</p>
       <p><b>我的想看</b>　只从自己的想看记录中挑选。尚未确认形式的作品只在「不限形式」中出现。</p>
-      <p>同一轮换组不重复。重新选一轮可能再次遇到之前的作品。选片不会改变偏好或观看安排。 <Link to="/recommendations">为我推荐 ↗</Link></p>
+      <p>同一轮换组不重复，可回看最近 32 组。刷新、重新选一轮或凭据过期后，作品可能再次出现。</p>
+      <p>「帮我定一部」只从当前组随机选，不会自动记入手账、改变偏好或安排观看。 <Link to="/recommendations">为我推荐 ↗</Link></p>
     </div>}
     {changed && <div className="pick-draft" role="status">
       <span>条件已修改，仍显示上次结果 · {[applied.source==='mine'?'我的想看':'公共作品',applied.conditions.tag,applied.conditions.type].filter(Boolean).join(' · ')}</span>

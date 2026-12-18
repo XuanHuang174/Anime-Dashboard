@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createPickController,validatePick,pickIntent} from '../src/utils/quickPick.js'
+import {decidePick,createPickController,validatePick,pickIntent} from '../src/utils/quickPick.js'
 const conditions={tag:'',type:''}
 const row={key:'public:1',record_id:null,bangumi_id:1,title:'合成作品',original:'',season:'2020-4',type:'TV',cover:'',href:'/discover/1',tags:['日常'],score:8}
 const fixture=()=>({version:'quick-pick.e2.v1',owner_id:null,source:'public',conditions,count:1,seen:1,results:[row],cursor:'signed-cursor',next:null,filters:{tags:['日常'],types:['TV']},policy:{writes:false,personalized:false}})
@@ -43,4 +43,45 @@ test('return intent remembers only conditions, group cursor and scroll, with bou
   assert.equal(pickIntent('own','subject:8'),null);assert.equal(pickIntent('own','subject:7'),null)
   for(let i=0;i<20;i++)pickIntent(String(i),'anonymous',{...intent,source:'public'})
   assert.equal(pickIntent('0','anonymous'),null);assert.equal(pickIntent('19','anonymous').cursor,'signed-cursor')
+})
+
+test('decisions handle empty, single and repeated picks without selecting the previous one',()=>{
+  assert.equal(decidePick(0),-1)
+  assert.equal(decidePick(1,0),0)
+  for(const n of [2,3])for(let prev=-1;prev<n;prev++){
+    const choices=new Set(Array.from({length:12},(_,i)=>decidePick(n,prev,()=>i/12)))
+    assert.equal(choices.size,n-(prev>=0?1:0))
+    assert.ok(!choices.has(prev))
+  }
+})
+test('bounded round replays signed groups, keeps position on retry and drops it on restart',async()=>{
+  let saved,fail=false
+  const calls=[]
+  const c=createPickController({getSession:()=> 'anonymous',onIntent:value=>{saved=value},client:{get:async(_,request)=>{
+    const cursor=request.params.cursor||'0'
+    calls.push(cursor)
+    if(fail)throw Error('offline')
+    const i=Number(cursor)
+    return {data:{...fixture(),count:106,seen:3*i+3,cursor,next:String(i+1),results:[1,2,3].map(id=>({...row,key:'public:'+id,bangumi_id:id,href:'/discover/'+id}))}}
+  }}})
+  await c.read('public',conditions)
+  for(let i=1;i<=34;i++)await c.move(1)
+  assert.equal(saved.round.entries.length,32)
+  assert.equal(saved.round.entries[0].cursor,'3')
+  c.decide()
+  const winner=saved.round.entries[31].chosen
+  assert.ok(winner>=0&&!JSON.stringify(saved).includes(row.title))
+  fail=true
+  await c.move(-1)
+  assert.equal(c.getSnapshot().data,null)
+  fail=false
+  await c.retry()
+  assert.deepEqual(calls.slice(-2),['33','33'])
+  assert.equal(saved.round.seen,105)
+  await c.move(1)
+  assert.equal(saved.round.entries[saved.round.index].chosen,winner)
+  await c.read('public',conditions)
+  assert.equal(saved.round.entries.length,1)
+  assert.equal(saved.round.entries[0].chosen,-1)
+  assert.equal(c.move(-1),false)
 })

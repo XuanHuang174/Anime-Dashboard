@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g4-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g7-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -45,7 +45,7 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
-let pickDelay, resumePick
+let pickDelay, resumePick, pickConflict=false
 let rankingMode = 'ready', rankingDelay
 function rankingFixture(url) {
   const options = Object.fromEntries(url.searchParams)
@@ -125,12 +125,15 @@ await context.route('**/*', async route => {
     data={version:'quick-pick.e2.v1',filters}
     if(path!=='quick-pick/options/'){
       await pickDelay
+      if(pickConflict)return route.fulfill({status:409,json:{detail:'expired'}})
       const mine=path==='quick-pick/mine/'
       const items=rankingFixture(url).results.slice(0,3)
       Object.assign(items[0],{original:'海辺の郵便局',release:'2025-04-03',tags:['日常','音乐','校园']})
+      const lastGroup=url.searchParams.get('cursor')==='more'
+      if(lastGroup)items.splice(0,3,rankingFixture(url).results[3])
       Object.assign(data,{source:mine?'mine':'public',owner_id:mine?41001:null,
         conditions:{tag:url.searchParams.get('tag'),type:url.searchParams.get('type')},
-        cursor:'fixture',next:'more',count:4,seen:3,policy:{writes:false,personalized:false},
+        cursor:lastGroup?'more':'fixture',next:lastGroup?null:'more',count:4,seen:lastGroup?4:3,policy:{writes:false,personalized:false},
         results:items.map((r,i)=>mine?{...r,key:'mine:'+(71+i),bangumi_id:null,record_id:71+i,href:'/dashboard?record='+(71+i),score:null}
           :{...r,key:'public:'+r.bangumi_id,record_id:null})})
     }
@@ -651,6 +654,49 @@ try {
   check('g2-draft',await picker.getByText('换一组').isDisabled() && await picker.locator('.pick-card').count()===3)
   await picker.getByText('撤销修改').click()
   check('g2-undo',await picker.getByText('换一组').isEnabled() && await picker.getByLabel('作品形式').inputValue()==='TV' && pickReads().length===1)
+  const pickAction=name=>picker.locator('.pick-turn').getByRole('button',{name,exact:true})
+  const verdict=picker.locator('.pick-verdict')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await pickAction('帮我定一部').click()
+  const firstWinner=await verdict.innerText()
+  await picker.locator('.pick-stamp').waitFor()
+  await pickAction('重新决定').click()
+  const secondWinner=await verdict.innerText()
+  check('g6-local',firstWinner!==secondWinner && pickReads().length===1 && await picker.locator('.pick-stamp').count()===1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:820})
+    check('g7-verdict-'+width,await picker.locator('.pick-turn').evaluate(el=>el.scrollWidth<=el.clientWidth && document.documentElement.scrollWidth<=innerWidth))
+    await picker.locator('section[aria-labelledby=pick-result-title]').screenshot({path:fileURLToPath(new URL('winner-'+width+'.png',output))})
+  }
+  await pickAction('返回候选').click()
+  await pickAction('换一组').click()
+  await pickAction('就看这部').waitFor()
+  check('g5-last',await picker.locator('.pick-card').count()===1 && pickReads().at(-1).query.includes('cursor=more'))
+  await pickAction('就看这部').click()
+  check('g6-single',!await pickAction('重新决定').count() && await verdict.isVisible())
+  await pickAction('返回候选').click()
+  await pickAction('← 上一组').click()
+  await pickAction('下一组').waitFor()
+  check('g5-rewind',pickReads().at(-1).query.includes('cursor=fixture') && await picker.locator('.pick-card').count()===3)
+  await pickAction('帮我定一部').click()
+  const beforeDetails=await verdict.innerText()
+  await picker.locator('.pick-card h3 a').first().click()
+  await page.waitForURL('**/discover/81')
+  await page.goBack()
+  await picker.locator('.pick-card h3 a:focus').waitFor()
+  check('g6-restored',await verdict.innerText()===beforeDetails)
+  await pickAction('返回候选').click()
+  check('g5-return',await pickAction('下一组').isEnabled() && !page.url().includes('cursor'))
+  pickConflict=true
+  await pickAction('下一组').click()
+  await picker.getByText('按当前条件重新选片').waitFor()
+  check('g7-conflict',!await picker.locator('.pick-card').count())
+  pickConflict=false
+  await picker.getByText('按当前条件重新选片').click()
+  await pickAction('换一组').waitFor()
+  check('g7-restart',!pickReads().at(-1).query.includes('cursor') && await pickAction('← 上一组').isDisabled())
+  const guestPicks=pickReads().length
   await page.setViewportSize(pickSize)
   await page.mouse.move(0,0)
   check('a2-picker-action', await navColor(page.locator('.pick-primary')) === 'rgb(255, 230, 109)')
@@ -1373,13 +1419,15 @@ try {
   broadcastMode='fresh'
   await journalPage.goto(origin+'/pick')
   await journalPage.locator('.pick-sources button').last().click()
-  check('g1-private-intent',pickReads().length===1)
+  check('g1-private-intent',pickReads().length===guestPicks)
   await journalPage.locator('.pick-primary').click()
   await journalPage.locator('.pick-card').first().waitFor()
   check('g4-private',await journalPage.locator('.pick-arrange').count()===3 &&
     !await journalPage.locator('.pick-card .catalog-score,.pick-votes,.pick-card .discovery-member-actions').count() &&
     await journalPage.locator('.pick-card').first().evaluate(el=>!el.style.transform))
   check('g1-private',pickReads().at(-1).path==='quick-pick/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
+  await journalPage.locator('.pick-decide').click()
+  check('g6-private', (await journalPage.locator('.pick-turn a').last().getAttribute('href')).startsWith('/dashboard?arrange=') && pickReads().length===guestPicks+1)
   await journalPage.locator('.pick-sources button').first().click()
   await journalPage.locator('.pick-primary').click()
   const pickRows=journalPage.locator('.pick-card')
@@ -1387,6 +1435,12 @@ try {
   check('g4-owned',(await pickRows.nth(1).innerText()).includes('看过'))
   await pickRows.nth(1).locator('.discovery-action-menu summary').click()
   check('g4-menu',(await pickRows.nth(1).innerText()).includes('资料纠错'))
+  await journalPage.locator('.pick-decide').click()
+  const beforePlan=calls.length
+  await journalPage.locator('.pick-turn').getByText('安排观看',{exact:true}).click()
+  await journalPage.getByText('加入观看计划',{exact:true}).first().waitFor()
+  check('g6-plan-confirm',!calls.slice(beforePlan).some(c=>c.method==='POST'))
+  await journalPage.keyboard.press('Escape')
   await journalPage.goto(origin+'/rankings?mine=hide_completed')
   const signedRanks = journalPage.locator('.ranking-row')
   await signedRanks.first().locator('.discovery-entry-trigger').waitFor()
