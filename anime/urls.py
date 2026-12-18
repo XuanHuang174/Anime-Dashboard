@@ -15,7 +15,7 @@ from .rating_views import RatingPreferencesView
 from .watch_plan_views import WatchPlanDetailView, WatchPlanQueueView, WatchPlanReorderView, WatchPlanBatchView
 from .plan_calendar_views import PlanCalendarSettingsView, PlanCalendarDownloadView, PlanCalendarFeedView
 from .airing_calendar_views import AiringCalendarView, AiringCalendarFeedView, AiringCalendarDownloadView
-from recommendations.quick_pick import QuickPickView, PrivateQuickPickView, QuickPickOptionsView
+from recommendations.quick_pick import QuickPickView, PrivateQuickPickView, QuickPickOptionsView, choose_slots
 from recommendations.discovery_entry import DiscoveryEntryView
 from .site_feedback import FeedbackView, GuestFeedbackView, StaffFeedbackView
 from .watch_review_views import WatchReviewView, WatchReviewEntriesView
@@ -117,6 +117,8 @@ urlpatterns = [
     path('quick-pick/', QuickPickView.as_view(), name='quick-pick'),
     path('quick-pick/options/', QuickPickOptionsView.as_view(), name='quick-pick-options'),
     path('quick-pick/mine/', PrivateQuickPickView.as_view(), name='quick-pick-mine'),
+    path('quick-pick/v2/', QuickPickView.as_view(sampler=choose_slots), name='quick-pick-slots'),
+    path('quick-pick/v2/mine/', PrivateQuickPickView.as_view(sampler=choose_slots), name='quick-pick-slots-mine'),
     path('discovery/', DiscoveryView.as_view(), name='discovery'),
     path('discovery/journal/', DiscoveryJournalView.as_view(), name='discovery-journal'),
     path('discovery/<int:bangumi_id>/want/', DiscoveryWantView.as_view(), name='discovery-want'),

@@ -21,6 +21,8 @@ from .taxonomy import AVAILABLE_TAGS, canonical_tag
 
 VERSION = 'quick-pick.e2.v1'
 SALT = 'quick-pick.e2.cursor'
+SLOT_VERSION = 'quick-pick.g8.v2'
+SLOT_SALT = 'quick-pick.g8.slots'
 TYPES = ('TV', 'WEB', 'OVA', '剧场版')
 MAX_PUBLIC = 50000
 MAX_PRIVATE = 10000
@@ -36,8 +38,11 @@ class PickUnavailable(APIException):
     default_detail = '选片范围暂时无法完整读取，请稍后重试。'
 
 
-def options(params):
-    if set(params) - {'tag', 'type', 'cursor'} or any(len(params.getlist(k)) != 1 for k in params):
+def options(params, *, slots=False):
+    allowed = {'tag', 'type', 'cursor'}
+    if slots:
+        allowed.update(('keep', 'progress'))
+    if set(params) - allowed or any(len(params.getlist(k)) != 1 for k in params):
         raise ValidationError('选片只接受题材、形式和本次换组标识。')
     opts = {k: params.get(k, '') for k in ('tag', 'type')}
     if opts['tag'] not in ('', *AVAILABLE_TAGS) or opts['type'] not in ('', *TYPES):
@@ -114,15 +119,7 @@ def choose(request, private=False):
             raise PickChanged() from None
     ordered = sorted(rows, key=lambda row: hashlib.sha256((seed + ':' + row['key']).encode()).digest())
     selected = ordered[offset:offset+3]
-    if private:
-        from anime.models import UserAnimeRecord as Record
-        storage = Record._meta.get_field('private_poster_image').storage
-        for row in selected:
-            if image := row.pop('_image'):
-                row['cover'] = request.build_absolute_uri(storage.url(image))
-    else:
-        catalog = {a.bangumi_id: a for a in public_catalog().filter(bangumi_id__in=[r['bangumi_id'] for r in selected]).only(*LIST_FIELDS)}
-        selected = [{'key': row['key'], 'record_id': None, **summarize(catalog[row['bangumi_id']])} for row in selected]
+    selected = cards(request, selected, private)
     def cursor(start):
         return signing.dumps({'digest': digest, 'seed': seed, 'offset': start}, salt=SALT, compress=True)
     return {'version': VERSION, 'owner_id': owner, 'source': 'mine' if private else 'public', 'conditions': opts,
@@ -132,15 +129,103 @@ def choose(request, private=False):
         'policy': {'writes': False, 'personalized': False, 'page_size': 3, 'expires_minutes': 30}}
 
 
+def cards(request, selected, private):
+    if private:
+        from anime.models import UserAnimeRecord as Record
+        storage = Record._meta.get_field('private_poster_image').storage
+        for row in selected:
+            if image := row.pop('_image'):
+                row['cover'] = request.build_absolute_uri(storage.url(image))
+    else:
+        catalog = {a.bangumi_id: a for a in public_catalog().filter(bangumi_id__in=[r['bangumi_id'] for r in selected]).only(*LIST_FIELDS)}
+        selected = [{'key': row['key'], 'record_id': None, **summarize(catalog[row['bangumi_id']])} for row in selected]
+    return selected
+
+
+def read_slots(token, digest, count):
+    try:
+        state = signing.loads(token, salt=SLOT_SALT, max_age=1800)
+        positions = state['positions']
+        seen = state['seen']
+        occupied = [p for p in positions if p is not None]
+        if (state['digest'] != digest or not re.fullmatch('[a-f0-9]{32}', state['seed'])
+                or type(seen) is not int or not 0 <= seen <= count
+                or type(state['group']) is not int or not 1 <= state['group'] <= max(1, seen)
+                or not isinstance(positions, list) or len(positions) != 3
+                or len(occupied) != len(set(occupied)) or bool(occupied) != bool(count)
+                or any(type(p) is not int or not 0 <= p < seen for p in occupied)):
+            raise ValueError()
+        return state
+    except (signing.BadSignature, ValueError, TypeError, KeyError):
+        raise PickChanged() from None
+
+
+def advance(state, count, keep, progress):
+    # Slots are one-based on the wire. Positions index the stable shuffled sequence.
+    seen = progress['seen']
+    positions = []
+    for slot, position in enumerate(state['positions'], 1):
+        if slot in keep:
+            if position is None:
+                raise ValidationError('只能保留已有作品的位置。')
+        elif seen < count:
+            position = seen
+            seen += 1
+        else:
+            position = None
+        positions.append(position)
+    if seen == progress['seen']:
+        raise ValidationError('没有可替换的位置或新作品。')
+    return dict(state, positions=positions, seen=seen, group=progress['group']+1)
+
+
+def choose_slots(request, private):
+    params = request.query_params
+    opts, token = options(params, slots=True)
+    moving = 'keep' in params
+    if (moving and (not token or not re.fullmatch('1?2?3?', params['keep']))
+            or 'progress' in params and (not moving or not 0 < len(params['progress']) <= 1500)):
+        raise ValidationError('请提供有效的组别与保留位置。')
+    owner = request.user.pk if private else None
+    rows = private_rows(request.user, opts) if private else public_rows(opts)
+    count = len(rows)
+    digest = hashlib.sha256(json.dumps([SLOT_VERSION, owner, opts, timezone.localdate().isoformat(),
+        [r['key'] for r in rows]], sort_keys=True).encode()).hexdigest()
+    if token:
+        state = read_slots(token, digest, count)
+        if moving:
+            progress = read_slots(params['progress'], digest, count) if 'progress' in params else state
+            if (progress['seed'] != state['seed'] or progress['seen'] < state['seen']
+                    or progress['group'] < state['group']):
+                raise PickChanged()
+            state = advance(state, count, set(map(int, params['keep'])), progress)
+    else:
+        state = dict(digest=digest, seed=secrets.token_hex(16), group=1, seen=min(count, 3),
+                     positions=[i if i < count else None for i in range(3)])
+    ordered = sorted(rows, key=lambda row: hashlib.sha256((state['seed'] + ':' + row['key']).encode()).digest())
+    slots = [i for i, p in enumerate(state['positions'], 1) if p is not None]
+    selected = [ordered[p] for p in state['positions'] if p is not None]
+    remaining = count - state['seen']
+    def sign(value):
+        return signing.dumps(value, salt=SLOT_SALT, compress=True)
+    return {'version': SLOT_VERSION, 'owner_id': owner, 'source': 'mine' if private else 'public', 'conditions': opts,
+        'count': count, 'seen': state['seen'], 'remaining': remaining, 'group': state['group'], 'slots': slots,
+        'results': cards(request, selected, private), 'cursor': sign(state),
+        'next': sign(advance(state, count, set(), state)) if remaining else None,
+        'filters': {'tags': AVAILABLE_TAGS, 'types': TYPES},
+        'policy': {'writes': False, 'personalized': False, 'page_size': 3, 'expires_minutes': 30}}
+
+
 class QuickPickView(APIView):
     authentication_classes = ()
     permission_classes = (permissions.AllowAny,)
     http_method_names = ['get', 'head', 'options']
     private = False
+    sampler = staticmethod(choose)
 
     def get(self, request):
         with readonly_snapshot():
-            return Response(choose(request, self.private))
+            return Response(self.sampler(request, self.private))
 
     def handle_exception(self, exc):
         if isinstance(exc, DatabaseError):
@@ -164,4 +249,5 @@ class QuickPickOptionsView(QuickPickView):
     def get(self, request):
         if request.query_params:
             raise ValidationError('选片条件词表不接受附加参数。')
-        return Response({'version': VERSION, 'filters': {'tags': AVAILABLE_TAGS, 'types': TYPES}})
+        return Response({'version': VERSION, 'contracts': [VERSION, SLOT_VERSION],
+                         'filters': {'tags': AVAILABLE_TAGS, 'types': TYPES}})

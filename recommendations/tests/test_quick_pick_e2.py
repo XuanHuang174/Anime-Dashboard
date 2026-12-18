@@ -116,6 +116,82 @@ class QuickPickTests(APITransactionTestCase):
         self.work(1)
         with patch.object(pick,'MAX_PUBLIC',0):self.read(status=503)
 
+    def slots(self, status=200, private=False, **params):
+        response = self.client.get('/api/quick-pick/v2/' + ('mine/' if private else ''), params)
+        self.assertEqual(response.status_code, status)
+        self.assertIn('no-store', response['Cache-Control'])
+        return response.data
+
+    def test_slot_sampling_keeps_positions_and_consumes_only_replacements(self):
+        for i in range(1, 11):
+            self.work(i)
+        d = self.slots()
+        seen = {x['key'] for x in d['results']}
+        for group, (keep, total) in enumerate([('2',5),('12',6),('1',8),('1',10)], 2):
+            old = d
+            d = self.slots(cursor=d['cursor'], keep=keep)
+            self.assertEqual((d['seen'], d['group'], d['remaining']), (total, group, 10-total))
+            for i, item in enumerate(d['results']):
+                if str(i+1) in keep:
+                    self.assertEqual(item, old['results'][i])
+                else:
+                    self.assertNotIn(item['key'], seen)
+                    seen.add(item['key'])
+            self.assertEqual(self.slots(cursor=d['cursor'])['results'], d['results'])
+        self.assertEqual(len(seen), 10)
+        self.assertIsNone(d['next'])
+        self.slots(400, cursor=d['cursor'], keep='1')
+
+    def test_slot_partial_tail_and_replay(self):
+        self.assertEqual(self.slots()['slots'], [])
+        for i in range(1,5):
+            self.work(i)
+        d = self.slots()
+        last = self.slots(cursor=d['cursor'], keep='3')
+        self.assertEqual(last['slots'], [1,3])
+        self.assertEqual(last['results'][1], d['results'][2])
+        self.assertEqual(self.slots(cursor=d['next'])['results'], last['results'][:1])
+        for keep in ('123','11','4','21','0','x'):
+            self.slots(400, cursor=d['cursor'], keep=keep)
+        self.slots(400, keep='1')
+        self.slots(400, record_id='1')
+        self.slots(409, cursor=d['cursor']+'!')
+        self.slots(409, cursor=d['cursor'], tag='日常')
+        self.slots(409, cursor=self.read()['cursor'])
+        self.read(status=409, cursor=d['cursor'])
+        with patch('django.core.signing.time.time', return_value=10):
+            expired = self.slots()['cursor']
+        self.slots(409, cursor=expired)
+
+    def test_slot_progress_must_be_from_same_round(self):
+        for i in range(1,9):
+            self.work(i)
+        a = self.slots()
+        b = self.slots(cursor=a['next'])
+        c = self.slots(cursor=a['cursor'], progress=b['cursor'], keep='1')
+        self.assertEqual(c['results'][0], a['results'][0])
+        self.assertEqual(c['results'][1:], self.slots(cursor=b['next'])['results'])
+        self.slots(409, cursor=b['cursor'], progress=a['cursor'], keep='1')
+        self.slots(409, cursor=a['cursor'], progress=self.slots()['cursor'], keep='1')
+
+    def test_slot_private_boundaries(self):
+        self.slots(401, private=True)
+        self.client.force_authenticate(self.user)
+        records = [self.own() for _ in range(5)]
+        d = self.slots(private=True)
+        with CaptureQueriesContext(connection) as queries:
+            b = self.slots(private=True, cursor=d['cursor'], keep='2')
+        self.assertFalse(any(q['sql'].lower().startswith(('update ', 'insert ', 'delete ')) for q in queries))
+        self.assertEqual(b['results'][1], d['results'][1])
+        self.assertNotIn('长评',str(b))
+        self.slots(409, cursor=d['cursor'])
+        self.client.force_authenticate(self.other)
+        self.slots(409, private=True, cursor=d['cursor'])
+        self.client.force_authenticate(self.user)
+        records[0].watch_status='watching'
+        records[0].save()
+        self.slots(409, private=True, cursor=d['cursor'], keep='2')
+
     def test_options_do_not_choose_or_query_database(self):
         with CaptureQueriesContext(connection) as queries:r=self.client.get('/api/quick-pick/options/')
         self.assertEqual(r.status_code,200);self.assertIn('日常',r.data['filters']['tags']);self.assertEqual(len(queries),0)
