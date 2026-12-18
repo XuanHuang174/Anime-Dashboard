@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g8-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g84-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -45,7 +45,7 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
-let pickDelay, resumePick, pickConflict=false
+let branchMode=false,pickDelay, resumePick, pickConflict=false
 let rankingMode = 'ready', rankingDelay
 function rankingFixture(url) {
   const options = Object.fromEntries(url.searchParams)
@@ -139,6 +139,13 @@ await context.route('**/*', async route => {
         cursor:lastGroup?'more':'fixture',next:lastGroup?null:'more',count:4,seen:lastGroup?4:3,policy:{writes:false,personalized:false},
         results:items.map((r,i)=>mine?{...r,key:'mine:'+(71+i),bangumi_id:null,record_id:71+i,href:'/dashboard?record='+(71+i),score:null}
           :{...r,key:'public:'+r.bangumi_id,record_id:null})})
+      if(branchMode){
+        const group=url.searchParams.has('progress')?3:lastGroup?2:1
+        const ids=group===1?[1,2,3]:group===2?[4,5,6]:[1,7,8]
+        Object.assign(data,{group,count:8,seen:Math.min(group*3,8),remaining:Math.max(8-group*3,0),slots:[1,2,3],
+          cursor:['','fixture','more','branch'][group],next:group===3?null:'more',
+          results:ids.map(id=>({...data.results[0],key:'public:'+id,bangumi_id:id,href:'/discover/'+id,title:'候选'+id}))})
+      }
     }
   }
   else if (path === 'rankings/') {
@@ -708,9 +715,33 @@ try {
   await pickAction('就看保留这部').click()
   check('g8-scope',await picker.locator('[data-slot="3"] .pick-stamp').count()===1 && pickReads().length===readsBeforePins)
   await pickAction('返回候选').click()
+  const keptNode=await pins.last().elementHandle()
+  pickDelay=new Promise(resolve=>{resumePick=resolve})
   await pickAction('查看最后 1 部').click()
+  await picker.locator('.pick-cards[aria-busy=true]').waitFor()
+  check('g83-loading',await picker.locator('.pick-slot[data-changing=true]>.pick-art:visible').count()===2 &&
+    await keptNode.isVisible() && await pickAction('查看最后 1 部').isDisabled())
+  resumePick()
   await pickAction('已到末组').waitFor()
   check('g8-partial',pickReads().at(-1).query.includes('keep=3') && await picker.locator('[data-slot="3"] .pick-pin[aria-pressed=true]').count()===1 && await pins.count()===2)
+  check('g83-stable',await keptNode.isVisible() && await keptNode.evaluate(el=>!el.closest('.pick-card').style.transform))
+  branchMode=true
+  await picker.locator('.pick-end button').click()
+  await pickAction('换一组').click()
+  await pickAction('← 上一组').click()
+  await pickAction('下一组').waitFor()
+  await pins.first().click()
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await pickAction('从这组继续 · 换 2 部').click()
+  await page.waitForFunction(()=>document.querySelector('[data-slot="2"] .pick-card')?.style.transform.includes('rotateY'))
+  check('g83-motion',await picker.locator('[data-slot="1"] .pick-card').evaluate(card=>!card.style.transform))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await pickAction('已到末组').waitFor()
+  check('g84-branch',pickReads().at(-1).query.includes('progress=more')&&await picker.locator('.pick-card h3').last().innerText()==='候选8')
+  await pickAction('← 上一组').click()
+  await pickAction('下一组').waitFor()
+  check('g84-preserve',await picker.locator('.pick-card h3').first().innerText()==='候选4')
+  branchMode=false
   const guestPicks=pickReads().length
   await page.setViewportSize(pickSize)
   await page.mouse.move(0,0)

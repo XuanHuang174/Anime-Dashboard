@@ -102,8 +102,10 @@ function PlanAction({item,mine}) {
   })}>{journal?.status==='error'?'手账暂不可用':'安排观看'}</button>
 }
 
-export function PickResults({data,origin,reveal,round,move,pin,scope,decide,changed}) {
-  const deck=useRef(null), animateOnMount=useRef(reveal)
+export function PickResults({data,origin,reveal,swapping,swapError,retry,append,round,move,pin,scope,decide,changed}) {
+  const deck=useRef(null), initial=useRef({group:data.group,reveal})
+  const busy=!!swapping
+  const disabled=changed||busy
   const mine=data.source==='mine'
   const {chosen,pins,onlyPinned}=round.entries[round.index]
   const size=onlyPinned?pins.length:data.results.length
@@ -112,6 +114,7 @@ export function PickResults({data,origin,reveal,round,move,pin,scope,decide,chan
     data.remaining<3-pins.length?'查看最后 1 部':pins.length===1?'换另外两部':'换另外一部'
   const winner=data.results[chosen]
   const forward=round.index<round.entries.length-1
+  const canAppend=forward&&pins.length>0&&!all&&round.seen<data.count
   const decisionFocus=useRef(false)
   const actionBar=useRef(null)
   function decideNow(cancel){
@@ -136,11 +139,14 @@ export function PickResults({data,origin,reveal,round,move,pin,scope,decide,chan
     return ()=>animation.kill()
   },[chosen,winner])
   useLayoutEffect(()=>{
-    if(!animateOnMount.current)return
+    const partial=data.group!==initial.current.group
+    if((!partial&&!initial.current.reveal)||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const kept=partial?round.entries[round.index].pins:[]
+    const targets=[...deck.current.children].filter(el=>!kept.includes(Number(el.dataset.slot)))
     const motion=gsap.matchMedia()
     motion.add('(prefers-reduced-motion: no-preference)',()=>{
       const timeline=gsap.timeline()
-      deck.current.querySelectorAll('.pick-slot').forEach((slot,i)=>{
+      targets.forEach((slot,i)=>{
         const back=slot.querySelector('.pick-art')
         const face=slot.querySelector('.pick-card')
         timeline.fromTo(back,{display:'grid',rotationY:0,transformPerspective:950},
@@ -150,40 +156,49 @@ export function PickResults({data,origin,reveal,round,move,pin,scope,decide,chan
       })
     })
     return ()=>motion.revert()
-  },[])
+    // Changes to pins or decision scope on this group must never restart the reveal.
+  },[data])
   const cards=<>
     {round.slots&&!winner && <div className="pick-guide" role="status">
-      {forward?'正在回看 · 回到最新组可调整保留':pins.length?
+      {busy?'正在更换未保留的作品…':forward?
+        round.seen===data.count?'正在回看 · 本轮已全部浏览':all?'已保留三部 · 取消一部可继续选片':
+        pins.length?'正在回看 · 继续选片会追加新组，已有组别不变':'正在回看 · 点图钉可带着这部继续选片':pins.length?
         all?'三部都已保留，取消保留后可换组':`已保留 ${pins.length} 部 · ${data.next?'换组时留在原位':'已到末组'}`:'点编号图钉保留作品，仅本轮有效'}
     </div>}
-    <div className="pick-grid pick-cards" ref={deck} data-decided={!!winner}>
+    <div className="pick-grid pick-cards" ref={deck} aria-busy={busy} inert={busy} data-decided={!!winner}>
     {data.results.map((item,index)=>{
       const slot=data.slots?.[index]??index+1
-      return <div key={item.key} data-slot={slot} style={{'--slot':slot}} className="pick-slot" data-winner={chosen===index}>
+      return <div key={item.key} data-slot={slot} data-changing={busy&&!pins.includes(slot)} style={{'--slot':slot}} className="pick-slot" data-winner={chosen===index}>
       <Back index={slot-1}/>
-      <Candidate {...{item,slot,mine,origin}} pin={round.slots&&!winner?pin:null} pinned={pins.includes(slot)} disabled={changed||forward} tag={data.conditions.tag} winner={chosen===index}/>
+      <Candidate {...{item,slot,mine,origin}} pin={round.slots&&!winner?pin:null} pinned={pins.includes(slot)} disabled={changed} tag={data.conditions.tag} winner={chosen===index}/>
     </div>})}
     </div>
     <div className="pick-turn" ref={actionBar} role="group" aria-label="选片操作">
+      {swapError&&<div className="pick-turn-hint" role="alert">{swapError}
+        <button type="button" disabled={disabled} onClick={retry}>重试换组</button>
+      </div>}
       {winner ? <>
         <div className="pick-verdict" role="status">今晚就看《{winner.title}》</div>
         <button type="button" className={size===1?'pick-decide':''} onClick={()=>decideNow(true)}>返回候选</button>
         <Link to={winner.href} state={mine?undefined:{discoveryReturn:origin}}>{mine?'查看手账':'查看资料'} ↗</Link>
         <PlanAction item={winner} mine={mine}/>
-        {size>1 && <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>重新决定</button>}
+        {size>1 && <button type="button" className="pick-decide" disabled={disabled} onClick={()=>decideNow(false)}>重新决定</button>}
       </> : <>
+        {canAppend && <button className="pick-append" type="button" disabled={disabled} onClick={append}>
+          从这组继续 · 换 {Math.min(3-pins.length,data.count-round.seen)} 部
+        </button>}
         {pins.length>0 && <div className="pick-scope">
           <strong>已保留 {pins.length} 部</strong>
-          {pins.length<data.results.length && <label><input type="checkbox" checked={onlyPinned} disabled={changed}
+          {pins.length<data.results.length && <label><input type="checkbox" checked={onlyPinned} disabled={disabled}
             onChange={event=>scope(event.target.checked)}/>只从保留中选</label>}
-          {!forward&&!all && <button disabled={changed} type="button" onClick={()=>pin(null)}>全部取消</button>}
+          {(!all||forward) && <button disabled={disabled} type="button" onClick={()=>pin(null)}>全部取消</button>}
         </div>}
-        <button type="button" disabled={changed||!round.index} onClick={()=>move(-1)}>← 上一组</button>
-        <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>
+        <button type="button" disabled={disabled||!round.index} onClick={()=>move(-1)}>← 上一组</button>
+        <button type="button" className="pick-decide" disabled={disabled} onClick={()=>decideNow(false)}>
           <i className="fa-solid fa-dice" aria-hidden="true"/>{size===1?(onlyPinned?'就看保留这部':'就看这部'):onlyPinned?'保留中选一部':'帮我定一部'}
         </button>
-        {all&&!forward?<button type="button" disabled={changed} onClick={()=>pin(null)}>取消全部保留</button>:
-        <button type="button" disabled={changed||!data.next} onClick={()=>move(1)}>{forward?'下一组':nextLabel}{data.next && <span aria-hidden="true"> →</span>}</button>}
+        {all&&!forward?<button type="button" disabled={disabled} onClick={()=>pin(null)}>取消全部保留</button>:
+        <button type="button" disabled={disabled||!data.next} onClick={()=>move(1)}>{forward?'下一组':nextLabel}{data.next && <span aria-hidden="true"> →</span>}</button>}
       </>}
       {changed && <span className="pick-turn-hint">条件已改，请先应用或撤销</span>}
     </div>

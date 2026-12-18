@@ -169,3 +169,13 @@
   .quick-pick-page .pick-image .pick-pin { font-size:12px; gap:3px; padding:2px 4px }
   .pick-pin[aria-pressed=false] span { display:none }
 }
+
+.pick-slot[data-changing=true]>.pick-card { visibility:hidden }
+.pick-slot[data-changing=true]>.pick-art { display:grid }
+.pick-cards[aria-busy=true] { cursor:progress }
+.quick-pick-page .pick-turn .pick-append { grid-column:1/-1; background:var(--explore-mint); box-shadow:2px 2px #111 }
+@media(min-width:761px) {
+  .pick-turn:has(.pick-append) .pick-scope { flex-basis:auto }
+  .pick-turn:has(.pick-append)::before { content:""; order:1; flex-basis:100%; height:0 }
+  .pick-turn:has(.pick-append)>button:not(.pick-append) { order:2 }
+}

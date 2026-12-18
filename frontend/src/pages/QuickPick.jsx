@@ -69,7 +69,10 @@ function PickWorkspace({session}){
     return action()
   }
   const choose=()=>request(()=>engine.read(source,{tag,type},'',null,slots.current))
-  const move=step=>request(()=>engine.move(step))
+  const move=step=>{
+    const partial=step===1&&s.round.index===s.round.entries.length-1&&s.round.entries[s.round.index].pins.length
+    return partial?engine.move(step):request(()=>engine.move(step))
+  }
   const retryPick=()=>request(engine.retry)
   const restart=s.conflict || (s.error && (source!==s.failed.source || tag!==s.failed.conditions.tag || type!==s.failed.conditions.type))
   const changed=d&&(source!==d.source||tag!==d.conditions.tag||type!==d.conditions.type)
@@ -85,13 +88,13 @@ function PickWorkspace({session}){
     <section aria-labelledby="pick-result-title">
       <div className="pick-result-heading">
         <h2 id="pick-result-title" ref={result} tabIndex={-1}>{d?'这次可以考虑':s.error?'选片暂未完成':'今天看什么？'}</h2>
-        {loading && <PublicLoading variant="pick" label="正在挑选候选作品" onRetry={retryPick}><></></PublicLoading>}
+        {loading&&!d && <PublicLoading variant="pick" label="正在挑选候选作品" onRetry={retryPick}><></></PublicLoading>}
         {s.status==='idle' && <span>{source==='mine'?'从我的想看中挑选':'点击任一卡背，翻开整组'}</span>}
         {d && <span role="status">{[d.source==='mine'?'我的想看':'公共作品',d.conditions.tag,d.conditions.type].filter(Boolean).join(' · ')}　{d.count} 部匹配 · 本次已浏览 {s.round.seen} 部{d.count>0 && (d.group ? ` · 第 ${d.group} 组` : ` · 第 ${Math.ceil(d.seen/3)} / ${Math.ceil(d.count/3)} 组`)}</span>}
       </div>
-      {(s.status==='idle'||loading) && <PickBacks loading={loading} choose={choose}/>}
+      {(s.status==='idle'||loading&&!d) && <PickBacks loading={loading} choose={choose}/>}
       {d&&!d.count&&<div className="pick-empty"><h3>这次没有匹配的作品</h3><p>可以主动减少题材或形式条件；这里不会自动放宽范围。</p><button type="button" onClick={()=>{setTag('');setType('')}}>清空题材与形式</button></div>}
-      {d?.results.length>0 && <PickResults round={s.round} move={move} pin={engine.pin} scope={engine.scope} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
+      {d?.results.length>0 && <PickResults swapping={s.swapping} swapError={s.swapError} retry={engine.retry} append={engine.continueFromHere} round={s.round} move={move} pin={engine.pin} scope={engine.scope} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
       {d&&d.count>0&&!d.next&&<div className="pick-end"><p>{d.count<=3?'当前范围只有这些作品，已完整展示。':'这一轮已浏览全部匹配作品。'}重新选片会开始新一轮，作品可能再次出现。</p><button type="button" disabled={changed||loading} onClick={()=>choose()}>重新选一轮</button></div>}
     </section>
   </main>

@@ -54,37 +54,61 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
   const emit=patch=>{state={...state,...patch};listeners.forEach(fn=>fn())}
   const current=id=>alive&&serial===id&&owner===getSession()
   const remember=({source,conditions,cursor},round)=>onIntent({source,conditions:{...conditions},cursor,round})
-  const read=async(source,conditions,cursor='',round=null,slots=round?.slots??false,keep='')=>{
+  const read=async(source,conditions,cursor='',round=null,slots=round?.slots??false,keep='',progress='')=>{
     if(!alive||getSession()!==owner||source==='mine'&&owner==='anonymous')return false
-    const id=++serial;abort?.abort();abort=new AbortController();last={source,conditions:{...conditions},cursor,round,slots,keep};emit({status:'loading',data:null,error:'',conflict:false,round:null})
+    const id=++serial;abort?.abort();abort=new AbortController()
+    last={source,conditions:{...conditions},cursor,round,slots,keep,progress}
+    const previous=keep?state.data:null
+    emit({status:'loading',data:previous,round:previous?state.round:null,swapping:keep,swapError:'',error:'',conflict:false,expired:false})
     try{
-      const {data}=await client.get('quick-pick/'+(slots?'v2/':'')+(source==='mine'?'mine/':''),{params:{...conditions,...(keep?{keep}:{}),...(cursor?{cursor}:{})},signal:abort.signal,optionalAuth:source==='public',connectionRetry:false})
+      const {data}=await client.get('quick-pick/'+(slots?'v2/':'')+(source==='mine'?'mine/':''),{params:{...conditions,...(keep?{keep}:{}),...(progress?{progress}:{}),...(cursor?{cursor}:{})},signal:abort.signal,optionalAuth:source==='public',connectionRetry:false})
       if(!current(id))return false
       validatePick(data,source,conditions,owner,slots)
+      if(previous){
+        const expected=Math.min(3-keep.length,previous.count-round.seen)
+        const mismatch=Array.from(keep,Number).some(slot=>
+          previous.results[previous.slots.indexOf(slot)]?.key!==data.results[data.slots.indexOf(slot)]?.key)
+        if(mismatch||data.count!==previous.count||data.seen!==round.seen+expected||
+          data.results.length!==keep.length+expected)throw Error('换组位置或进度异常')
+      }
       const accepted=acceptGroup(data,round,keep)
-      emit({status:'ready',data,error:'',round:accepted})
+      emit({status:'ready',data,swapping:'',error:'',round:accepted})
       remember(data,accepted)
       return true
     }catch(error){
       if(!current(id))return false
       const conflict=error?.response?.status===409,expired=error?.response?.status===401
-      emit({status:'error',data:null,failed:{source,conditions},conflict,expired,
+      const status=error?.response?.status
+      if(previous&&(!status||status===429||status>=500)){
+        emit({status:'ready',swapping:'',swapError:'换组未完成，已保留原组。'})
+        return false
+      }
+      emit({status:'error',swapping:'',data:null,round:null,failed:{source,conditions},conflict,expired,
         error:expired?'登录已过期，请重新登录后查看自己的想看。':conflict?'候选范围已变化或本次选片已过期，请重新选片。':'这次选片暂未完成，请重试，条件已保留。'})
       return false
     }
   }
   function updateEntry(patch){
     const {data,round}=state
-    if(!alive||!data||owner!==getSession())return false
+    if(!alive||!data||state.status!=='ready'||owner!==getSession())return false
     const updated={...round,entries:round.entries.map((entry,i)=>i===round.index?{...entry,...patch}:entry)}
-    emit({round:updated})
+    emit({round:updated,swapError:''})
     remember(data,updated)
     return true
   }
   return {subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},getSnapshot:()=>state,read,
+    continueFromHere(){
+      const {data,round,status}=state
+      if(status!=='ready'||!round?.slots||round.index===round.entries.length-1||round.seen>=data.count)return false
+      const {pins,chosen}=round.entries[round.index]
+      if(chosen!==-1||!pins.length||pins.length===3)return false
+      // Append after the newest signed position, retaining every intervening group.
+      return read(data.source,data.conditions,data.cursor,{...round,index:round.entries.length},
+        true,pins.join(''),round.entries.at(-1).cursor)
+    },
     move(step){
       const {data,round}=state
-      if(!data||![-1,1].includes(step))return false
+      if(state.status!=='ready'||!data||![-1,1].includes(step))return false
       const index=round.index+step
       if(index===round.entries.length&&data.next&&round.slots){
         const pins=round.entries[round.index].pins
@@ -97,7 +121,7 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
     },
     pin(slot){
       const {data,round}=state
-      if(!round?.slots||round.index!==round.entries.length-1||slot!==null&&!data.slots.includes(slot))return false
+      if(!round?.slots||slot!==null&&!data.slots.includes(slot))return false
       const {pins,chosen}=round.entries[round.index]
       if(chosen!==-1)return false
       return updateEntry({pins:slot===null?[]:pins.includes(slot)?pins.filter(p=>p!==slot):[...pins,slot].sort(),onlyPinned:false})
@@ -115,6 +139,6 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
       const eligible=data.results.map((_,i)=>i).filter(i=>!entry.onlyPinned||entry.pins.includes(data.slots[i]))
       updateEntry({chosen:cancel?-1:eligible[decidePick(eligible.length,eligible.indexOf(entry.chosen))]})
     },
-    retry:()=>last&&!state.conflict?read(last.source,last.conditions,last.cursor,last.round,last.slots,last.keep):false,
+    retry:()=>last&&!state.conflict&&!state.expired&&(state.status!=='ready'||state.swapError)?read(last.source,last.conditions,last.cursor,last.round,last.slots,last.keep,last.progress):false,
     activate(){alive=true},dispose(){alive=false;serial++;abort?.abort();state={status:'idle',data:null,error:'',conflict:false};listeners.clear()}}
 }

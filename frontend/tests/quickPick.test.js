@@ -113,6 +113,8 @@ test('pin all stays local, scoped decision and sparse final slots survive retry 
   c.scope(true);c.decide();assert.equal(current().chosen,2)
   c.decide(true);assert.equal(calls.length,1)
   assert.equal(await c.move(1),false)
+  assert.equal(c.getSnapshot().data.cursor,'group1')
+  assert.ok(c.getSnapshot().swapError)
   await c.retry()
   assert.deepEqual(calls[1],calls[2])
   assert.deepEqual(calls[1],{path:'quick-pick/v2/',params:{...conditions,cursor:'group1',keep:'3'}})
@@ -120,9 +122,54 @@ test('pin all stays local, scoped decision and sparse final slots survive retry 
   assert.equal(current().onlyPinned,false)
   c.scope(true);c.decide();assert.equal(current().chosen,1)
   c.decide(true)
-  await c.move(-1);assert.equal(c.pin(1),false)
+  await c.move(-1);assert.equal(c.pin(1),true);assert.equal(c.continueFromHere(),false)
   await c.move(1);assert.equal(calls.at(-1).params.keep,undefined)
   assert.equal(current().onlyPinned,true)
   owner='subject:7';assert.equal(c.pin(null),false)
+  c.dispose()
+})
+
+test('history appends from signed high water mark, keeps earlier groups and blocks competing actions',async()=>{
+  const calls=[],pending=deferred()
+  const response=(group,ids,seen)=>({data:{...batch(ids,group),count:8,seen,remaining:8-seen,next:seen<8?'group'+(group+1):null}})
+  const c=createPickController({getSession:()=> 'anonymous',client:{get:async(path,{params})=>{
+    calls.push(params)
+    if(params.progress)return pending.promise
+    if(params.cursor==='group2')return response(2,[4,5,6],6)
+    if(params.cursor==='group3')return response(3,[1,7,8],8)
+    return response(1,[1,2,3],3)
+  }}})
+  await c.read('public',conditions,'',null,true)
+  await c.move(1);await c.move(-1)
+  c.pin(1)
+  const original=c.getSnapshot().data
+  const swap=c.continueFromHere()
+  assert.deepEqual(calls.at(-1),{...conditions,cursor:'group1',progress:'group2',keep:'1'})
+  assert.equal(c.getSnapshot().data,original)
+  assert.equal(c.move(1),false)
+  assert.equal(c.pin(null),false)
+  assert.equal(c.continueFromHere(),false)
+  pending.resolve(response(3,[1,7,8],8))
+  assert.equal(await swap,true)
+  assert.deepEqual(c.getSnapshot().round.entries.map(e=>e.cursor),['group1','group2','group3'])
+  await c.move(-1);assert.equal(c.getSnapshot().data.group,2)
+  await c.move(1);assert.equal(c.getSnapshot().data.group,3)
+  assert.equal(c.getSnapshot().round.seen,8)
+  c.dispose()
+})
+test('mismatched replacement keeps the original, conflict clears it and prevents retry',async()=>{
+  let conflict=false
+  const c=createPickController({getSession:()=> 'anonymous',client:{get:async(path,{params})=>{
+    if(conflict)throw {response:{status:409}}
+    return {data:params.keep?batch([4,2],2,[1,3]):batch([1,2,3])}
+  }}})
+  await c.read('public',conditions,'',null,true)
+  c.pin(3)
+  assert.equal(await c.move(1),false)
+  assert.equal(c.getSnapshot().data.group,1)
+  conflict=true
+  await c.retry()
+  assert.equal(c.getSnapshot().data,null)
+  assert.equal(c.retry(),false)
   c.dispose()
 })
