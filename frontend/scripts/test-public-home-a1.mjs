@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f8-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g2-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -119,7 +119,20 @@ await context.route('**/*', async route => {
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
-  if (path === 'rankings/') {
+  if (path.startsWith('quick-pick/')) {
+    const filters={tags:['日常','治愈','喜剧','校园','恋爱','百合','科幻','奇幻','音乐'],types:['TV','WEB','OVA','剧场版']}
+    data={version:'quick-pick.e2.v1',filters}
+    if(path!=='quick-pick/options/'){
+      const mine=path==='quick-pick/mine/'
+      const items=rankingFixture(url).results.slice(0,3)
+      Object.assign(data,{source:mine?'mine':'public',owner_id:mine?41001:null,
+        conditions:{tag:url.searchParams.get('tag'),type:url.searchParams.get('type')},
+        cursor:'fixture',next:'more',count:4,seen:3,policy:{writes:false,personalized:false},
+        results:items.map((r,i)=>mine?{...r,key:'mine:'+(71+i),bangumi_id:null,record_id:71+i,href:'/dashboard?record='+(71+i),score:null}
+          :{...r,key:'public:'+r.bangumi_id,record_id:null})})
+    }
+  }
+  else if (path === 'rankings/') {
     if (rankingDelay) await rankingDelay
     data = rankingFixture(url)
     if (rankingMode === 'paged') {
@@ -587,6 +600,36 @@ try {
   await pickTool.click()
   await page.locator('.quick-pick-page').waitFor()
   check('plus-picker-under-directory', await current.getAttribute('href') === '/discover')
+  const picker=page.locator('.quick-pick-page')
+  const pickReads=()=>calls.filter(c=>['quick-pick/','quick-pick/mine/'].includes(c.path))
+  await picker.getByText('日常',{exact:true}).waitFor()
+  const pickSize=page.viewportSize()
+  for(const width of [1440,801,768,541,390,320]){
+    await page.setViewportSize({width,height:840})
+    check('g1-fit-'+width, await picker.evaluate(el=>document.documentElement.scrollWidth<=innerWidth &&
+      [...el.querySelectorAll('.pick-heading,.pick-topics,.pick-controls')].every(row=>row.scrollWidth<=row.clientWidth+1)))
+    if([1440,390,320].includes(width))await page.screenshot({path:fileURLToPath(new URL('picker-'+width+'.png',output))})
+  }
+  await picker.getByText('我的想看',{exact:true}).click()
+  await picker.getByText('继续挑公共作品').click()
+  await picker.getByText(/选片规则/).click()
+  check('g1-rules',await picker.locator('.pick-rules').isVisible())
+  await picker.getByText(/选片规则/).click()
+  await picker.getByText('治愈',{exact:true}).click()
+  await picker.locator('#pick-topic').click()
+  await picker.getByLabel('搜索题材',{exact:true}).fill('音乐')
+  await picker.getByRole('option',{name:'音乐'}).click()
+  await picker.getByLabel('作品形式').selectOption('TV')
+  check('g2-no-implicit-read',!pickReads().length)
+  await picker.locator('.pick-primary').click()
+  await picker.locator('.pick-card').first().waitFor()
+  check('g2-applied',pickReads().length===1 && new URLSearchParams(pickReads()[0].query).get('tag')==='音乐')
+  await picker.getByText('恢复默认').click()
+  check('g2-draft',await picker.getByText('换一组').isDisabled() && await picker.locator('.pick-card').count()===3)
+  await picker.getByText('撤销修改').click()
+  check('g2-undo',await picker.getByText('换一组').isEnabled() && await picker.getByLabel('作品形式').inputValue()==='TV' && pickReads().length===1)
+  await page.setViewportSize(pickSize)
+  await page.mouse.move(0,0)
   check('a2-picker-action', await navColor(page.locator('.pick-primary')) === 'rgb(255, 230, 109)')
   await navigation.getByText('本季新番').click()
   await page.locator('.season-page').waitFor()
@@ -1305,6 +1348,12 @@ try {
   await signedEpisode.locator('.discovery-entry-trigger').click()
   check('e6-status',await journalPage.locator('.discovery-status-popover:popover-open button').count()===4)
   broadcastMode='fresh'
+  await journalPage.goto(origin+'/pick')
+  await journalPage.locator('.pick-sources button').last().click()
+  check('g1-private-intent',pickReads().length===1)
+  await journalPage.locator('.pick-primary').click()
+  await journalPage.locator('.pick-card').first().waitFor()
+  check('g1-private',pickReads().at(-1).path==='quick-pick/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
   await journalPage.goto(origin+'/rankings?mine=hide_completed')
   const signedRanks = journalPage.locator('.ranking-row')
   await signedRanks.first().locator('.discovery-entry-trigger').waitFor()

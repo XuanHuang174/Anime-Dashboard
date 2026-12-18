@@ -12,17 +12,17 @@ await page.route('**/*',async route=>{const u=new URL(route.request().url());if(
 const errors=[],reads=[],writes=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(u.origin!==base||!u.pathname.startsWith('/api/'))return;if(u.pathname.startsWith('/api/quick-pick/')&&!u.pathname.includes('/options/'))reads.push(u.pathname);if(r.method()==='POST')writes.push(u.pathname)})
 const btn=name=>page.getByRole('button',{name,exact:true}),cards=()=>page.locator('.pick-card')
 const names=()=>page.locator('.pick-card h3').allTextContents()
-const choose=async()=>{const response=page.waitForResponse(r=>r.url().includes('/api/quick-pick/')&&!r.url().includes('/options/'));await btn('帮我选三部').click();assert.equal((await response).status(),200);await cards().first().waitFor()}
+const choose=async()=>{const response=page.waitForResponse(r=>r.url().includes('/api/quick-pick/')&&!r.url().includes('/options/'));await page.locator('.pick-primary').click();assert.equal((await response).status(),200);await cards().first().waitFor()}
 const tag=async value=>{await btn('选片题材').click();await page.getByLabel('搜索题材',{exact:true}).fill(value);await page.getByRole('option',{name:value,exact:true}).click()}
 await mkdir('../.tools/quick-pick-e2-qa',{recursive:true})
 try{
   await page.goto(base+'/pick');await btn('帮我选三部').waitFor();assert.equal(reads.length,0);assert.equal(await cards().count(),0)
-  assert.equal(await page.locator('option[value=mine]').evaluate(el=>el.disabled),true)
+  await btn('我的想看').click();await btn('继续挑公共作品').click();assert.equal(reads.length,0)
   await choose();assert.equal(await cards().count(),3);const all=[...await names()]
   for(const size of [3,2]){await btn('换一组').click();await page.waitForFunction(n=>document.querySelectorAll('.pick-card').length===n,size);await page.getByText(new RegExp(`本次已浏览 ${size===3?6:8} 部`)).waitFor();all.push(...await names())}
   assert.equal(new Set(all).size,8);assert.equal(await btn('换一组').count(),0)
   await tag('科幻');await page.getByLabel('作品形式',{exact:true}).selectOption('TV');await page.getByText(/条件已修改/).waitFor()
-  await btn('帮我选三部').click();await page.getByRole('heading',{name:'这次没有匹配的作品',exact:true}).waitFor();assert.equal(await cards().count(),0)
+  await page.locator('.pick-primary').click();await page.getByRole('heading',{name:'这次没有匹配的作品',exact:true}).waitFor();assert.equal(await cards().count(),0)
   await btn('清空题材与形式').click();await choose()
   const before=await names();await page.locator('.pick-card .pick-actions>a').first().click();await page.getByRole('link',{name:'← 返回帮我选番剧',exact:true}).click();await cards().first().waitFor();assert.deepEqual(await names(),before)
   await tag('日常');await page.getByLabel('作品形式',{exact:true}).selectOption('TV');await choose()
@@ -33,15 +33,15 @@ try{
   }
   assert.deepEqual(writes,[])
   await page.evaluate(f=>{localStorage.setItem('anime_journal_access_token',f.token);localStorage.setItem(`anime-dashboard:journal-display-mode:v1:${f.user_id}`,'edit');window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))},f)
-  await page.waitForFunction(()=>!document.querySelector('option[value=mine]')?.disabled)
-  await page.getByLabel('从哪里挑',{exact:true}).selectOption('mine');await btn('选片题材').click();await page.getByRole('option',{name:'不限题材',exact:true}).click();await page.getByLabel('作品形式',{exact:true}).selectOption('')
+  await page.locator('.pick-sources button:enabled .fa-bookmark').waitFor()
+  await btn('我的想看').click();await btn('选片题材').click();await page.getByRole('option',{name:'不限题材',exact:true}).click();await page.getByLabel('作品形式',{exact:true}).selectOption('')
   await choose();assert.equal(await cards().count(),3);assert.ok((await names()).every(n=>n.includes('本人想看')))
   assert.equal(writes.length,0);const own=await names()
   // Expired/changed cohort remains explicit, with no implicit fallback.
   await page.route('**/api/quick-pick/mine/**',async route=>route.fulfill({status:409,json:{detail:'synthetic changed cohort'}}))
-  await btn('重新选一轮').click();await btn('按当前条件重新选片').waitFor();assert.equal(await cards().count(),0)
+  await page.locator('.pick-end button').click();await btn('按当前条件重新选片').waitFor();assert.equal(await cards().count(),0)
   await page.unroute('**/api/quick-pick/mine/**');await btn('按当前条件重新选片').click();await cards().first().waitFor();assert.deepEqual(new Set(await names()),new Set(own))
-  await page.getByLabel('从哪里挑',{exact:true}).selectOption('public');await choose()
+  await btn('公共作品').click();await choose()
   const want=page.getByRole('button',{name:/^将.+加入想看$/}).first();await want.waitFor();const wantedTitle=await want.locator('xpath=ancestor::article').locator('h3').textContent();await want.click()
   const wantedCard=cards().filter({has:page.getByRole('heading',{name:wantedTitle,exact:true})})
   await wantedCard.locator('.discovery-owned').waitFor();assert.equal(writes.filter(p=>/\/discovery\/\d+\/want\//.test(p)).length,1)

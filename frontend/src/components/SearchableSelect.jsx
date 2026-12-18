@@ -7,6 +7,7 @@ function SearchableSelect({
   options,
   allOption,
   searchPlaceholder,
+  placeholder,
   emptyText = '没有匹配选项',
   searchable = true,
   disabled = false,
@@ -139,7 +140,7 @@ function SearchableSelect({
           }
         }}
       >
-        <span className="truncate">{selectedOption.label}</span>
+        <span className="truncate">{placeholder && value==='' ? placeholder : selectedOption.label}</span>
         <i className={`fa-solid fa-chevron-down searchable-select__chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true" />
       </button>
 

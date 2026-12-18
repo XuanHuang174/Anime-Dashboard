@@ -4,7 +4,7 @@ import api from '../api/api.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import {usePublicSession} from '../hooks/usePublicReturn.js'
 import {createPickController,pickIntent} from '../utils/quickPick.js'
-import SearchableSelect from '../components/SearchableSelect.jsx'
+import QuickPickControls from '../components/QuickPickControls.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import DiscoveryJournalProvider,{DiscoveryJournalAction} from '../components/DiscoveryJournal.jsx'
 import {DiscoveryPoster,DiscoveryRating} from './Discover.jsx'
@@ -16,6 +16,7 @@ export default function QuickPick(){const session=useSeriesSession();return <Pic
 function PickWorkspace({session}){
   const location=useLocation(),login=usePublicSession(),saved=useRef(pickIntent(location.key,session))
   const [source,setSource]=useState(saved.current?.source||'public'),[tag,setTag]=useState(saved.current?.conditions.tag||''),[type,setType]=useState(saved.current?.conditions.type||'')
+  const [optionsFailed,setOptionsFailed]=useState(false),[attempt,retry]=useState(0)
   const [filters,setFilters]=useState({tags:[],types:['TV','WEB','OVA','剧场版']})
   const root=useRef(null),result=useRef(null),restore=useRef(saved.current?.y||0),scrollRequested=useRef(false)
   const engine=useMemo(()=>createPickController({client:api,getSession:seriesSession,onIntent:value=>pickIntent(location.key,session,{...value,y:window.scrollY})}),[location.key,session])
@@ -24,9 +25,14 @@ function PickWorkspace({session}){
   useEffect(()=>{
     // Reuse the public vocabulary without loading any selection or private data.
     const abort=new AbortController()
-    api.get('quick-pick/options/',{optionalAuth:true,connectionRetry:false,signal:abort.signal}).then(({data})=>{if(!abort.signal.aborted&&Array.isArray(data.filters?.tags))setFilters({tags:data.filters.tags,types:['TV','WEB','OVA','剧场版']})}).catch(()=>{})
+    setOptionsFailed(false)
+    api.get('quick-pick/options/',{optionalAuth:true,connectionRetry:false,signal:abort.signal}).then(({data})=>{
+      const tags=data.filters?.tags
+      if(!Array.isArray(tags)||!tags.length||!tags.every(t=>typeof t==='string'))throw Error('题材不可用')
+      if(!abort.signal.aborted)setFilters(previous=>({...previous,tags}))
+    }).catch(()=>{if(!abort.signal.aborted)setOptionsFailed(true)})
     return()=>abort.abort()
-  },[])
+  },[attempt])
   useEffect(()=>{if(d)setFilters(d.filters)},[d])
   useEffect(()=>{
     const save=()=>{const old=pickIntent(location.key,session);if(old)pickIntent(location.key,session,{...old,y:window.scrollY})}
@@ -48,21 +54,12 @@ function PickWorkspace({session}){
   const mineAllowed=login.authenticated&&!login.checking&&session!=='anonymous'
   const origin={pathname:'/pick',search:'',key:location.key,index:window.history.state?.idx}
   return <main ref={root} className="discovery-page quick-pick-page">
-    <div className="pick-breadcrumb"><Link to="/discover">← 动画目录</Link><Link to="/recommendations">为我推荐 ↗</Link></div>
-    <header className="workspace-title"><h1>帮我选番剧</h1><span>少量条件 · 三部候选</span></header>
-    <form className="pick-controls" aria-label="轻量选片条件" onSubmit={e=>{e.preventDefault();choose()}}>
-      <label>从哪里挑<select aria-label="从哪里挑" value={source} disabled={loading} onChange={e=>setSource(e.target.value)}><option value="public">公共选片范围</option><option value="mine" disabled={!mineAllowed}>我的想看{!mineAllowed?'（登录后可用）':''}</option></select></label>
-      <label className="workspace-topic-field">想看什么题材<SearchableSelect id="pick-topic" value={tag} onChange={setTag} options={filters.tags} allOption={{value:'',label:'不限题材'}} searchPlaceholder="搜索题材" emptyText="没有匹配题材" label="选片题材" disabled={loading}/></label>
-      <label>作品形式<select aria-label="作品形式" value={type} disabled={loading} onChange={e=>setType(e.target.value)}><option value="">不限形式</option>{filters.types.map(v=><option key={v}>{v}</option>)}</select></label>
-      <button className="pick-primary" type="submit" disabled={loading||source==='mine'&&!mineAllowed}>{loading?'正在挑选…':'帮我选三部'}</button>
-      <p className="pick-hint">{source==='mine'?'只读取本人的想看，含尚未关联公共条目的记录。未确认形式的作品仅在“不限形式”中展示。':'从已放送、日本、TV／WEB／OVA／剧场版、至少 100 人评分且已通过准入的公共作品中挑选。'}{!mineAllowed&&<> <Link to="/login" state={{from:location}}>登录使用我的想看 ↗</Link></>}</p>
-    </form>
-    <p className="pick-note">条件只用于这一次选片，不改变偏好和原有安排。修改条件后点击“帮我选三部”生效。</p>
-    {changed&&<p className="pick-draft" role="status">条件已修改，下方仍为上次结果。点击“帮我选三部”重新挑选。</p>}
+    <QuickPickControls {...{source,setSource,tag,setTag,type,setType,filters,mineAllowed,loading,changed,choose,optionsFailed}}
+      checking={login.checking} applied={d} retryOptions={()=>retry(n=>n+1)}/>
     {s.error&&<div className="pick-error" role="alert"><p>{s.error}</p><button type="button" onClick={()=>s.conflict?choose():engine.retry()}>{s.conflict?'按当前条件重新选片':'重试本次选片'}</button></div>}
     {loading&&<PublicLoading variant="rows" label="正在挑选这次的三部候选" onRetry={()=>engine.retry()}/>}
-    <section aria-labelledby="pick-result-title"><div className="pick-result-heading"><h2 id="pick-result-title" ref={result} tabIndex={-1}>{d?'这次可以考虑':'选好条件，再翻开三部作品'}</h2>{d&&<span>{d.count} 部匹配 · 本次已浏览 {d.seen} 部</span>}{d&&d.next&&<button type="button" disabled={loading||changed} onClick={()=>choose(d.next)}>换一组</button>}</div>
-      {s.status==='idle'&&<p className="pick-empty">从公共作品开始，也可以回到自己的想看里挑选。</p>}
+    <section aria-labelledby="pick-result-title"><div className="pick-result-heading"><h2 id="pick-result-title" ref={result} tabIndex={-1}>{d?'这次可以考虑':'今天看什么？'}</h2>{d&&<span>{d.count} 部匹配 · 本次已浏览 {d.seen} 部</span>}{d&&d.next&&<button type="button" disabled={loading||changed} onClick={()=>choose(d.next)}>换一组</button>}</div>
+      {s.status==='idle'&&<p className="pick-empty">{source==='mine'?'从你的想看中挑选，未确认形式的作品仅在「不限形式」中出现。':'不选条件，也可以直接开始。'}</p>}
       {d&&!d.count&&<div className="pick-empty"><h3>这次没有匹配的作品</h3><p>可以主动减少题材或形式条件；这里不会自动放宽范围。</p><button type="button" onClick={()=>{setTag('');setType('')}}>清空题材与形式</button></div>}
       {d&&d.results.length>0&&<DiscoveryJournalProvider items={d.source==='public'?d.results:[]}><div className="pick-cards">{d.results.map(item=><article key={item.key} className="pick-card">
         <Link to={item.href} state={d.source==='public'?{discoveryReturn:origin}:undefined} className="pick-cover" aria-label={`查看${item.title}`}><DiscoveryPoster item={item}/></Link>

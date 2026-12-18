@@ -31,7 +31,7 @@
   color: white;
   box-shadow: var(--explore-shadow);
 }
-.public-site-layout :is(.rankings-controls, .season-controls, .quick-pick-page .pick-controls) {
+.public-site-layout :is(.rankings-controls, .season-controls) {
   border: 1px solid var(--explore-ink);
   background: var(--explore-paper);
   padding: 12px 14px;
