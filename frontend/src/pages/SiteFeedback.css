@@ -1,4 +1,4 @@
-.site-feedback-page{max-width:1040px;width:100%;box-sizing:border-box;padding:24px 24px 70px;margin:auto;color:#111}
+.site-feedback-page{max-width:1040px;width:100%;box-sizing:border-box;padding:24px 24px 70px;margin:0 auto;color:#111}
 .site-feedback-page .workspace-title h1{font-size:30px}.feedback-tabs,.feedback-actions,.feedback-list-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}
 .site-feedback-page :is(button,input,select,textarea),.admin-feedback-panel :is(button,input,select,textarea){color:#111;font:inherit;max-width:100%;min-width:0;min-height:44px;border:2px solid #111;background:#fffdf9;padding:10px 13px;box-sizing:border-box;border-radius:0}
 .site-feedback-page button,.admin-feedback-panel button{cursor:pointer;font-weight:800}.site-feedback-page button:not(:disabled):hover,.admin-feedback-panel button:not(:disabled):hover{background:#e5f6f0;color:#111}
@@ -14,3 +14,66 @@
 .feedback-receipt{font-family:monospace;font-size:13px;overflow-wrap:anywhere}.feedback-record{border-top:2px solid #111;padding:18px 0;margin-top:18px}.feedback-record header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}.feedback-record header>span{background:#ffe66d;padding:3px 8px}
 .admin-feedback-panel{margin:30px auto;max-width:1200px;color:#111}.admin-feedback-panel>h2{font-size:28px;font-weight:900;background:#ffe66d;padding:15px;border:3px solid #111;margin-bottom:20px}
 @media(max-width:640px){.site-feedback-page{padding:18px 18px 50px}.feedback-sheet{padding:15px}.feedback-fields{grid-template-columns:1fr;gap:0}.feedback-actions button{flex:1 1 auto}.site-feedback-page .workspace-title{flex-wrap:wrap}.site-feedback-page .workspace-title h1{font-size:25px}}
+
+/* Keep the title and tabs anchored when the shorter list replaces the form. */
+html:has(.site-feedback-page) { scrollbar-gutter:stable }
+.site-feedback-page .workspace-title { margin:0 }
+.site-feedback-page .feedback-sheet {
+  background:#fffdf9;
+  box-shadow:4px 4px #4ecdc4;
+  padding:clamp(16px,3vw,28px);
+}
+.site-feedback-page .feedback-sheet>p:first-child {
+  margin:0 0 12px;
+  border-left:4px solid #4ecdc4;
+  padding:6px 12px;
+  background:#e5f6f0;
+  font-size:14px;
+}
+.site-feedback-page .feedback-sheet :is(input,textarea,select) { background:white }
+.site-feedback-page .feedback-sheet textarea {
+  padding:14px;
+  font-size:16px;
+  font-weight:400;
+  line-height:1.7;
+  min-height:180px;
+  box-shadow:3px 3px #111;
+}
+.site-feedback-page .feedback-sheet textarea:focus {
+  outline:2px solid #087c72;
+  outline-offset:-4px;
+}
+.site-feedback-page .feedback-sheet fieldset>small {
+  display:block;
+  text-align:right;
+  margin-top:-6px;
+  color:#63564e;
+  font-variant-numeric:tabular-nums;
+}
+.site-feedback-page .feedback-list-tools {
+  display:grid;
+  grid-template-columns:minmax(0,200px) max-content;
+  align-items:end;
+  margin:0 0 18px;
+  padding-bottom:18px;
+  border-bottom:1px dashed #aa9f98;
+}
+.site-feedback-page .feedback-list-tools label { margin:0 }
+.site-feedback-page .feedback-list-tools :is(select,button) {
+  height:44px;
+  padding:0 12px;
+  font-size:14px;
+}
+.site-feedback-page .feedback-sheet .feedback-empty {
+  padding:28px 12px;
+  background:#fff5ee;
+  text-align:center;
+  margin:0;
+}
+@media(max-width:640px) {
+  .site-feedback-page .feedback-fields label { margin:8px 0 }
+  .site-feedback-page .workspace-title { gap:8px }
+  .site-feedback-page .workspace-title button { font-size:13px; padding-inline:8px }
+  .site-feedback-page .feedback-list-tools { gap:8px }
+  .site-feedback-page .feedback-list-tools :is(select,button) { padding-inline:6px }
+}

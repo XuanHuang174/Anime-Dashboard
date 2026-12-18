@@ -66,7 +66,7 @@
   text-underline-offset: 4px;
 }
 .catalog-panel footer button[type=submit] { background: var(--explore-yellow); box-shadow: 3px 3px var(--explore-ink); }
-.discovery-page .discovery-filter-toggle[aria-expanded=true] { font-weight: 900; }
+.discovery-page .discovery-filter-toggle { font-weight: 800; }
 .public-site-layout .discovery-result-bar .catalog-chips {
   flex: 1 0 100%;
   justify-content: start;
