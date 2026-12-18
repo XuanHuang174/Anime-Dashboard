@@ -173,3 +173,51 @@ test('mismatched replacement keeps the original, conflict clears it and prevents
   assert.equal(c.retry(),false)
   c.dispose()
 })
+
+test('decision scope is explicit, local and reset on edits; rerolls stay among pins',async()=>{
+  let reads=0
+  const c=createPickController({getSession:()=> 'anonymous',client:{get:async()=>{
+    reads++;return {data:batch([1,2,3])}
+  }}})
+  const entry=()=>c.getSnapshot().round.entries[0]
+  await c.read('public',conditions,'',null,true)
+  assert.equal(c.scope(true),false)
+  c.pin(1);c.pin(3)
+  assert.equal(c.scope('true'),false)
+  assert.equal(c.scope(true),true)
+  c.decide()
+  const first=entry().chosen
+  assert.equal(c.scope(false),false)
+  assert.equal(c.pin(2),false)
+  c.decide()
+  assert.deepEqual([first,entry().chosen].sort(),[0,2])
+  c.decide(true)
+  assert.equal(entry().onlyPinned,true)
+  c.pin(2)
+  assert.equal(entry().onlyPinned,false)
+  assert.equal(c.scope(true),false)
+  c.pin(null)
+  assert.equal(c.scope(true),false)
+  assert.equal(reads,1)
+  c.dispose()
+})
+test('no duplicate pending replacement; expired login clears results and prevents replay',async()=>{
+  const pending=deferred()
+  let reads=0
+  const c=createPickController({getSession:()=> 'subject:7',client:{get:async()=>{
+    if(++reads===1)return {data:batch([1,2,3])}
+    await pending.promise
+    throw {response:{status:401}}
+  }}})
+  await c.read('public',conditions,'',null,true)
+  c.pin(1)
+  const swapping=c.move(1)
+  assert.equal(c.retry(),false)
+  pending.resolve()
+  assert.equal(await swapping,false)
+  assert.equal(c.getSnapshot().data,null)
+  assert.equal(c.getSnapshot().round,null)
+  assert.equal(c.retry(),false)
+  assert.equal(reads,2)
+  c.dispose()
+})

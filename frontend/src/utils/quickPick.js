@@ -128,17 +128,17 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
     },
     scope(onlyPinned){
       const entry=state.round?.entries[state.round.index]
-      if(!entry?.pins.length||entry.chosen!==-1)return false
+      if(typeof onlyPinned!=='boolean'||!entry?.pins.length||entry.pins.length===state.data.results.length||entry.chosen!==-1)return false
       return updateEntry({onlyPinned})
     },
     decide(cancel=false){
       const {data,round}=state
-      if(!data?.results.length||owner!==getSession()||!alive)return
+      if(state.status!=='ready'||!data?.results.length||owner!==getSession()||!alive)return
       const {entries,index}=round
       const entry=entries[index]
       const eligible=data.results.map((_,i)=>i).filter(i=>!entry.onlyPinned||entry.pins.includes(data.slots[i]))
       updateEntry({chosen:cancel?-1:eligible[decidePick(eligible.length,eligible.indexOf(entry.chosen))]})
     },
-    retry:()=>last&&!state.conflict&&!state.expired&&(state.status!=='ready'||state.swapError)?read(last.source,last.conditions,last.cursor,last.round,last.slots,last.keep,last.progress):false,
+    retry:()=>last&&!state.conflict&&!state.expired&&!state.swapping&&(state.status!=='ready'||state.swapError)?read(last.source,last.conditions,last.cursor,last.round,last.slots,last.keep,last.progress):false,
     activate(){alive=true},dispose(){alive=false;serial++;abort?.abort();state={status:'idle',data:null,error:'',conflict:false};listeners.clear()}}
 }

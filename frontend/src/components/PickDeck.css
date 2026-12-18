@@ -30,7 +30,7 @@
 }
 .pick-art::before { top:6%;right:10% }
 .pick-art::after { bottom:6%;left:10%;rotate:-8deg }
-.pick-slot { display:grid; position:relative; min-width:0 }
+.pick-slot { scroll-margin-top:110px; display:grid; position:relative; min-width:0 }
 .pick-slot>.pick-art { display:none; z-index:1 }
 .pick-card {
   display:flex; flex-direction:column; min-width:0;
@@ -178,4 +178,20 @@
   .pick-turn:has(.pick-append) .pick-scope { flex-basis:auto }
   .pick-turn:has(.pick-append)::before { content:""; order:1; flex-basis:100%; height:0 }
   .pick-turn:has(.pick-append)>button:not(.pick-append) { order:2 }
+}
+
+.pick-number[data-pinned=true] {
+  display:inline-flex; gap:4px; align-items:center; color:white; background:#111;
+  box-shadow:3px 3px var(--explore-mint); transform:none; font-size:13px
+}
+.pick-verdict small {
+  display:inline-block; padding:2px 7px; margin-right:8px; background:var(--explore-mint);
+  font-size:13px; color:#111; font-weight:800
+}
+.pick-turn .pick-retry { margin-inline-start:6px }
+@media(max-width:760px) {
+  .pick-number[data-pinned=true] { font-size:12px; gap:2px; padding:2px 4px }
+  .pick-verdict small { font-size:12px; margin-right:5px }
+  .pick-turn:has(.pick-retry) .pick-turn-hint { font-size:12px }
+  .pick-slot:focus-visible { outline:3px solid #087c72; outline-offset:4px }
 }

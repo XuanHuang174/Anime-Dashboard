@@ -58,21 +58,32 @@ function PickWorkspace({session}){
   }
   useLayoutEffect(()=>{
     if(s.status!=='ready'||!scrollRequested.current||!result.current)return
+    const partial=scrollRequested.current==='partial'
     scrollRequested.current=false
-    result.current.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
-    result.current.focus({preventScroll:true})
-  },[d,s.status])
+    if(s.swapError){
+      root.current.querySelector('.pick-retry')?.focus({preventScroll:true})
+      return
+    }
+    // A tall mobile deck can put the first new work below the sticky controls.
+    const cards=root.current.querySelectorAll('.pick-slot')
+    const firstNew=[...cards].find(card=>card.dataset.kept==='false')
+    const target=partial&&firstNew&&firstNew!==cards[0]&&matchMedia('(max-width:760px)').matches
+      ?firstNew:result.current
+    target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    target.focus({preventScroll:true})
+  },[d,s.status,s.swapError])
   const request=action=>{
     saved.current=null
-    scrollRequested.current=true
     restore.current=0
-    return action()
+    scrollRequested.current=true
+    const pending=action()
+    if(!pending)scrollRequested.current=false
+    else if(engine.getSnapshot().swapping)scrollRequested.current='partial'
+    return pending
   }
   const choose=()=>request(()=>engine.read(source,{tag,type},'',null,slots.current))
-  const move=step=>{
-    const partial=step===1&&s.round.index===s.round.entries.length-1&&s.round.entries[s.round.index].pins.length
-    return partial?engine.move(step):request(()=>engine.move(step))
-  }
+  const move=step=>request(()=>engine.move(step))
+  const append=()=>request(engine.continueFromHere)
   const retryPick=()=>request(engine.retry)
   const restart=s.conflict || (s.error && (source!==s.failed.source || tag!==s.failed.conditions.tag || type!==s.failed.conditions.type))
   const changed=d&&(source!==d.source||tag!==d.conditions.tag||type!==d.conditions.type)
@@ -94,7 +105,7 @@ function PickWorkspace({session}){
       </div>
       {(s.status==='idle'||loading&&!d) && <PickBacks loading={loading} choose={choose}/>}
       {d&&!d.count&&<div className="pick-empty"><h3>这次没有匹配的作品</h3><p>可以主动减少题材或形式条件；这里不会自动放宽范围。</p><button type="button" onClick={()=>{setTag('');setType('')}}>清空题材与形式</button></div>}
-      {d?.results.length>0 && <PickResults swapping={s.swapping} swapError={s.swapError} retry={engine.retry} append={engine.continueFromHere} round={s.round} move={move} pin={engine.pin} scope={engine.scope} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
+      {d?.results.length>0 && <PickResults swapping={s.swapping} swapError={s.swapError} retry={retryPick} append={append} round={s.round} move={move} pin={engine.pin} scope={engine.scope} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
       {d&&d.count>0&&!d.next&&<div className="pick-end"><p>{d.count<=3?'当前范围只有这些作品，已完整展示。':'这一轮已浏览全部匹配作品。'}重新选片会开始新一轮，作品可能再次出现。</p><button type="button" disabled={changed||loading} onClick={()=>choose()}>重新选一轮</button></div>}
     </section>
   </main>

@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g84-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g86-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -45,7 +45,7 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
-let branchMode=false,pickDelay, resumePick, pickConflict=false
+let swapFails=false,branchMode=false,pickDelay, resumePick, pickConflict=false
 let rankingMode = 'ready', rankingDelay
 function rankingFixture(url) {
   const options = Object.fromEntries(url.searchParams)
@@ -125,6 +125,7 @@ await context.route('**/*', async route => {
     data={version:'quick-pick.e2.v1',contracts:['quick-pick.g8.v2'],filters}
     if(path!=='quick-pick/options/'){
       await pickDelay
+      if(swapFails&&url.searchParams.has('keep'))return route.fulfill({status:503,json:{detail:'synthetic outage'}})
       if(pickConflict)return route.fulfill({status:409,json:{detail:'expired'}})
       const mine=path==='quick-pick/v2/mine/'
       const items=rankingFixture(url).results.slice(0,3)
@@ -715,14 +716,38 @@ try {
   await pickAction('就看保留这部').click()
   check('g8-scope',await picker.locator('[data-slot="3"] .pick-stamp').count()===1 && pickReads().length===readsBeforePins)
   await pickAction('返回候选').click()
+  check('g85-scope-restored',await picker.getByLabel('只从保留中选').isChecked())
+  await pins.first().click()
+  check('g85-reset',!await picker.getByLabel('只从保留中选').isChecked())
+  await pickAction('帮我定一部').click()
+  check('g85-default',(await verdict.innerText()).includes('本组全部 3 部')&&await picker.locator('[data-pinned=true]').count()===2)
+  await pickAction('返回候选').click()
+  await picker.getByLabel('只从保留中选').check()
+  await pickAction('保留中选一部').click()
+  const scopedFirst=await picker.locator('[data-winner=true]').getAttribute('data-slot')
+  await pickAction('重新决定').click()
+  const scopedSecond=await picker.locator('[data-winner=true]').getAttribute('data-slot')
+  check('g85-scoped-reroll',[scopedFirst,scopedSecond].sort().join('')==='13'&&pickReads().length===readsBeforePins)
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:700})
+    check('g85-verdict-'+width,await picker.locator('.pick-turn').evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth))
+  }
+  await pickAction('返回候选').click()
+  await pins.first().click()
   const keptNode=await pins.last().elementHandle()
-  pickDelay=new Promise(resolve=>{resumePick=resolve})
+  swapFails=true
   await pickAction('查看最后 1 部').click()
+  await pickAction('重试换组').waitFor()
+  check('g86-error',await picker.locator('.pick-retry:focus').count()===1&&await keptNode.isVisible())
+  swapFails=false
+  pickDelay=new Promise(resolve=>{resumePick=resolve})
+  await pickAction('重试换组').click()
   await picker.locator('.pick-cards[aria-busy=true]').waitFor()
   check('g83-loading',await picker.locator('.pick-slot[data-changing=true]>.pick-art:visible').count()===2 &&
     await keptNode.isVisible() && await pickAction('查看最后 1 部').isDisabled())
   resumePick()
   await pickAction('已到末组').waitFor()
+  check('g86-retry-anchor',await picker.locator('#pick-result-title').evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top>=80&&el.getBoundingClientRect().top<innerHeight/2))
   check('g8-partial',pickReads().at(-1).query.includes('keep=3') && await picker.locator('[data-slot="3"] .pick-pin[aria-pressed=true]').count()===1 && await pins.count()===2)
   check('g83-stable',await keptNode.isVisible() && await keptNode.evaluate(el=>!el.closest('.pick-card').style.transform))
   branchMode=true
@@ -737,6 +762,8 @@ try {
   check('g83-motion',await picker.locator('[data-slot="1"] .pick-card').evaluate(card=>!card.style.transform))
   await page.emulateMedia({reducedMotion:'reduce'})
   await pickAction('已到末组').waitFor()
+  await page.waitForFunction(()=>document.activeElement?.dataset.slot==='2'&&document.activeElement.getBoundingClientRect().top>=80&&document.activeElement.getBoundingClientRect().top<180)
+  check('g86-mobile-anchor',await picker.locator('[data-slot="2"]:focus').count()===1)
   check('g84-branch',pickReads().at(-1).query.includes('progress=more')&&await picker.locator('.pick-card h3').last().innerText()==='候选8')
   await pickAction('← 上一组').click()
   await pickAction('下一组').waitFor()
@@ -1472,7 +1499,10 @@ try {
     !await journalPage.locator('.pick-card .catalog-score,.pick-votes,.pick-card .discovery-member-actions').count() &&
     await journalPage.locator('.pick-card').first().evaluate(el=>!el.style.transform))
   check('g1-private',pickReads().at(-1).path==='quick-pick/v2/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
+  await journalPage.locator('.pick-pin').nth(1).click()
+  await journalPage.getByLabel('只从保留中选').check()
   await journalPage.locator('.pick-decide').click()
+  check('g85-private',await journalPage.locator('[data-slot="2"] .pick-stamp').count()===1&&await journalPage.locator('.pick-turn a').last().getAttribute('href')==='/dashboard?arrange=72')
   check('g6-private', (await journalPage.locator('.pick-turn a').last().getAttribute('href')).startsWith('/dashboard?arrange=') && pickReads().length===guestPicks+1)
   await journalPage.locator('.pick-sources button').first().click()
   await journalPage.locator('.pick-primary').click()

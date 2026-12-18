@@ -72,7 +72,7 @@ function Candidate({item,slot,mine,origin,tag,winner,pin,pinned,disabled}) {
     {pin ? <button className="pick-number pick-pin" type="button" aria-pressed={pinned}
       aria-label={`保留第 ${slot} 部《${item.title}》`} disabled={disabled} onClick={()=>pin(slot)}>
       0{slot}<i className="fa-solid fa-thumbtack" aria-hidden="true"/><span>{pinned?'已保留':'保留'}</span>
-    </button> : <span className="pick-number">0{slot}</span>}
+    </button> : <span className="pick-number" data-pinned={pinned}>0{slot}{pinned&&<><i className="fa-solid fa-thumbtack" aria-hidden="true"/> 已保留</>}</span>}
     </div>
     <div className="pick-card-copy">
       <p className="pick-meta">{item.release||item.season||item.year||'日期待补'} · {item.type||'形式待确认'}</p>
@@ -110,6 +110,7 @@ export function PickResults({data,origin,reveal,swapping,swapError,retry,append,
   const {chosen,pins,onlyPinned}=round.entries[round.index]
   const size=onlyPinned?pins.length:data.results.length
   const all=pins.length===3
+  const decisionRange=onlyPinned?(size===1?'已确认保留作品':`从保留的 ${size} 部中选出`):`从本组全部 ${size} 部中选出`
   const nextLabel=!data.next?'已到末组':!pins.length?'换一组':
     data.remaining<3-pins.length?'查看最后 1 部':pins.length===1?'换另外两部':'换另外一部'
   const winner=data.results[chosen]
@@ -168,17 +169,17 @@ export function PickResults({data,origin,reveal,swapping,swapError,retry,append,
     <div className="pick-grid pick-cards" ref={deck} aria-busy={busy} inert={busy} data-decided={!!winner}>
     {data.results.map((item,index)=>{
       const slot=data.slots?.[index]??index+1
-      return <div key={item.key} data-slot={slot} data-changing={busy&&!pins.includes(slot)} style={{'--slot':slot}} className="pick-slot" data-winner={chosen===index}>
+      return <div key={item.key} role="group" tabIndex={-1} aria-label={`候选 ${slot} · ${item.title}`} data-slot={slot} data-kept={pins.includes(slot)} data-changing={busy&&!pins.includes(slot)} style={{'--slot':slot}} className="pick-slot" data-winner={chosen===index}>
       <Back index={slot-1}/>
       <Candidate {...{item,slot,mine,origin}} pin={round.slots&&!winner?pin:null} pinned={pins.includes(slot)} disabled={changed} tag={data.conditions.tag} winner={chosen===index}/>
     </div>})}
     </div>
     <div className="pick-turn" ref={actionBar} role="group" aria-label="选片操作">
       {swapError&&<div className="pick-turn-hint" role="alert">{swapError}
-        <button type="button" disabled={disabled} onClick={retry}>重试换组</button>
+        <button className="pick-retry" type="button" disabled={disabled} onClick={retry}>重试换组</button>
       </div>}
       {winner ? <>
-        <div className="pick-verdict" role="status">今晚就看《{winner.title}》</div>
+        <div className="pick-verdict" role="status">{pins.length>0&&<small>{decisionRange}</small>}今晚就看《{winner.title}》</div>
         <button type="button" className={size===1?'pick-decide':''} onClick={()=>decideNow(true)}>返回候选</button>
         <Link to={winner.href} state={mine?undefined:{discoveryReturn:origin}}>{mine?'查看手账':'查看资料'} ↗</Link>
         <PlanAction item={winner} mine={mine}/>
@@ -187,7 +188,7 @@ export function PickResults({data,origin,reveal,swapping,swapError,retry,append,
         {canAppend && <button className="pick-append" type="button" disabled={disabled} onClick={append}>
           从这组继续 · 换 {Math.min(3-pins.length,data.count-round.seen)} 部
         </button>}
-        {pins.length>0 && <div className="pick-scope">
+        {pins.length>0 && <div className="pick-scope" role="group" aria-label="决定范围">
           <strong>已保留 {pins.length} 部</strong>
           {pins.length<data.results.length && <label><input type="checkbox" checked={onlyPinned} disabled={disabled}
             onChange={event=>scope(event.target.checked)}/>只从保留中选</label>}
