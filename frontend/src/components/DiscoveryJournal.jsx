@@ -26,6 +26,10 @@ export function DiscoveryDayPlanAction({item,day}){
 }
 
 const Journal = createContext(null)
+export function useJournalPageState() {
+  const journal = useContext(Journal)
+  return journal?.authenticated ? journal.state : null
+}
 const EMPTY_CLIENT = {}
 
 export default function DiscoveryJournalProvider({ items, children }) {

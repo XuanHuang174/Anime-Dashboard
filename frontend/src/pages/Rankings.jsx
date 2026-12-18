@@ -1,3 +1,4 @@
+import { RankingShare, RankingFootprint } from '../components/RankingTools.jsx'
 import RankingControls from '../components/RankingControls.jsx'
 import WorkspaceDisclosure from '../components/WorkspaceDisclosure.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
@@ -143,6 +144,7 @@ function RankingsWorkspace({session,authenticated}) {
       {state.status==='loading' && (view==='data' && mode==='overview'
         ? <PublicLoading variant="overview" label="正在核对榜单来源" onRetry={reload}><OverviewSkeleton selection={selection}/></PublicLoading>
         : <PublicLoading variant="rankings" label="正在核对榜单来源" onRetry={reload}>
+            {authenticated && view!=='data' && <RankingFootprint mine={mine} loading/>}
             <RankingSkeleton featured={view!=='data' && !mine && parsed?.page===1} unranked={view==='data'}/>
           </PublicLoading>)}
       {state.status==='login'&&<div className="rankings-message"><h3>登录后，按自己的手账筛选。</h3><p>登录会返回当前榜单条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览公共榜单</button></div>}
@@ -151,14 +153,16 @@ function RankingsWorkspace({session,authenticated}) {
         <aside className="rankings-source workspace-source-line"><strong>{{merit:'评分与人数加权',score:'原始评分优先',follow:'累计收藏状态总量',data:'公共样本'}[view]} · 非实时</strong><WorkspaceDisclosure name="source" label="来源与规则">
         <p className="rankings-private-note workspace-note">{view==='data'?'统计始终使用公共样本；私人观看范围只筛选榜单。':'私人筛选仅采用已核对身份的手账记录；保留公共名次，不重排或从百名之外补位。'}</p>
         <p>口碑榜以 100 人、7 分为先验平滑排序；评分榜按来源原始评分排序，同分按评分人数、再按作品 ID。关注榜按想看、看过、在看、搁置、抛弃的累计收藏状态总量排序，同量按作品 ID，并非实时热度。卡片上的星标分数均为 Bangumi 原始评分。</p><p>榜单只列首播日期范围已到的正式作品，日期已到不代表完结。Top 100 是当前筛选范围内名次，并非 Bangumi 官方排名；系列中的不同条目分别计算。数据探索默认概览完整样本；浏览作品默认口碑优先，保留低样本、无评分和资料缺失条目。可另选首播新旧或累计收藏量排序，日期不明放在日期排序末尾。</p>
-        <p>归档 {data.source.archive_name} · 归档时间：{rankingTime(data.source.archive_at)}（北京时间）；计算：{rankingTime(data.source.computed_at)}；口径日期：{data.source.as_of}。</p><p>匹配 {data.matching_count.toLocaleString()} 部，{data.eligible_count.toLocaleString()} 部符合当前参考榜单条件。数据概览统计完整所选样本，代表作品另按至少 100 人有效评分筛选；完整浏览保留低样本、无评分及资料缺失条目。</p><p>全目录公开条目 {data.catalog_coverage.public_count.toLocaleString()} · 评分待补 {data.catalog_coverage.rating_missing||0} · 待核对 {data.catalog_coverage.rating_unverified||0}。</p><code>{data.source.snapshot}</code></WorkspaceDisclosure><button className="rankings-source-reload" type="button" onClick={reload}>核对最新来源 ↻</button></aside>
+        <p>归档 {data.source.archive_name} · 归档时间：{rankingTime(data.source.archive_at)}（北京时间）；计算：{rankingTime(data.source.computed_at)}；口径日期：{data.source.as_of}。</p><p>匹配 {data.matching_count.toLocaleString()} 部，{data.eligible_count.toLocaleString()} 部符合当前参考榜单条件。数据概览统计完整所选样本，代表作品另按至少 100 人有效评分筛选；完整浏览保留低样本、无评分及资料缺失条目。</p><p>全目录公开条目 {data.catalog_coverage.public_count.toLocaleString()} · 评分待补 {data.catalog_coverage.rating_missing||0} · 待核对 {data.catalog_coverage.rating_unverified||0}。</p><code>{data.source.snapshot}</code></WorkspaceDisclosure><div className="ranking-links"><button className="rankings-source-reload" type="button" onClick={reload}>核对最新来源 ↻</button><RankingShare key={location.search} intent={parsed}/></div></aside>
         {view==='data'&&<><div className="workspace-data-modes" aria-label="数据探索视图"><button type="button" aria-pressed={mode==='overview'} onClick={()=>{if(mode!=='overview')update({data_mode:'overview'})}}>数据概览</button><button type="button" aria-pressed={mode==='works'} onClick={()=>{if(mode!=='works')drill({})}}>浏览作品</button>
           {mode==='works' && discoveryPosition(location.state?.chartReturn)?.chartFocus &&
             <button type="button" className="chart-return" onClick={()=>navigate(-1)}>← 返回图表</button>}
           {mode==='overview' && <SampleCoverage statistics={data.statistics}/>}
         </div><ChartConditions {...{selection,update}}/></>}
         {view==='data'&&mode==='overview'?<DiscoveryJournalProvider items={data.results}><RankingOverview data={data} origin={origin} onDrill={drill} chart={chart} onChart={selectChart} onReset={reset}/></DiscoveryJournalProvider>:<>
-        {data.results.length?<DiscoveryJournalProvider items={data.results}><RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3><p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
+        {data.results.length?<DiscoveryJournalProvider items={data.results}>
+          {authenticated && view!=='data' && <RankingFootprint mine={mine} update={update}/>}
+          <RankingList items={data.results} view={view} origin={origin}/></DiscoveryJournalProvider>:<div className="rankings-message"><h3>这些条件下暂没有匹配作品。</h3>{mine && <button type="button" onClick={()=>update({mine:''})}>返回公共榜单 ↗</button>}<p>可以减少筛选条件，或在数据探索中查看完整匹配样本。</p>{view!=='data'&&<button type="button" onClick={()=>update({view:'data'})}>查看数据探索</button>}</div>}
         <RankingPagination page={data.page} pages={data.pages} turn={turn}/>
         </>}
       </>}

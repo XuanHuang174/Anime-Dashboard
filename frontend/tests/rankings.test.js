@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rankingOptions,rankingQuery,rankingNavigation,validateRankings } from '../src/utils/rankings.js'
+import { publicRankingPath,rankingOptions,rankingQuery,rankingNavigation,validateRankings } from '../src/utils/rankings.js'
 import { discoveryReturn } from '../src/utils/discovery.js'
 const parse=s=>rankingOptions(new URLSearchParams(s))
 
@@ -84,4 +84,13 @@ test('private lists retain public rank holes and require the exact current owner
   assert.throws(()=>validateRankings(outOfTop,'list',options,1,{mine:'plan',session:'subject:7'}))
   const duplicate=structuredClone(data);duplicate.results[1].rank=2
   assert.throws(()=>validateRankings(duplicate,'list',options,1,{mine:'plan',session:'subject:7'}))
+})
+
+test('公共链接只保留公共条件并从第一页开始',()=>{
+  for(const query of ['view=score&mine=completed&year=2025&quarter=4&tag=日常','view=data&board=follow&min_votes=0&sort=newest&score_band=7-8','view=follow&mine=active']){
+    const intent=parse(query+'&page=2&context=private-signature')
+    const path=publicRankingPath(intent)
+    assert.doesNotMatch(path,/mine|page|context|private-signature|owner/)
+    assert.deepEqual(parse(path.split('?')[1]),{...intent,mine:'',page:1,context:''})
+  }
 })

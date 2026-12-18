@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-f6-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-f7-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -803,6 +803,7 @@ try {
   check('f4-score',await page.locator('[data-board=score] .rank-rating').first().evaluate(el=>el.innerText.includes('9.5')))
   await rankButtons.nth(2).click()
   await rankReady()
+  check('f7-guest',await page.locator('.ranking-footprint').count()===0 && await page.locator('.ranking-share').isVisible())
   check('f4-follow',await page.locator('[data-board=follow]').first().evaluate(el=>el.firstElementChild.innerText.includes('12,345') && el.lastElementChild.innerText.includes('9.1')))
   rankingMode='ready'
   rankingDelay=null
@@ -1276,10 +1277,19 @@ try {
   await journalPage.goto(origin+'/rankings?mine=hide_completed')
   const signedRanks = journalPage.locator('.ranking-row')
   await signedRanks.first().locator('.discovery-entry-trigger').waitFor()
+  const footprint=journalPage.locator('.ranking-footprint')
+  check('f7-footprint', (await footprint.innerText()).includes('看过 1'))
+  await journalPage.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.mockLink=text}}}))
+  await journalPage.locator('.ranking-share').click()
+  check('f7-share',await journalPage.evaluate(()=>window.mockLink===location.origin+'/rankings?view=merit'))
+  await journalPage.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}})
+  await journalPage.locator('.ranking-share').click()
+  check('f7-manual', await journalPage.locator('.ranking-manual input').inputValue()===origin+'/rankings?view=merit')
   check('f3-public-positions', await journalPage.locator('.rank-feature').count()===1 &&
     (await signedRanks.locator('.ranking-ordinal').allTextContents()).join()==='02,04,07,10')
   for (const width of [1440,1101,801,390,320]) {
     await journalPage.setViewportSize({width,height:850})
+    check('f7-width-'+width,await journalPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     check('f3-actions-'+width, await signedRanks.evaluateAll(rows=>rows.every(row=>{
       const actions=row.querySelector('.discovery-member-actions')
       return actions.scrollWidth<=actions.clientWidth+1 && row.scrollWidth<=row.clientWidth+1
@@ -1293,6 +1303,7 @@ try {
   await journalPage.goto(origin+'/rankings?view=data')
   const repAction=journalPage.locator('.ranking-mini-row').nth(1).locator('.discovery-entry-trigger')
   await repAction.waitFor()
+  check('f7-public-stats',await journalPage.locator('.ranking-footprint').count()===0)
   check('f5-signed', (await repAction.innerText()).includes('看过') &&
     await journalPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await repAction.click()

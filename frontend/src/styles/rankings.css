@@ -12,3 +12,24 @@
 @media(max-width:480px){.rankings-controls{scroll-margin-top:90px}}
 .rankings-private-note{font-size:13px;line-height:1.8;margin:16px 0;color:#665a51}.rankings-update-notice{background:#fff1ad;padding:12px 16px;border-left:4px solid #111;font-size:13px}.rankings-message>a{display:inline-block;padding:10px;text-decoration:underline;font-weight:800}
 .rankings-source-reload{float:right;border:0;background:transparent;padding:4px 0 8px 12px;font-weight:800;text-decoration:underline}.rankings-source{display:flow-root}@media(max-width:480px){.rankings-source-reload{float:none;padding:0 0 10px;display:block}}
+
+.ranking-share,.ranking-footprint button{background:transparent;border:0;padding:5px 0;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.ranking-share:hover,.ranking-footprint button:hover{text-decoration-color:#28b9b1;text-decoration-thickness:3px}
+.ranking-manual,.ranking-footprint,.ranking-footprint [role=status]{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.ranking-manual{flex-basis:100%}
+.ranking-manual input{min-width:0;flex:1 1 200px;padding:7px;border:2px solid #111;background:#fff}
+.ranking-footprint{margin:0 0 14px;border-left:4px solid #50cac2;background:#e4f6f2;padding:8px 12px;font-size:13px}
+.ranking-footprint small{font-size:12px;font-weight:500;color:#465654;margin-left:4px}
+.ranking-footprint b{font-variant-numeric:tabular-nums}
+.ranking-footprint button{margin-left:auto}
+@media(max-width:480px){.ranking-footprint [role=status]{width:100%;justify-content:space-between;gap:6px;font-size:12px}}
+
+.ranking-links{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px;margin-left:auto;min-width:0}
+.ranking-links:has(input){width:100%}
+.ranking-links .ranking-share{padding-block:3px}
+@media(max-width:520px){
+  .public-site-layout .rankings-page .rankings-source,
+  .public-site-layout .rankings-page .workspace-loading-status{min-height:69px}
+  .ranking-links{width:100%}
+  .public-site-layout .workspace-source-line .ranking-links .rankings-source-reload{margin:0 auto 0 0}
+}

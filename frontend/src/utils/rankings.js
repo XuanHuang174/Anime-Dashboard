@@ -23,6 +23,17 @@ export function rankingOptions(params) {
     ||!Number.isSafeInteger(page)||page<1||page>2500||! /^[1-9][0-9]*$/.test(params.get('page')||'1')||page>1&&(!params.get('context')||params.get('data_mode')==='overview'))throw new Error('浏览条件不正确，请恢复默认或重新选择条件。')
   return {view,options,page,context:params.get('context')||'',mine:params.get('mine')||'',mode:view==='data'?(params.get('data_mode')||(page>1?'works':'overview')):'works'}
 }
+// Rebuild from the validated public filters. Pagination signatures can be owner-bound.
+export function publicRankingPath({view,options,mode}) {
+  const params=new URLSearchParams({view})
+  if(view==='data') params.set('data_mode',mode)
+  const defaults=rankingOptions(params).options
+  for(const key of optionKeys) {
+    if(options[key]!==defaults[key]) params.set(key,String(options[key]))
+  }
+  return '/rankings?'+params.toString()
+}
+
 export function rankingQuery(options,{page=1,context=''}={}) {
   const query=new URLSearchParams()
   for(const key of optionKeys)query.set(key,String(options[key]))
