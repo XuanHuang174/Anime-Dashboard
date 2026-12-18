@@ -38,9 +38,9 @@ try{
   await choose();assert.equal(await cards().count(),3);assert.ok((await names()).every(n=>n.includes('本人想看')))
   assert.equal(writes.length,0);const own=await names()
   // Expired/changed cohort remains explicit, with no implicit fallback.
-  await page.route('**/api/quick-pick/mine/**',async route=>route.fulfill({status:409,json:{detail:'synthetic changed cohort'}}))
+  await page.route(/\/api\/quick-pick\/(?:v2\/)?mine\//,async route=>route.fulfill({status:409,json:{detail:'synthetic changed cohort'}}))
   await page.locator('.pick-end button').click();await btn('按当前条件重新选片').waitFor();assert.equal(await cards().count(),0)
-  await page.unroute('**/api/quick-pick/mine/**');await btn('按当前条件重新选片').click();await cards().first().waitFor();assert.deepEqual(new Set(await names()),new Set(own))
+  await page.unroute(/\/api\/quick-pick\/(?:v2\/)?mine\//);await btn('按当前条件重新选片').click();await cards().first().waitFor();assert.deepEqual(new Set(await names()),new Set(own))
   await btn('公共作品').click();await choose()
   const want=page.getByRole('button',{name:/^将.+加入想看$/}).first();await want.waitFor();const wantedTitle=await want.locator('xpath=ancestor::article').locator('h3').textContent();await want.click()
   const wantedCard=cards().filter({has:page.getByRole('heading',{name:wantedTitle,exact:true})})

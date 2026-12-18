@@ -85,3 +85,44 @@ test('bounded round replays signed groups, keeps position on retry and drops it 
   assert.equal(saved.round.entries[0].chosen,-1)
   assert.equal(c.move(-1),false)
 })
+
+const batch=(ids,group=1,slots=[1,2,3])=>({...fixture(),version:'quick-pick.g8.v2',slots,group,
+  count:4,seen:group===1?3:4,remaining:group===1?1:0,next:group===1?'next':null,cursor:'group'+group,
+  results:ids.map(id=>({...row,key:'public:'+id,bangumi_id:id,href:'/discover/'+id}))})
+test('signed slots reject ambiguous ordering and invalid counters',()=>{
+  const data=batch([1,2,3])
+  for(const patch of [{slots:[2,1,3]},{slots:[1,1,3]},{slots:[1,2,4]},{slots:[1,2]},{group:0},{remaining:0}]){
+    assert.throws(()=>validatePick({...data,...patch},'public',conditions,'anonymous',true))
+  }
+})
+test('pin all stays local, scoped decision and sparse final slots survive retry and history',async()=>{
+  const calls=[]
+  let owner='anonymous'
+  const c=createPickController({getSession:()=>owner,client:{get:async(path,{params})=>{
+    calls.push({path,params})
+    if(calls.length===2)throw Error('offline')
+    return {data:params.keep||params.cursor==='group2'?batch([4,3],2,[1,3]):batch([1,2,3])}
+  }}})
+  await c.read('public',conditions,'',null,true)
+  const current=()=>{const {entries,index}=c.getSnapshot().round;return entries[index]}
+  c.pin(3);c.pin(1);c.pin(2)
+  assert.deepEqual(current().pins,[1,2,3])
+  assert.equal(c.move(1),false)
+  c.pin(null);c.pin(3)
+  assert.equal(current().onlyPinned,false)
+  c.scope(true);c.decide();assert.equal(current().chosen,2)
+  c.decide(true);assert.equal(calls.length,1)
+  assert.equal(await c.move(1),false)
+  await c.retry()
+  assert.deepEqual(calls[1],calls[2])
+  assert.deepEqual(calls[1],{path:'quick-pick/v2/',params:{...conditions,cursor:'group1',keep:'3'}})
+  assert.deepEqual(current().pins,[3])
+  assert.equal(current().onlyPinned,false)
+  c.scope(true);c.decide();assert.equal(current().chosen,1)
+  c.decide(true)
+  await c.move(-1);assert.equal(c.pin(1),false)
+  await c.move(1);assert.equal(calls.at(-1).params.keep,undefined)
+  assert.equal(current().onlyPinned,true)
+  owner='subject:7';assert.equal(c.pin(null),false)
+  c.dispose()
+})

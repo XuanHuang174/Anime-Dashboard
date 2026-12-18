@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g7-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g8-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -122,16 +122,19 @@ await context.route('**/*', async route => {
   let data = { count: 0, results: [], next: null, previous: null }, status = 200
   if (path.startsWith('quick-pick/')) {
     const filters={tags:['日常','治愈','喜剧','校园','恋爱','百合','科幻','奇幻','音乐'],types:['TV','WEB','OVA','剧场版']}
-    data={version:'quick-pick.e2.v1',filters}
+    data={version:'quick-pick.e2.v1',contracts:['quick-pick.g8.v2'],filters}
     if(path!=='quick-pick/options/'){
       await pickDelay
       if(pickConflict)return route.fulfill({status:409,json:{detail:'expired'}})
-      const mine=path==='quick-pick/mine/'
+      const mine=path==='quick-pick/v2/mine/'
       const items=rankingFixture(url).results.slice(0,3)
       Object.assign(items[0],{original:'海辺の郵便局',release:'2025-04-03',tags:['日常','音乐','校园']})
-      const lastGroup=url.searchParams.get('cursor')==='more'
+      const partial=url.searchParams.get('keep')==='3'
+      const lastGroup=partial||url.searchParams.get('cursor')==='more'
+      const third=items[2]
       if(lastGroup)items.splice(0,3,rankingFixture(url).results[3])
-      Object.assign(data,{source:mine?'mine':'public',owner_id:mine?41001:null,
+      if(partial)items.push(third)
+      Object.assign(data,{version:'quick-pick.g8.v2',slots:partial?[1,3]:lastGroup?[1]:[1,2,3],remaining:lastGroup?0:1,group:lastGroup?2:1,source:mine?'mine':'public',owner_id:mine?41001:null,
         conditions:{tag:url.searchParams.get('tag'),type:url.searchParams.get('type')},
         cursor:lastGroup?'more':'fixture',next:lastGroup?null:'more',count:4,seen:lastGroup?4:3,policy:{writes:false,personalized:false},
         results:items.map((r,i)=>mine?{...r,key:'mine:'+(71+i),bangumi_id:null,record_id:71+i,href:'/dashboard?record='+(71+i),score:null}
@@ -607,7 +610,7 @@ try {
   await page.locator('.quick-pick-page').waitFor()
   check('plus-picker-under-directory', await current.getAttribute('href') === '/discover')
   const picker=page.locator('.quick-pick-page')
-  const pickReads=()=>calls.filter(c=>['quick-pick/','quick-pick/mine/'].includes(c.path))
+  const pickReads=()=>calls.filter(c=>['quick-pick/v2/','quick-pick/v2/mine/'].includes(c.path))
   await picker.getByText('日常',{exact:true}).waitFor()
   const pickSize=page.viewportSize()
   for(const width of [1440,801,768,541,390,320]){
@@ -696,6 +699,18 @@ try {
   await picker.getByText('按当前条件重新选片').click()
   await pickAction('换一组').waitFor()
   check('g7-restart',!pickReads().at(-1).query.includes('cursor') && await pickAction('← 上一组').isDisabled())
+  const pins=picker.locator('.pick-pin')
+  const readsBeforePins=pickReads().length
+  for(const pin of await pins.all())await pin.click()
+  await pickAction('取消全部保留').click()
+  await pins.last().click()
+  await picker.getByLabel('只从保留中选').check()
+  await pickAction('就看保留这部').click()
+  check('g8-scope',await picker.locator('[data-slot="3"] .pick-stamp').count()===1 && pickReads().length===readsBeforePins)
+  await pickAction('返回候选').click()
+  await pickAction('查看最后 1 部').click()
+  await pickAction('已到末组').waitFor()
+  check('g8-partial',pickReads().at(-1).query.includes('keep=3') && await picker.locator('[data-slot="3"] .pick-pin[aria-pressed=true]').count()===1 && await pins.count()===2)
   const guestPicks=pickReads().length
   await page.setViewportSize(pickSize)
   await page.mouse.move(0,0)
@@ -1425,7 +1440,7 @@ try {
   check('g4-private',await journalPage.locator('.pick-arrange').count()===3 &&
     !await journalPage.locator('.pick-card .catalog-score,.pick-votes,.pick-card .discovery-member-actions').count() &&
     await journalPage.locator('.pick-card').first().evaluate(el=>!el.style.transform))
-  check('g1-private',pickReads().at(-1).path==='quick-pick/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
+  check('g1-private',pickReads().at(-1).path==='quick-pick/v2/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
   await journalPage.locator('.pick-decide').click()
   check('g6-private', (await journalPage.locator('.pick-turn a').last().getAttribute('href')).startsWith('/dashboard?arrange=') && pickReads().length===guestPicks+1)
   await journalPage.locator('.pick-sources button').first().click()

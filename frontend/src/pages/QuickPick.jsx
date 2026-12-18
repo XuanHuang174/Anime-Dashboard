@@ -3,7 +3,7 @@ import { Link,useLocation } from 'react-router-dom'
 import api from '../api/api.js'
 import useSeriesSession,{seriesSession} from '../hooks/useSeriesSession.js'
 import {usePublicSession} from '../hooks/usePublicReturn.js'
-import {createPickController,pickIntent} from '../utils/quickPick.js'
+import {createPickController,pickIntent,SLOT_VERSION} from '../utils/quickPick.js'
 import QuickPickControls from '../components/QuickPickControls.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import { PickBacks, PickResults } from '../components/PickDeck.jsx'
@@ -17,6 +17,7 @@ export default function QuickPick(){const session=useSeriesSession(),location=us
 function PickWorkspace({session}){
   const location=useLocation(),login=usePublicSession(),saved=useRef(pickIntent(location.key,session))
   const [source,setSource]=useState(saved.current?.source||'public'),[tag,setTag]=useState(saved.current?.conditions.tag||''),[type,setType]=useState(saved.current?.conditions.type||'')
+  const slots=useRef(true)
   const [optionsFailed,setOptionsFailed]=useState(false),[attempt,retry]=useState(0)
   const [filters,setFilters]=useState({tags:[],types:['TV','WEB','OVA','剧场版']})
   const root=useRef(null),result=useRef(null),restore=useRef(saved.current?.y||0),scrollRequested=useRef(false)
@@ -28,6 +29,7 @@ function PickWorkspace({session}){
     const abort=new AbortController()
     setOptionsFailed(false)
     api.get('quick-pick/options/',{optionalAuth:true,connectionRetry:false,signal:abort.signal}).then(({data})=>{
+      if(!abort.signal.aborted)slots.current=data.contracts?.includes(SLOT_VERSION)===true
       const tags=data.filters?.tags
       if(!Array.isArray(tags)||!tags.length||!tags.every(t=>typeof t==='string'))throw Error('题材不可用')
       if(!abort.signal.aborted)setFilters(previous=>({...previous,tags}))
@@ -66,7 +68,7 @@ function PickWorkspace({session}){
     restore.current=0
     return action()
   }
-  const choose=()=>request(()=>engine.read(source,{tag,type}))
+  const choose=()=>request(()=>engine.read(source,{tag,type},'',null,slots.current))
   const move=step=>request(()=>engine.move(step))
   const retryPick=()=>request(engine.retry)
   const restart=s.conflict || (s.error && (source!==s.failed.source || tag!==s.failed.conditions.tag || type!==s.failed.conditions.type))
@@ -85,11 +87,11 @@ function PickWorkspace({session}){
         <h2 id="pick-result-title" ref={result} tabIndex={-1}>{d?'这次可以考虑':s.error?'选片暂未完成':'今天看什么？'}</h2>
         {loading && <PublicLoading variant="pick" label="正在挑选候选作品" onRetry={retryPick}><></></PublicLoading>}
         {s.status==='idle' && <span>{source==='mine'?'从我的想看中挑选':'点击任一卡背，翻开整组'}</span>}
-        {d && <span role="status">{[d.source==='mine'?'我的想看':'公共作品',d.conditions.tag,d.conditions.type].filter(Boolean).join(' · ')}　{d.count} 部匹配 · 本次已浏览 {s.round.seen} 部{d.count>0 && ` · 第 ${Math.ceil(d.seen/3)} / ${Math.ceil(d.count/3)} 组`}</span>}
+        {d && <span role="status">{[d.source==='mine'?'我的想看':'公共作品',d.conditions.tag,d.conditions.type].filter(Boolean).join(' · ')}　{d.count} 部匹配 · 本次已浏览 {s.round.seen} 部{d.count>0 && (d.group ? ` · 第 ${d.group} 组` : ` · 第 ${Math.ceil(d.seen/3)} / ${Math.ceil(d.count/3)} 组`)}</span>}
       </div>
       {(s.status==='idle'||loading) && <PickBacks loading={loading} choose={choose}/>}
       {d&&!d.count&&<div className="pick-empty"><h3>这次没有匹配的作品</h3><p>可以主动减少题材或形式条件；这里不会自动放宽范围。</p><button type="button" onClick={()=>{setTag('');setType('')}}>清空题材与形式</button></div>}
-      {d?.results.length>0 && <PickResults round={s.round} move={move} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
+      {d?.results.length>0 && <PickResults round={s.round} move={move} pin={engine.pin} scope={engine.scope} decide={engine.decide} changed={changed} data={d} origin={origin} reveal={scrollRequested.current}/>}
       {d&&d.count>0&&!d.next&&<div className="pick-end"><p>{d.count<=3?'当前范围只有这些作品，已完整展示。':'这一轮已浏览全部匹配作品。'}重新选片会开始新一轮，作品可能再次出现。</p><button type="button" disabled={changed||loading} onClick={()=>choose()}>重新选一轮</button></div>}
     </section>
   </main>

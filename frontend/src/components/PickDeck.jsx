@@ -57,17 +57,23 @@ export function PickBacks({loading,choose}) {
   </div>
 }
 
-function Candidate({item,index,mine,origin,tag,winner}) {
+function Candidate({item,slot,mine,origin,tag,winner,pin,pinned,disabled}) {
   const link={to:item.href,state:mine?undefined:{discoveryReturn:origin}}
   const tags=item.tags.slice(0,4)
   if(tag && item.tags.includes(tag) && !tags.includes(tag))tags[3]=tag
   return <article className="pick-card">
+    <div className="pick-image">
     <Link className="pick-cover" {...link} aria-label={`查看${item.title}`}>
       {mine ? <DiscoveryPoster item={item}/> :
         <RatedPoster item={item} rating={item.score?item.score.toFixed(1):'暂无评分'}/>}
-      <span className="pick-number">0{index+1}</span>
+
       {winner && <span className="pick-stamp" aria-hidden="true">今晚就看这部！</span>}
     </Link>
+    {pin ? <button className="pick-number pick-pin" type="button" aria-pressed={pinned}
+      aria-label={`保留第 ${slot} 部《${item.title}》`} disabled={disabled} onClick={()=>pin(slot)}>
+      0{slot}<i className="fa-solid fa-thumbtack" aria-hidden="true"/><span>{pinned?'已保留':'保留'}</span>
+    </button> : <span className="pick-number">0{slot}</span>}
+    </div>
     <div className="pick-card-copy">
       <p className="pick-meta">{item.release||item.season||item.year||'日期待补'} · {item.type||'形式待确认'}</p>
       <h3><Link {...link}>{item.title}</Link></h3>
@@ -96,10 +102,14 @@ function PlanAction({item,mine}) {
   })}>{journal?.status==='error'?'手账暂不可用':'安排观看'}</button>
 }
 
-export function PickResults({data,origin,reveal,round,move,decide,changed}) {
+export function PickResults({data,origin,reveal,round,move,pin,scope,decide,changed}) {
   const deck=useRef(null), animateOnMount=useRef(reveal)
   const mine=data.source==='mine'
-  const chosen=round.entries[round.index].chosen
+  const {chosen,pins,onlyPinned}=round.entries[round.index]
+  const size=onlyPinned?pins.length:data.results.length
+  const all=pins.length===3
+  const nextLabel=!data.next?'已到末组':!pins.length?'换一组':
+    data.remaining<3-pins.length?'查看最后 1 部':pins.length===1?'换另外两部':'换另外一部'
   const winner=data.results[chosen]
   const forward=round.index<round.entries.length-1
   const decisionFocus=useRef(false)
@@ -142,25 +152,38 @@ export function PickResults({data,origin,reveal,round,move,decide,changed}) {
     return ()=>motion.revert()
   },[])
   const cards=<>
+    {round.slots&&!winner && <div className="pick-guide" role="status">
+      {forward?'正在回看 · 回到最新组可调整保留':pins.length?
+        all?'三部都已保留，取消保留后可换组':`已保留 ${pins.length} 部 · ${data.next?'换组时留在原位':'已到末组'}`:'点编号图钉保留作品，仅本轮有效'}
+    </div>}
     <div className="pick-grid pick-cards" ref={deck} data-decided={!!winner}>
-    {data.results.map((item,index)=><div key={item.key} className="pick-slot" data-winner={chosen===index}>
-      <Back index={index}/>
-      <Candidate {...{item,index,mine,origin}} tag={data.conditions.tag} winner={chosen===index}/>
-    </div>)}
+    {data.results.map((item,index)=>{
+      const slot=data.slots?.[index]??index+1
+      return <div key={item.key} data-slot={slot} style={{'--slot':slot}} className="pick-slot" data-winner={chosen===index}>
+      <Back index={slot-1}/>
+      <Candidate {...{item,slot,mine,origin}} pin={round.slots&&!winner?pin:null} pinned={pins.includes(slot)} disabled={changed||forward} tag={data.conditions.tag} winner={chosen===index}/>
+    </div>})}
     </div>
     <div className="pick-turn" ref={actionBar} role="group" aria-label="选片操作">
       {winner ? <>
         <div className="pick-verdict" role="status">今晚就看《{winner.title}》</div>
-        <button type="button" className={data.results.length===1?'pick-decide':''} onClick={()=>decideNow(true)}>返回候选</button>
+        <button type="button" className={size===1?'pick-decide':''} onClick={()=>decideNow(true)}>返回候选</button>
         <Link to={winner.href} state={mine?undefined:{discoveryReturn:origin}}>{mine?'查看手账':'查看资料'} ↗</Link>
         <PlanAction item={winner} mine={mine}/>
-        {data.results.length>1 && <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>重新决定</button>}
+        {size>1 && <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>重新决定</button>}
       </> : <>
+        {pins.length>0 && <div className="pick-scope">
+          <strong>已保留 {pins.length} 部</strong>
+          {pins.length<data.results.length && <label><input type="checkbox" checked={onlyPinned} disabled={changed}
+            onChange={event=>scope(event.target.checked)}/>只从保留中选</label>}
+          {!forward&&!all && <button disabled={changed} type="button" onClick={()=>pin(null)}>全部取消</button>}
+        </div>}
         <button type="button" disabled={changed||!round.index} onClick={()=>move(-1)}>← 上一组</button>
         <button type="button" className="pick-decide" disabled={changed} onClick={()=>decideNow(false)}>
-          <i className="fa-solid fa-dice" aria-hidden="true"/>{data.results.length===1?'就看这部':'帮我定一部'}
+          <i className="fa-solid fa-dice" aria-hidden="true"/>{size===1?(onlyPinned?'就看保留这部':'就看这部'):onlyPinned?'保留中选一部':'帮我定一部'}
         </button>
-        <button type="button" disabled={changed||!data.next} onClick={()=>move(1)}>{forward?'下一组':data.next?'换一组':'已到末组'}{data.next && <span aria-hidden="true"> →</span>}</button>
+        {all&&!forward?<button type="button" disabled={changed} onClick={()=>pin(null)}>取消全部保留</button>:
+        <button type="button" disabled={changed||!data.next} onClick={()=>move(1)}>{forward?'下一组':nextLabel}{data.next && <span aria-hidden="true"> →</span>}</button>}
       </>}
       {changed && <span className="pick-turn-hint">条件已改，请先应用或撤销</span>}
     </div>

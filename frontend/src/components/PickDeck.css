@@ -83,7 +83,8 @@
 @media(max-width:760px) {
   .pick-cards { grid-template-columns:minmax(0,1fr) }
   .pick-card { display:grid; grid-template-columns:clamp(100px,31vw,156px) minmax(0,1fr); grid-template-rows:1fr auto }
-  .pick-cover { grid-row:1/3; border:0; border-right:var(--explore-edge); height:100%; min-height:172px }
+  .pick-image { grid-row:1/3 }
+  .pick-cover { border:0; border-right:var(--explore-edge); height:100%; min-height:172px }
   .pick-cover .discovery-poster { position:absolute; inset:0; width:100%; aspect-ratio:unset; border:none }
   .pick-number { top:auto; bottom:8px; left:6px; padding:1px 5px; font-size:12px }
   .pick-card-copy { padding:9px 10px; gap:2px }
@@ -142,5 +143,29 @@
   .pick-turn .pick-verdict + .pick-decide { grid-column:1/-1 }
 }
 @media(max-width:760px) and (min-height:540px) {
-  .pick-turn { position:sticky; bottom:0; z-index:2 }
+  .pick-turn { position:sticky; bottom:0; z-index:4 }
+}
+
+.pick-image { position:relative }
+.pick-image>span.pick-number { pointer-events:none }
+.pick-guide { font-size:13px; font-weight:700; margin:0 0 12px; border-left:4px solid var(--explore-mint); padding-left:8px }
+.pick-grid>.pick-slot[data-slot="2"] { --tone:var(--explore-yellow); --medal:#ff90ae }
+.pick-grid>.pick-slot[data-slot="3"] { --tone:#ff90ae; --medal:var(--explore-mint) }
+.quick-pick-page .pick-image .pick-pin {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:44px; min-width:44px;
+  color:#111; font-size:14px; cursor:pointer; transform:rotate(-3deg)
+}
+.pick-pin[aria-pressed=false]:not(:hover,:focus-visible) span { display:none }
+.quick-pick-page section .pick-image button.pick-pin[aria-pressed=true] {
+  background:#111; color:white; box-shadow:3px 3px var(--explore-mint); transform:none
+}
+.pick-scope { flex-basis:100%; grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:14px; font-size:14px }
+.pick-scope label { display:flex; align-items:center; gap:4px; cursor:pointer; min-height:44px }
+.pick-scope input { accent-color:#111; width:17px; height:17px; margin:0 }
+.pick-turn .pick-scope button { background:none; border:none; padding:0; text-decoration:underline; font-size:inherit }
+@media(min-width:761px) { .pick-cards .pick-slot { grid-column:var(--slot) } }
+@media(max-width:760px) {
+  .pick-scope { font-size:12px; gap:8px; flex-wrap:wrap }
+  .quick-pick-page .pick-image .pick-pin { font-size:12px; gap:3px; padding:2px 4px }
+  .pick-pin[aria-pressed=false] span { display:none }
 }

@@ -1,3 +1,4 @@
+export const SLOT_VERSION='quick-pick.g8.v2'
 export const PICK_VERSION='quick-pick.e2.v1'
 const natural=n=>Number.isSafeInteger(n)&&n>=0
 const token=t=>typeof t==='string'&&t.length>0&&t.length<=1500
@@ -16,22 +17,27 @@ export function decidePick(size, previous=-1, random=Math.random) {
 }
 
 // Store positions, never the candidate records. Re-read every group with its own signature.
-function acceptGroup(data, round) {
+function acceptGroup(data, round, keep) {
   const entries=round?.entries.slice() || []
   let index=round?.index ?? 0
   const chosen=entries[index]?.chosen ?? -1
-  entries[index]={cursor:data.cursor,chosen:chosen<data.results.length?chosen:-1}
+  const pins=entries[index]?.pins ?? Array.from(keep,Number)
+  if(pins.some(p=>!data.slots?.includes(p)))throw Error("保留位置缺失")
+  entries[index]={pins,onlyPinned:entries[index]?.onlyPinned??false,cursor:data.cursor,chosen:chosen<data.results.length?chosen:-1}
   if(entries.length>32){entries.shift();index--}
-  return {entries,index,seen:Math.max(round?.seen||0,data.seen)}
+  return {entries,index,slots:data.version===SLOT_VERSION,seen:Math.max(round?.seen||0,data.seen)}
 }
-export function validatePick(d,source,conditions,session) {
+export function validatePick(d,source,conditions,session,slots=false) {
   const invalid=()=>{throw new Error('选片结果格式或归属已变化，请重新选择。')}
-  if(d?.version!==PICK_VERSION||d.source!==source||d.conditions?.tag!==conditions.tag||d.conditions?.type!==conditions.type
+  if(d?.version!==(slots?SLOT_VERSION:PICK_VERSION)||d.source!==source||d.conditions?.tag!==conditions.tag||d.conditions?.type!==conditions.type
     ||(source==='public'?d.owner_id!==null:session!==`subject:${d.owner_id}`)||!natural(d.count)||!natural(d.seen)||d.seen>d.count
     ||!Array.isArray(d.results)||d.results.length>3||d.results.length> d.seen||d.count>0&&!d.results.length
     ||d.count===0&&d.results.length||!token(d.cursor)||!(d.next===null||token(d.next))
     ||Boolean(d.next)!==(d.seen<d.count)||!Array.isArray(d.filters?.tags)||!d.filters.tags.every(t=>typeof t==='string')
     ||!Array.isArray(d.filters.types)||!d.filters.types.every(t=>typeof t==='string')||d.policy?.writes!==false||d.policy.personalized!==false)invalid()
+  if(slots&&(!natural(d.group)||!d.group||d.remaining!==d.count-d.seen
+    ||!Array.isArray(d.slots)||d.slots.length!==d.results.length||d.remaining>0&&d.slots.length!==3
+    ||d.slots.some((n,i)=>![1,2,3].includes(n)||i>0&&n<=d.slots[i-1])))invalid()
   const seen=new Set()
   for(const r of d.results){
     if(!r||seen.has(r.key)||!['title','original','season','type','cover','href'].every(k=>typeof r[k]==='string')
@@ -48,14 +54,14 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
   const emit=patch=>{state={...state,...patch};listeners.forEach(fn=>fn())}
   const current=id=>alive&&serial===id&&owner===getSession()
   const remember=({source,conditions,cursor},round)=>onIntent({source,conditions:{...conditions},cursor,round})
-  const read=async(source,conditions,cursor='',round=null)=>{
+  const read=async(source,conditions,cursor='',round=null,slots=round?.slots??false,keep='')=>{
     if(!alive||getSession()!==owner||source==='mine'&&owner==='anonymous')return false
-    const id=++serial;abort?.abort();abort=new AbortController();last={source,conditions:{...conditions},cursor,round};emit({status:'loading',data:null,error:'',conflict:false,round:null})
+    const id=++serial;abort?.abort();abort=new AbortController();last={source,conditions:{...conditions},cursor,round,slots,keep};emit({status:'loading',data:null,error:'',conflict:false,round:null})
     try{
-      const {data}=await client.get(source==='mine'?'quick-pick/mine/':'quick-pick/',{params:{...conditions,...(cursor?{cursor}:{})},signal:abort.signal,optionalAuth:source==='public',connectionRetry:false})
+      const {data}=await client.get('quick-pick/'+(slots?'v2/':'')+(source==='mine'?'mine/':''),{params:{...conditions,...(keep?{keep}:{}),...(cursor?{cursor}:{})},signal:abort.signal,optionalAuth:source==='public',connectionRetry:false})
       if(!current(id))return false
-      validatePick(data,source,conditions,owner)
-      const accepted=acceptGroup(data,round)
+      validatePick(data,source,conditions,owner,slots)
+      const accepted=acceptGroup(data,round,keep)
       emit({status:'ready',data,error:'',round:accepted})
       remember(data,accepted)
       return true
@@ -67,24 +73,48 @@ export function createPickController({client,getSession,onIntent=()=>{}}) {
       return false
     }
   }
+  function updateEntry(patch){
+    const {data,round}=state
+    if(!alive||!data||owner!==getSession())return false
+    const updated={...round,entries:round.entries.map((entry,i)=>i===round.index?{...entry,...patch}:entry)}
+    emit({round:updated})
+    remember(data,updated)
+    return true
+  }
   return {subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},getSnapshot:()=>state,read,
     move(step){
       const {data,round}=state
       if(!data||![-1,1].includes(step))return false
       const index=round.index+step
+      if(index===round.entries.length&&data.next&&round.slots){
+        const pins=round.entries[round.index].pins
+        if(pins.length===3)return false
+        if(pins.length)return read(data.source,data.conditions,data.cursor,{...round,index},true,pins.join(''))
+      }
       const cursor=round.entries[index]?.cursor || (step===1 && data.next)
       if(!cursor)return false
       return read(data.source,data.conditions,cursor,{...round,index})
+    },
+    pin(slot){
+      const {data,round}=state
+      if(!round?.slots||round.index!==round.entries.length-1||slot!==null&&!data.slots.includes(slot))return false
+      const {pins,chosen}=round.entries[round.index]
+      if(chosen!==-1)return false
+      return updateEntry({pins:slot===null?[]:pins.includes(slot)?pins.filter(p=>p!==slot):[...pins,slot].sort(),onlyPinned:false})
+    },
+    scope(onlyPinned){
+      const entry=state.round?.entries[state.round.index]
+      if(!entry?.pins.length||entry.chosen!==-1)return false
+      return updateEntry({onlyPinned})
     },
     decide(cancel=false){
       const {data,round}=state
       if(!data?.results.length||owner!==getSession()||!alive)return
       const {entries,index}=round
-      const chosen=cancel?-1:decidePick(data.results.length,entries[index].chosen)
-      const updated={...round,entries:entries.map((entry,i)=>i===index?{...entry,chosen}:entry)}
-      emit({round:updated})
-      remember(data,updated)
+      const entry=entries[index]
+      const eligible=data.results.map((_,i)=>i).filter(i=>!entry.onlyPinned||entry.pins.includes(data.slots[i]))
+      updateEntry({chosen:cancel?-1:eligible[decidePick(eligible.length,eligible.indexOf(entry.chosen))]})
     },
-    retry:()=>last&&!state.conflict?read(last.source,last.conditions,last.cursor,last.round):false,
+    retry:()=>last&&!state.conflict?read(last.source,last.conditions,last.cursor,last.round,last.slots,last.keep):false,
     activate(){alive=true},dispose(){alive=false;serial++;abort?.abort();state={status:'idle',data:null,error:'',conflict:false};listeners.clear()}}
 }
