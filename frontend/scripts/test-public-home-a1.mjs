@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g2-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-g4-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -45,6 +45,7 @@ const homeRows = Array.from({ length: 6 }, (_, index) => ({ id: 71 + index, anim
 const featured = { id: 301, chinese_title: 'A2 合成精选作品', japanese_title: 'Synthetic column',
   poster_url: origin + artworkManifest.home.variants[0].fallback, review: '本机合成的已审核推荐内容。', tags: ['日常'], score: '9.1', watch_status: 'completed' }
 
+let pickDelay, resumePick
 let rankingMode = 'ready', rankingDelay
 function rankingFixture(url) {
   const options = Object.fromEntries(url.searchParams)
@@ -123,8 +124,10 @@ await context.route('**/*', async route => {
     const filters={tags:['日常','治愈','喜剧','校园','恋爱','百合','科幻','奇幻','音乐'],types:['TV','WEB','OVA','剧场版']}
     data={version:'quick-pick.e2.v1',filters}
     if(path!=='quick-pick/options/'){
+      await pickDelay
       const mine=path==='quick-pick/mine/'
       const items=rankingFixture(url).results.slice(0,3)
+      Object.assign(items[0],{original:'海辺の郵便局',release:'2025-04-03',tags:['日常','音乐','校园']})
       Object.assign(data,{source:mine?'mine':'public',owner_id:mine?41001:null,
         conditions:{tag:url.searchParams.get('tag'),type:url.searchParams.get('type')},
         cursor:'fixture',next:'more',count:4,seen:3,policy:{writes:false,personalized:false},
@@ -621,7 +624,27 @@ try {
   await picker.getByRole('option',{name:'音乐'}).click()
   await picker.getByLabel('作品形式').selectOption('TV')
   check('g2-no-implicit-read',!pickReads().length)
-  await picker.locator('.pick-primary').click()
+  check('g3-backs',await picker.locator('.pick-backs button').count()===3)
+  pickDelay=new Promise(resolve=>{resumePick=resolve})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await picker.locator('.pick-backs button').nth(1).press('Enter')
+  await picker.locator('.pick-backs[aria-busy=true]').waitFor()
+  check('g3-loading',await picker.locator('.pick-backs button:disabled').count()===3 && !await picker.locator('.pick-card').count())
+  resumePick()
+  await page.waitForFunction(()=>document.querySelector('.pick-card')?.style.transform.includes('rotateY'))
+  await page.waitForFunction(()=>[...document.querySelectorAll('.pick-card')].every(el=>!el.style.transform))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  check('g3-reveal',await picker.locator('.pick-art:visible').count()===0)
+  check('g4-public',await picker.locator('.catalog-score').count()===3 &&
+    (await picker.locator('.pick-card').first().innerText()).includes('2025-04-03') &&
+    await picker.locator('.pick-original').first().innerText()==='海辺の郵便局')
+  for(const width of [1440,1024,761,760,390,320]){
+    await page.setViewportSize({width,height:840})
+    check('g4-layout-'+width, await picker.locator('.pick-card').evaluateAll(cards=>
+      document.documentElement.scrollWidth<=innerWidth && cards.length===3 && cards.every(el=>el.scrollWidth<=el.clientWidth+1)
+      && (innerWidth<=760 ? cards[1].getBoundingClientRect().top>cards[0].getBoundingClientRect().bottom : cards[0].getBoundingClientRect().height<660)))
+    if([1440,390,320].includes(width))await picker.locator('.pick-cards').screenshot({path:fileURLToPath(new URL('cards-'+width+'.png',output))})
+  }
   await picker.locator('.pick-card').first().waitFor()
   check('g2-applied',pickReads().length===1 && new URLSearchParams(pickReads()[0].query).get('tag')==='音乐')
   await picker.getByText('恢复默认').click()
@@ -1353,7 +1376,17 @@ try {
   check('g1-private-intent',pickReads().length===1)
   await journalPage.locator('.pick-primary').click()
   await journalPage.locator('.pick-card').first().waitFor()
+  check('g4-private',await journalPage.locator('.pick-arrange').count()===3 &&
+    !await journalPage.locator('.pick-card .catalog-score,.pick-votes,.pick-card .discovery-member-actions').count() &&
+    await journalPage.locator('.pick-card').first().evaluate(el=>!el.style.transform))
   check('g1-private',pickReads().at(-1).path==='quick-pick/mine/' && await journalPage.locator('.pick-cover').first().getAttribute('href')==='/dashboard?record=71')
+  await journalPage.locator('.pick-sources button').first().click()
+  await journalPage.locator('.pick-primary').click()
+  const pickRows=journalPage.locator('.pick-card')
+  await pickRows.first().locator('.discovery-entry-trigger').waitFor()
+  check('g4-owned',(await pickRows.nth(1).innerText()).includes('看过'))
+  await pickRows.nth(1).locator('.discovery-action-menu summary').click()
+  check('g4-menu',(await pickRows.nth(1).innerText()).includes('资料纠错'))
   await journalPage.goto(origin+'/rankings?mine=hide_completed')
   const signedRanks = journalPage.locator('.ranking-row')
   await signedRanks.first().locator('.discovery-entry-trigger').waitFor()
