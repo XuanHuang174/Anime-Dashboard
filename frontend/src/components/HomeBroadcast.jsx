@@ -48,7 +48,7 @@ export default function HomeBroadcast() {
   const today = civilDay(new Date(now))
   const date = shiftDay(today, offset)
   const query = new URLSearchParams({ span: 'day', date, tz: zone }).toString()
-  const { status, data, reload } = useAiring(query)
+  const { status, data, reload, checking, warning } = useAiring(query)
   const source = data?.source
   const observed = Date.parse(source?.observed_at)
   const expired = source?.status === 'stale' || now - observed > 86400000
@@ -93,6 +93,8 @@ export default function HomeBroadcast() {
       <span>{date.slice(5).replace('-', '/')} · 北京时间 · 日本电视排程，不代表平台上线
         {status === 'loading' && <span className="hb-time-placeholder" aria-hidden="true" />}
         {valid && Number.isFinite(observed) && ' · 核对于 ' + civilDay(new Date(observed)).slice(5).replace('-', '/') + ' ' + airingTime(observed, zone)}</span>
+      <button className="hb-refresh" type="button" disabled={checking||status==='loading'} onClick={reload}
+        aria-label="刷新近日放送" title="刷新近日放送">{warning?'校对失败，重试':checking?'校对中…':'↻'}</button>
       <Link to={'/season?view=week&' + query}>完整放送日程 ↗</Link>
     </div>
   </section>

@@ -1,3 +1,4 @@
+import {freshness} from '../utils/foregroundRefresh.js'
 import { RankingShare, RankingFootprint } from '../components/RankingTools.jsx'
 import RankingControls from '../components/RankingControls.jsx'
 import WorkspaceDisclosure from '../components/WorkspaceDisclosure.jsx'
@@ -92,10 +93,10 @@ function RankingsWorkspace({session,authenticated}) {
     pending.current=null
     setParams(rankingNavigation(parseError ? new URLSearchParams() : params,{view:key}))
   }
-  const reload=()=>{const next=new URLSearchParams(params);next.delete('context');next.delete('page');go(next)}
+  const reload=()=>{setNotice('');const next=new URLSearchParams(params);next.delete('context');next.delete('page');go(next)}
   useEffect(()=>{
     if(!ready)return
-    const controller=new AbortController();let dirty=false,busy=false,dead=false
+    const controller=new AbortController();let dirty=false,busy=false,dead=false,checked=Date.now()
     const hasDialog=()=>Boolean(root.current?.querySelector('dialog'))
     const refresh=()=>{
       if(hasDialog()){dirty=true;return}
@@ -105,8 +106,10 @@ function RankingsWorkspace({session,authenticated}) {
       else{rememberDiscovery(location.key,{...discoveryPosition(location.key),y:window.scrollY});restoring.current=true;retry(n=>n+1)}
     }
     const check=async()=>{
+      if(document.hidden||(!dirty&&Date.now()-checked<(mine?freshness.private:freshness.ranking)))return
       if(hasDialog()){dirty=true;return}
       if(busy||dead)return
+      dirty=false
       busy=true
       try{
         const response=(await api.get('rankings/status/',{signal:controller.signal,optionalAuth:true,connectionRetry:false})).data
@@ -115,8 +118,9 @@ function RankingsWorkspace({session,authenticated}) {
         if(hasDialog()){dirty=true;return}
         if(response.snapshot!==data.source.snapshot||response.revision!==data.source.revision||response.as_of!==data.source.as_of){setNotice('来源资料已更新，已保留条件重新读取。');refresh()}
         else if(mine)refresh()
-      }catch(error){if(hasDialog()){dirty=true;return}if(!dead&&!controller.signal.aborted)setResource({status:'error',query:location.search,error})}
-      finally{busy=false}
+        else setNotice('')
+      }catch(error){if(hasDialog()){dirty=true;return}if(!dead&&!controller.signal.aborted){if(mine)setResource({status:'error',query:location.search,error});else setNotice('来源核对失败，当前显示上次结果。')}}
+      finally{busy=false;checked=Date.now()}
     }
     const changed=()=>{if(mine)refresh()}
     const storage=e=>{if(e.key==='anime-dashboard:recommendation-invalidate:v1')changed()}

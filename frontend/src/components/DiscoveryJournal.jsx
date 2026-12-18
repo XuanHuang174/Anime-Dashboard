@@ -1,3 +1,4 @@
+import {freshness,watchForeground} from '../utils/foregroundRefresh.js'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import api from '../api/api.js'
@@ -62,18 +63,16 @@ function MemberJournal({ session, authenticated, items, children }) {
   useEffect(() => {
     if (!authenticated || !ids || !current()) { setResource(null); return undefined }
     const controller = new AbortController()
-    setResource({ key: ids, status: 'loading' })
+    setResource(old=>old?.key===ids&&old.status==='ready'?old:{key:ids,status:'loading'})
     api.get(`discovery/journal/?ids=${ids}`, { signal: controller.signal, optionalAuth: true, connectionRetry: false }).then(({ data }) => {
       if (!controller.signal.aborted && current()) setResource({ key: ids, status: 'ready', rows: validateDiscoveryJournal(data, ids.split(',').map(Number), session) })
     }).catch(error => { if (!controller.signal.aborted && current()) setResource({ key: ids, status: 'error', expired: error.response?.status === 401 }) }).finally(syncSession)
     return () => controller.abort()
   }, [ids, session, authenticated, revision])
   useEffect(() => {
-    const check = () => refresh(value => value+1)
-    const storage = event => { if (event.key === 'anime-dashboard:recommendation-invalidate:v1') check() }
-    window.addEventListener('focus', check); window.addEventListener('storage', storage); window.addEventListener('recommendation-data-changed', check)
-    return () => { window.removeEventListener('focus', check); window.removeEventListener('storage', storage); window.removeEventListener('recommendation-data-changed', check) }
-  }, [])
+    if(!authenticated||!ids)return
+    return watchForeground({ttl:freshness.private,personal:true,run:()=>refresh(value=>value+1)})
+  }, [ids,authenticated,session])
   useEffect(() => {
     if (current() && resource?.key === ids && resource.status === 'ready') {
       want.reconcile(Object.values(resource.rows).map(row => ({ bangumiId: row.bangumi_id, watchStatus: row.watch_status })))

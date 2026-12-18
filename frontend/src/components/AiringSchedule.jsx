@@ -1,3 +1,4 @@
+import ReadingAnchor from './ReadingAnchor.jsx'
 import {Fragment,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Link,useLocation,useSearchParams} from 'react-router-dom'
 import useAiring from '../hooks/useAiring.js'
@@ -45,6 +46,21 @@ function BroadcastTimeline({ rows, groups, timeline, clock, tz, origin, weekly }
   })
 }
 
+function TimelineSkeleton({weekly}){
+  return <div aria-hidden="true" className="timeline-loading">
+    <div className="timeline-loading-title"><i/><i/></div>
+    {Array.from({length:weekly?2:1},(_,day)=><div className="airing-day broadcast-timeline" key={day}>
+      <h3><i/><i/></h3>
+      {Array.from({length:weekly?2:4},(_,row)=><div className="airing-row" key={row}>
+        <div className="airing-clock"><i/><i/></div>
+        <i className="airing-poster"/>
+        <div className="airing-copy"><i/><i/><i/></div>
+        <div className="airing-actions"><div className="timeline-placeholders"><i/><i/></div><i/></div>
+      </div>)}
+    </div>)}
+  </div>
+}
+
 function Episode({row,status=row.state,next=false,tz,origin,privateView,onOpenRecord,editable}){
   const location=useLocation(),remember=()=>rememberDiscovery(location.key,{y:window.scrollY,item:row.item.bangumi_id,episode:row.episode})
   const canArrange=['scheduled','elapsed'].includes(status)&&Boolean(row.start)
@@ -66,7 +82,7 @@ export default function AiringWorkspace({clock,privateView=false,active=true,onO
   const query=new URLSearchParams({...opts,...(ownerView?{mine,layers:privateView?opts.layers:'broadcast'}:{})})
   for(const key of ['page','reference_page','snapshot'])if(params.has(key))query.set(key,params.get(key))
   const enabled=active&&(!ownerView||login.authenticated&&!login.checking)
-  const state=useAiring(query.toString(),{privateView:ownerView,enabled,refreshKey}),data=state.data
+  const state=useAiring(query.toString(),{privateView:ownerView,enabled,refreshKey,review:!privateView}),data=state.data
   const origin={pathname:location.pathname,search:location.search,key:location.key,index:window.history.state?.idx}
   // Keep the signed week query intact when jumping inside the current page.
   const selected = privateView ? opts.date : focusedAiringDate(opts,params)
@@ -88,13 +104,14 @@ export default function AiringWorkspace({clock,privateView=false,active=true,onO
   const timeline = privateView ? null : broadcastTimeline(data,clock)
   useLayoutEffect(()=>{if(!data||restored.current===location.key)return;restored.current=location.key;const saved=discoveryPosition(location.key);if(saved){const anchor=root.current?.querySelector(`[data-work-id="${saved.item}"]${saved.episode ? `[data-episode="${saved.episode}"]` : ''}`);if(anchor)anchor.scrollIntoView({block:'center',behavior:'instant'});else window.scrollTo({top:saved.y,behavior:'instant'})}},[data,location.key])
   return <section ref={root} className="airing-workspace" data-span={opts.span} aria-label={privateView?'我的站内日历':'新集放送日程'}>
+    <ReadingAnchor root={root} query={location.search} data={data}/>
     {!privateView && <BroadcastDates {...{opts,data,clock,root,selected,jump,update}}/>}
     <div className="airing-main">
     <div className="airing-toolbar">
       <div className="airing-view-tabs"><button type="button" aria-pressed={opts.span==='day'} onClick={()=>update({span:'day'})}>按日</button><button type="button" aria-pressed={opts.span==='week'} onClick={()=>update({span:'week'})}>按周</button></div>
       <div className="airing-date-controls"><button type="button" aria-label="上一段日程" onClick={()=>update({date:shiftDay(selected,opts.span==='day'?-1:-7)})}>←</button><label><span className="airing-date-label">查看日期</span><input aria-label="日程日期" type="date" value={selected} onChange={e=>e.target.value&&update({date:e.target.value})}/></label><button type="button" aria-label="下一段日程" onClick={()=>update({date:shiftDay(selected,opts.span==='day'?1:7)})}>→</button><button type="button" onClick={()=>update({date:civilDay(new Date(),opts.tz)})}>回到今天</button></div>
       <label className="airing-zone"><span>显示时区</span><select aria-label="日程时区" value={opts.tz} onChange={e=>update({tz:e.target.value})}>{Object.entries(AIRING_ZONES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-      {!privateView&&<div className="airing-toolbar-links"><Link to="/dashboard?calendar=1">我的日历 ↗</Link><AiringCalendarButton/></div>}
+      {!privateView&&<div className="airing-toolbar-links"><Link to="/dashboard?calendar=1"><i className="fa-regular fa-calendar" aria-hidden="true"/> 我的日历 ↗</Link><AiringCalendarButton/></div>}
     </div>
     <div className="airing-filters">
       <label>观看范围<select aria-label="日程观看范围" value={mine} onChange={e=>update({mine:e.target.value})}>{Object.entries(JOURNAL_SCOPES).filter(([k])=>!privateView||k).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
@@ -105,14 +122,15 @@ export default function AiringWorkspace({clock,privateView=false,active=true,onO
       {data&&<SourceNote source={timeline?.source ?? data.source}/>}
     </div>
     {!privateView&&<div id="airing-advanced-filters" className="airing-filter-fields" hidden={!filtersOpen}>
-      <div className="workspace-topic-field"><label htmlFor="airing-topic">题材</label><SearchableSelect id="airing-topic" label="放送题材" value={opts.tag} options={data?.filters.tags||[]} onChange={tag=>update({tag})} allOption={{value:'',label:'不限题材'}} contained/></div>
+      <div className="workspace-topic-field"><label htmlFor="airing-topic">题材</label><SearchableSelect id="airing-topic" label="放送题材" searchPlaceholder="搜索题材" value={opts.tag} options={data?.filters.tags||[]} onChange={tag=>update({tag})} allOption={{value:'',label:'不限题材'}} contained/></div>
       <label>作品形式<select aria-label="放送作品形式" value={opts.type} onChange={e=>update({type:e.target.value})}><option value="">TV / WEB</option><option>TV</option><option>WEB</option></select></label>
     </div>}
     {privateView&&<div className="airing-calendar-note"><p className="airing-legend"><span>● 新集放送 · 具体时刻</span><span>■ 我的安排 · 全天日期，不换算时区</span></p><p className="airing-muted">观看范围只筛选新集放送；我的安排显示当前活跃计划。</p></div>}
     {ownerView&&!login.authenticated?<div className="airing-empty"><h3>登录后查看自己的日程</h3><Link to="/login" state={{from:location}}>登录并返回 ↗</Link></div>:<>
-    {state.status==='loading'&&<PublicLoading label="正在核对放送与日历" onRetry={state.reload}/>}
+    {state.status==='loading'&&<PublicLoading label="正在核对放送与日历" onRetry={state.reload}>{privateView?null:<TimelineSkeleton weekly={opts.span==='week'}/>}</PublicLoading>}
     {state.status==='error'&&<div role="alert" className="airing-empty"><p>{state.error?.response?.data?.detail||'日程暂未读取，请重试。'}</p><button type="button" onClick={()=>{if(params.has('snapshot'))update({});else state.reload()}}>重新读取日程</button></div>}
-    {data&&<><header className="airing-result-heading" tabIndex={-1}><h2>{data.period_start}{opts.span==='week'?` — ${shiftDay(data.period_end,-1)}`:''}</h2><span>{data.count} 项 · 第 {data.page} / {data.pages} 页</span><button type="button" onClick={()=>{if(params.has('snapshot'))update({});else state.reload()}}>刷新日程</button></header>
+    {data&&<><header className="airing-result-heading" tabIndex={-1}><h2>{data.period_start}{opts.span==='week'?` — ${shiftDay(data.period_end,-1)}`:''}</h2><span>{data.count} 项 · 第 {data.page} / {data.pages} 页</span>{state.warning&&<small role="status">校对失败，保留上次日程</small>}
+      {state.apply&&<small role="status">放送安排有更新</small>}<button type="button" disabled={state.checking} onClick={state.apply||state.reload}>{state.checking?'校对中…':state.apply?'查看更新 ↻':'刷新日程'}</button></header>
       {!privateView && opts.span==='week' && rows.length>0 && <p className="timeline-zone">日本电视排程 · {AIRING_ZONES[opts.tz]}</p>}
       {privateView&&opts.layers!=='broadcast'&&data.plan_coverage?.without_exact_date>0&&<p className="airing-muted">{data.plan_coverage.without_exact_date} 个当前计划尚无具体日期，仍可在计划列表管理。</p>}
       <DiscoveryJournalProvider items={items}>

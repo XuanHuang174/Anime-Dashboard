@@ -94,7 +94,7 @@ export default function SeasonControls({ opts, mine, tags, update, reset, layout
   </section>
 }
 
-export function SeasonSources({ data, now }) {
+export function SeasonSources({ data, now, refresh, checking }) {
   const {calendar, airing} = data
   const source = (name, info, expired) => {
     const missing = info.status === 'missing' || !info.observed_at
@@ -108,6 +108,7 @@ export function SeasonSources({ data, now }) {
     {airing && source('分集排程',airing,now-Date.parse(airing.observed_at)>86400000)}
     <span>日本电视排程 · 北京时间</span>
     <WorkspaceDisclosure label="来源说明">
+      <button type="button" className="season-back-controls" disabled={checking} onClick={refresh}>{checking?'校对中…':'校对最新 ↻'}</button>
       <p>核对时间均为北京时间。<a href={calendar.source_url} target="_blank" rel="noopener noreferrer">Bangumi 星期表 ↗</a> 仅作星期参考，不推算分集时刻。</p>
       <p>分集时间来自日本电视排程，不代表平台上线或本集已经更新。<Link to="/season?view=week">完整放送日程 ↗</Link></p>
       <p>仅展示已收录且首播季度明确的作品，不设评分人数门槛。私人范围只匹配本人已核对身份的记录。</p>

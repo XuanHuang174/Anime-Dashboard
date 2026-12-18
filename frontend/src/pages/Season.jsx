@@ -1,3 +1,5 @@
+import ReadingAnchor from '../components/ReadingAnchor.jsx'
+import {freshness,temporaryFailure,watchForeground} from '../utils/foregroundRefresh.js'
 import SeasonControls, { SeasonSources } from '../components/SeasonControls.jsx'
 import PublicLoading from '../components/PublicLoading.jsx'
 import { useEffect,useLayoutEffect,useRef,useState } from 'react'
@@ -98,37 +100,33 @@ function SeasonWorkspace({session,authenticated}) {
   },[])
   useEffect(()=>{
     if(mine&&!authenticated){setResource({status:'login',query:location.search});return}
-    const controller=new AbortController()
-    setResource({status:'loading',query:location.search})
-    api.get(`season/${mine?'mine/':''}${location.search}`,{signal:controller.signal,optionalAuth:true,connectionRetry:false}).then(({data})=>{
-      if(!controller.signal.aborted&&(!mine||session===seriesSession()))setResource({status:'ready',query:location.search,data:validateSeason(data,{session,mine})})
-    }).catch(error=>{if(!controller.signal.aborted)setResource({status:'error',query:location.search,error})}).finally(()=>{
-      if(!controller.signal.aborted&&session!==seriesSession())window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))
-    })
-    return()=>controller.abort()
-  },[location.search,attempt,session,authenticated,mine])
-  useEffect(()=>{
-    if(!mine||!authenticated)return
-    let dirty=false
-    // During the two-step handoff the replacement dialog mounts before its
-    // showModal effect; count mounted dialogs so that gap cannot discard it.
-    const hasDialog=()=>Boolean(root.current?.querySelector('dialog'))
-    const refresh=()=>{
-      if(hasDialog()){dirty=true;return}
-      dirty=false
-      if(params.has('page')||params.has('snapshot')){
-        const next=new URLSearchParams(params);next.delete('page');next.delete('snapshot')
-        pending.current={query:next.toString()?'?'+next.toString():'',focus:false};setParams(next,{replace:true})
-      }else{
-        rememberDiscovery(location.key,{y:window.scrollY});restoring.current=true;retry(n=>n+1)
+    const controller=new AbortController(),query=location.search
+    let busy=false,stop
+    const current=()=>!controller.signal.aborted&&(!mine||session===seriesSession())
+    async function load(quiet=false){
+      if(busy||!current())return
+      busy=true
+      if(!quiet)setResource({status:'loading',query})
+      else setResource(old=>({...old,checking:true,warning:false}))
+      let received=false
+      try{
+        const {data}=await api.get(`season/${mine?'mine/':''}${query}`,{signal:controller.signal,optionalAuth:true,connectionRetry:false})
+        received=true
+        if(current())setResource({status:'ready',query,data:validateSeason(data,{session,mine}),refresh:()=>load(true)})
+      }catch(error){
+        if(current()){
+          if(quiet&&!received&&temporaryFailure(error))setResource(old=>({...old,checking:false,warning:true}))
+          else setResource({status:'error',query,error})
+        }
+      }finally{
+        busy=false
+        if(!controller.signal.aborted&&session!==seriesSession())window.dispatchEvent(new StorageEvent('storage',{key:'anime_journal_access_token'}))
+        if(current()&&!quiet)stop=watchForeground({ttl:mine?freshness.private:freshness.season,personal:!!mine,run:()=>load(true)})
       }
     }
-    const observer=new MutationObserver(()=>{if(dirty&&!hasDialog())refresh()})
-    observer.observe(root.current,{subtree:true,childList:true,attributes:true,attributeFilter:['open']})
-    const storage=e=>{if(e.key==='anime-dashboard:recommendation-invalidate:v1')refresh()}
-    window.addEventListener('focus',refresh);window.addEventListener('recommendation-data-changed',refresh);window.addEventListener('storage',storage)
-    return()=>{observer.disconnect();window.removeEventListener('focus',refresh);window.removeEventListener('recommendation-data-changed',refresh);window.removeEventListener('storage',storage)}
-  },[location.search,mine,authenticated])
+    void load()
+    return()=>{stop?.();controller.abort()}
+  },[location.search,attempt,session,authenticated,mine])
   useLayoutEffect(()=>{
     restoring.current=!pending.current&&!!discoveryPosition(location.key)
     if(!pending.current&&!restoring.current)window.scrollTo({top:0,behavior:'instant'})
@@ -185,7 +183,9 @@ function SeasonWorkspace({session,authenticated}) {
     {state.status==='error'&&<DiscoveryFailure error={state.error} retry={reload} reset={reset}/>}
     {state.status==='login'&&<div className="season-empty"><h3>登录后，翻翻自己的这一季。</h3><p>登录会返回当前季度与浏览条件，不会自动加入想看或创建计划。</p><Link to="/login" state={{from:location}}>登录后继续 ↗</Link><button type="button" onClick={()=>update({mine:''})}>浏览全部作品</button></div>}
     {ready&&<>
-      <SeasonSources data={data} now={now} />
+      <ReadingAnchor root={root} query={location.search} data={data}/>
+      <SeasonSources data={data} now={now} refresh={state.refresh} checking={state.checking} />
+      {state.warning&&<small role="status">校对失败，保留上次结果。</small>}
       {opts.view==='week'&&!data.calendar.available_for_selection&&<div className="season-empty" role="status"><h3>这一季暂没有可用的本周参考表。</h3><p>当前星期表不能用于还原往季或确认下季排期。</p><button type="button" onClick={()=>update({...currentSeason(),view:'week'})}>查看当季星期表</button></div>}
       {data.results.length>0?<DiscoveryJournalProvider items={data.results}><div className={`season-grid${opts.view==='week'?' is-week':''}`}>{data.results.map(item=><SeasonCard item={item} origin={origin} source={data.airing} now={now} key={item.bangumi_id}/>)}</div></DiscoveryJournalProvider>:opts.view==='season'||data.calendar.available_for_selection?<div className="season-empty" role="status"><h3>这一页暂没有匹配作品。</h3><p>{opts.view==='week'?'这个星期暂无符合条件的来源记录，不代表当天一定没有放送。':'可以调整题材或作品类型，也可以去完整目录继续查找。'}</p><Link to="/discover?scope=all">翻翻全部已收录 ↗</Link></div>:null}
       <div className="season-pagination"><button type="button" disabled={data.page<=1} onClick={()=>turn(data.page-1)}>← 上一页</button><span>{data.page} / {data.pages}</span><button type="button" disabled={data.page>=data.pages} onClick={()=>turn(data.page+1)}>下一页 →</button></div>

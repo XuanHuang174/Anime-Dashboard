@@ -89,3 +89,7 @@
   .home-ranks .hb-foot { justify-content: flex-start; column-gap: 16px; padding-right: 48px; }
   .home-ranks .hb-body { min-height: 258px; }
 }
+
+.home-broadcast .hb-refresh { min-width:44px; min-height:44px; font-size:14px; padding:0 5px; border:none; background:transparent; color:#111; font-weight:800 }
+.home-broadcast .hb-refresh:hover { text-decoration:underline; background:#def6ef }
+.home-broadcast .hb-foot>span { flex:1 1 130px }

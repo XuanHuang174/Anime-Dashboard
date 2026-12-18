@@ -11,7 +11,7 @@ import { creditsCapability, creditsSummary } from '../tests/fixtures/creditsCont
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PUBLIC_HOME_TEST_URL || 'http://127.0.0.1:5194'
 assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
-const output = new URL('../../.tools/plus-g86-qa/', import.meta.url)
+const output = new URL('../../.tools/plus-h12-qa/', import.meta.url)
 await mkdir(output, { recursive: true })
 const token = 'synthetic.' + Buffer.from(JSON.stringify({ user_id: 41001 })).toString('base64url') + '.fixture'
 const records = [
@@ -64,6 +64,7 @@ function rankingFixture(url) {
     count: results.length, eligible_count: results.length, matching_count: 10, page: 1, pages: 1, page_size: 20, results }
 }
 
+let scheduleDelay,releaseSchedule
 let broadcastMode = 'fresh'
 function broadcastFixture(url) {
   const date = url.searchParams.get('date'), day = Number(url.searchParams.get('day'))
@@ -116,6 +117,7 @@ await context.route('**/*', async route => {
   }
   if (!url.pathname.startsWith('/api/')) return route.continue()
   const path = url.pathname.slice(5)
+  if(path==='airing/')await scheduleDelay
   if (path === 'airing/' || path === 'rankings/') await initialBoards
   calls.push({ path, method: route.request().method(), query: url.search })
   if (path === `home/${failingHomeSection}/`) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '本机合成分区故障' }) })
@@ -357,6 +359,12 @@ try {
   await ranks.getByText(/9.1 分/).waitFor()
   const chooseDay = name => panel.getByRole('button', { name, exact: true }).click()
   await panel.locator('.hb-list a').first().waitFor()
+  const wake=async tab=>tab.evaluate(()=>{for(let i=0;i<4;i++){window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'))}})
+  const airingCount=()=>calls.filter(c=>c.path==='airing/').length
+  const homeReads=airingCount()
+  await wake(page)
+  await page.waitForTimeout(160)
+  check('h1-home-focus',homeReads===airingCount()&&await panel.locator('.hb-list').isVisible())
   check('broadcast-public-only', !calls.some(call => call.path === 'airing/mine/' || call.path === 'season/'))
   await chooseDay('明天')
   await panel.getByText('20:00').waitFor()
@@ -1149,9 +1157,27 @@ try {
   broadcastMode='timeline'
   const agenda=await context.newPage()
   await agenda.clock.setFixedTime(new Date('2026-12-15T20:15:00+08:00'))
-  await agenda.goto(origin+'/season?view=week&span=day&date=2026-12-15')
+  scheduleDelay=new Promise(resolve=>{releaseSchedule=resolve})
+  await agenda.goto(origin+'/season?view=week&span=day&date=2026-12-15',{waitUntil:'domcontentloaded'})
+  await agenda.locator('.timeline-loading').waitFor()
+  check('h2-skeleton',await agenda.locator('.timeline-loading .airing-row').count()===4)
+  releaseSchedule()
   const next=agenda.locator('.airing-row[data-next]')
   await next.waitFor()
+  const beforeFocus=airingCount()
+  await wake(agenda)
+  await agenda.waitForTimeout(160)
+  check('h1-week-focus',airingCount()===beforeFocus&&await next.isVisible())
+  scheduleDelay=new Promise(resolve=>{releaseSchedule=resolve})
+  await agenda.clock.setFixedTime(new Date('2026-12-15T20:26:00+08:00'))
+  await wake(agenda)
+  await agenda.getByText('校对中…',{exact:true}).waitFor()
+  await next.evaluate(el=>el.scrollIntoView({block:'center'}))
+  const readingY=await agenda.evaluate(()=>window.scrollY)
+  check('h1-quiet',await next.isVisible()&&!await agenda.locator('.timeline-loading').count())
+  releaseSchedule()
+  await agenda.getByText('刷新日程',{exact:true}).waitFor()
+  check('h1-dedupe',airingCount()===beforeFocus+1&&Math.abs(await agenda.evaluate(()=>window.scrollY)-readingY)<3)
   check('e6-marker',await agenda.locator('.timeline-now + .airing-row[data-next]').count()===1 &&
     (await next.innerText()).includes('21:00') && await agenda.locator('.state-elapsed').count()===1)
   await agenda.locator('.broadcast-now').click()
@@ -1169,6 +1195,18 @@ try {
   await agenda.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
   await agenda.locator('.airing-row[data-next] .airing-clock strong').getByText('22:00').waitFor()
   check('e6-advance',await agenda.locator('.state-elapsed').count()===2)
+  broadcastMode='error'
+  await agenda.clock.setFixedTime(new Date('2026-12-15T21:16:00+08:00'))
+  await wake(agenda)
+  await agenda.getByText('校对失败，保留上次日程').waitFor()
+  check('h1-reuse-on-outage',await agenda.locator('.airing-row').count()===3)
+  broadcastMode='empty'
+  await agenda.clock.setFixedTime(new Date('2026-12-15T21:27:00+08:00'))
+  await wake(agenda)
+  await agenda.getByText('查看更新 ↻').waitFor()
+  check('h1-defer-reorder',await agenda.locator('.airing-row').count()===3)
+  await agenda.getByText('查看更新 ↻').click()
+  check('h1-accept-update',!await agenda.locator('.airing-row').count())
   // Playwright's clock also affects later pages in the same browser context.
   await agenda.clock.setFixedTime(new Date())
   await agenda.close()
@@ -1475,10 +1513,26 @@ try {
   await journalPage.goto(origin+'/season?view=week&date=2026-12-15')
   const signedEpisode=journalPage.locator('.airing-row[data-next]')
   await signedEpisode.locator('.discovery-entry-trigger').waitFor()
+  const journalReads=()=>calls.filter(c=>c.path==='discovery/journal/').length
+  const previousReads=journalReads()
+  await wake(journalPage)
+  await journalPage.waitForTimeout(160)
+  check('h1-journal-focus',previousReads===journalReads())
+  await journalPage.setViewportSize({width:1440,height:900})
+  check('h2-stable-actions',await signedEpisode.evaluate(row=>{
+    const status=row.querySelector('.discovery-entry-trigger').getBoundingClientRect()
+    const plan=row.querySelector('.airing-actions>button').getBoundingClientRect()
+    return status.width>=110&&plan.top>=status.bottom
+  }))
   check('e6-signed', (await signedEpisode.innerText()).includes('看过'))
   for (const width of [1440,390,320]) {
     await journalPage.setViewportSize({width,height:900})
     await signedEpisode.evaluate(el=>el.scrollIntoView({block:'center'}))
+    check('h2-rail-'+width,await signedEpisode.evaluate(row=>{
+      const rail=row.getBoundingClientRect().left+parseFloat(getComputedStyle(row).getPropertyValue('--rail'))
+      const buttons=[...document.querySelectorAll('.broadcast-timeline .discovery-entry-trigger')]
+      return buttons.length===3&&buttons.every(b=>b.getBoundingClientRect().left>rail&&Math.abs(b.offsetWidth-buttons[0].offsetWidth)<2)
+    }))
     check('e6-signed-width-'+width,await signedEpisode.evaluate(el=>el.scrollWidth<=el.clientWidth && document.documentElement.scrollWidth<=innerWidth))
     if (width<600) check('e6-pager-'+width,await journalPage.locator('.airing-pagination').first().evaluate(el=>
       el.lastElementChild.getBoundingClientRect().right<=innerWidth-70 && el.offsetHeight<=46))
