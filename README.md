@@ -18,7 +18,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/readme/1主界面.png" width="460" alt="番剧手账总览：统计卡片、筛选与作品海报墙" />
+  <img src="docs/images/readme/新私人手账主视图.png" width="600" alt="番剧手账总览：统计卡片、筛选与作品海报墙" />
 </p>
 
 > 线上后端休眠后，首次访问可能需要等待冷启动；若暂时没有数据，可稍后重试。
@@ -48,38 +48,84 @@ Anime Dashboard 将这些事情放在同一本手账中：记录个人评分、�
 
 ## 界面预览
 
+<p align="center">
+  <img src="docs/images/readme/动画目录.png" width="900" alt="动画目录" /><br />
+  <strong>动画目录</strong><br />按题材、年份和评分筛选，找到想看的动画。
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/本季新番.png" width="900" alt="本季新番" /><br />
+  <strong>本季新番</strong><br />翻看每季新番，挑几部加入想看清单。
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/本周放送.png" width="900" alt="本周放送" /><br />
+  <strong>本周放送</strong><br />沿着时间轴，看看本周哪天播出下一集。
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/数据探索.png" width="800" alt="数据探索" /><br />
+  <strong>数据探索</strong><br />从评分、题材和年份分布中，发现更多作品。
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/2私人手账.png" width="900" alt="私人手账 - 预览模式" /><br />
+  <strong>私人手账 - 预览模式</strong><br />翻开作品详情，重温当时的评分与感想。
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/编辑详情.png" width="900" alt="私人手账 - 编辑模式" /><br />
+  <strong>私人手账 - 编辑模式</strong><br />打分、写长评、更新进度，用自己的标签整理每部作品。
+</p>
+
 <table>
   <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/readme/2私人手账.png" width="460" alt="私人手账：评分、观看状态与进度编辑" /><br />
-      <strong>私人手账</strong><br />评分、长评、进度，按自己的方式整理。
+    <td width="60%" align="center" valign="top">
+      <img src="docs/images/readme/观看计划.png" width="100%" alt="观看计划" /><br />
+      <strong>观看计划</strong><br />排好优先级，给想看的动画留出时间。
     </td>
-    <td width="50%" align="center">
-      <img src="docs/images/readme/3个性化推荐.png" width="460" alt="个性化推荐：推荐作品与题材依据" /><br />
-      <strong>番剧探索 - 个性化推荐</strong><br />从自己的喜欢出发，发现下一部作品。
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/images/readme/4精准筛选.png" width="460" alt="精准筛选：组合题材与推荐条件" /><br />
-      <strong>番剧探索 - 精准筛选</strong><br />选定题材组合，寻找这次想看的故事。
-    </td>
-    <td align="center">
-      <img src="docs/images/readme/5系列关联.png" width="460" alt="系列关联：故事前后、番外与不同版本" /><br />
-      <strong>系列与关联</strong><br />认识故事前后，也分清番外和不同版本。
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/images/readme/6声优与制作.png" width="460" alt="人物与制作：参与作品与筛选" /><br />
-      <strong>人物与制作</strong><br />循着熟悉的声音与制作继续探索。
-    </td>
-    <td align="center">
-      <img src="docs/images/readme/7结案报告.png" width="460" alt="实际导出的追番结案报告" /><br />
-      <strong>追番结案报告</strong><br />把一部作品的评分与感想留成图片。
+    <td width="40%" align="center" valign="top">
+      <img src="docs/images/readme/年月回顾.png" width="100%" alt="年月回顾" /><br />
+      <strong>年月回顾</strong><br />按月或按年，重温看过的作品。
     </td>
   </tr>
 </table>
+
+<table>
+  <tr>
+    <td width="58%" align="center" valign="top">
+      <img src="docs/images/readme/主题片单.png" width="100%" alt="主题片单" /><br />
+      <strong>主题片单</strong><br />把喜欢的作品编成片单，写下收录理由。
+    </td>
+    <td width="42%" align="center" valign="top">
+      <img src="docs/images/readme/新-个性化推荐.png" width="100%" alt="番剧探索 - 个性化推荐" /><br />
+      <strong>番剧探索 - 个性化推荐</strong><br />从自己的喜欢出发，发现下一部作品。
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/readme/新-按标签找.png" width="900" alt="番剧探索 - 精准筛选" /><br />
+  <strong>番剧探索 - 精准筛选</strong><br />选定题材组合，寻找这次想看的故事。
+</p>
+
+<table>
+  <tr>
+    <td width="36%" align="center" valign="top">
+      <img src="docs/images/readme/人物与制作.png" width="100%" alt="人物与制作" /><br />
+      <strong>人物与制作</strong><br />循着熟悉的声音与制作继续探索。
+    </td>
+    <td width="64%" align="center" valign="top">
+      <img src="docs/images/readme/新-系列与关联.png" width="100%" alt="系列与关联" /><br />
+      <strong>系列与关联</strong><br />认识故事前后，也分清番外和不同版本。
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/readme/7结案报告.png" width="380" alt="追番结案报告" /><br />
+  <strong>追番结案报告</strong><br />把一部作品的评分与感想留成图片。
+</p>
 
 ## 从一条记录，到下一次发现
 
